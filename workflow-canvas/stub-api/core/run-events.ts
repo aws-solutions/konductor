@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { loopOf, stagesAfter, type LoopPlan, type Slot } from './loop-run.ts';
 import type { RunEvent, StageReason, StageStateEvent } from './model.ts';
 import { servedOutputs } from './served-outputs.ts';
 import { formatTimestamp } from './timestamp.ts';
@@ -9,7 +10,10 @@ export interface ScriptedRun {
   startedAt: number;
   order: readonly string[];
   stageMs: number;
-  block?: { at: number; reason: StageReason };
+  /** The sessions of the run, in order, each `stageMs` long. */
+  slots: readonly Slot[];
+  /** The loops of the workflow, whose stages have `iteration` on their events. */
+  loops: readonly LoopPlan[];
   neverEnds?: boolean;
   /** The paths each stage reports when it passes, by stage name. */
   outputs?: Readonly<Record<string, readonly string[]>>;
@@ -44,16 +48,27 @@ type Draft = { time: number } & (
   | {
       type: 'stage_state';
       stage: string;
-      state: Pick<StageStateEvent, 'status' | 'reason' | 'outputs'>;
+      state: Pick<
+        StageStateEvent,
+        'status' | 'reason' | 'detail' | 'outputs' | 'iteration'
+      >;
     }
   | { type: 'console'; stage: string; n: number; text: string }
+  | {
+      type: 'loop_repeat';
+      entry: string;
+      tail: string;
+      iteration: number;
+      reason: StageReason;
+    }
   | { type: 'run_finished'; halted: boolean }
 );
 
 /**
  * Every event of a simulated run, in order, numbered from 1. It agrees with
- * the run's state at every time: a stage runs for `stageMs`, then passes or
- * is blocked, and the run finishes when its last timed stage ends.
+ * the run's state at every time: each session runs for `stageMs`, then its
+ * stage passes or is blocked, a failed tail with passes left is followed by
+ * `loop_repeat`, and the run finishes when its last session ends.
  */
 export function scriptOf(run: ScriptedRun): TimedEvent[] {
   return withInputs(draftsOf(run), run.inputs ?? []).map((draft, index) => ({
@@ -63,19 +78,21 @@ export function scriptOf(run: ScriptedRun): TimedEvent[] {
 }
 
 function draftsOf(run: ScriptedRun): Draft[] {
-  const { order, stageMs, block, neverEnds, startedAt, endsAt } = run;
+  const { order, stageMs, neverEnds, startedAt, endsAt, slots, loops } = run;
   const from = run.from ?? 0;
+  const passOf = (index: number, iteration: number) =>
+    loopOf(loops, index) ? { iteration } : {};
   const drafts: Draft[] = [];
   // A resumed run's first state already has the stages it carries passed, so
   // each of them is `running` and then `passed` at the start, as the real
   // server writes them.
-  for (const stage of order.slice(0, from)) {
+  order.slice(0, from).forEach((stage, index) => {
     drafts.push(
       {
         time: startedAt,
         type: 'stage_state',
         stage,
-        state: { status: 'running' },
+        state: { status: 'running', ...passOf(index, 1) },
       },
       {
         time: startedAt,
@@ -84,49 +101,68 @@ function draftsOf(run: ScriptedRun): Draft[] {
         state: {
           status: 'passed',
           outputs: servedOutputs(run.outputs?.[stage] ?? []),
+          ...passOf(index, 1),
         },
       },
     );
-  }
-  const timed = neverEnds ? from + 1 : (block?.at ?? order.length - 1) + 1;
-  for (let index = from; index < timed; index++) {
-    const stage = order[index] ?? '';
-    const begin = startedAt + (index - from) * stageMs;
+  });
+  // Console lines are numbered per stage, and the numbering goes on across passes.
+  const lines = new Map<string, number>();
+  const timed = neverEnds ? slots.slice(0, 1) : slots;
+  for (const [place, slot] of timed.entries()) {
+    const stage = order[slot.index] ?? '';
+    const begin = startedAt + place * stageMs;
+    const pass = passOf(slot.index, slot.iteration);
     drafts.push({
       time: begin,
       type: 'stage_state',
       stage,
-      state: { status: 'running' },
+      state: { status: 'running', ...pass },
     });
     CONSOLE_LINES.forEach((line, i) => {
       const time = begin + Math.floor(((i + 1) * stageMs) / 3);
       if (endsAt !== undefined && time > endsAt) return;
-      drafts.push({
-        time,
-        type: 'console',
-        stage,
-        n: i + 1,
-        text: line(stage),
-      });
+      const n = (lines.get(stage) ?? 0) + 1;
+      lines.set(stage, n);
+      drafts.push({ time, type: 'console', stage, n, text: line(stage) });
     });
     if (neverEnds) return drafts;
+    const time = endsAt ?? begin + stageMs;
+    const { end, repeat } = slot;
     drafts.push({
-      time: endsAt ?? begin + stageMs,
+      time,
       type: 'stage_state',
       stage,
       state:
-        block?.at === index
-          ? { status: 'blocked', reason: block.reason }
+        end.status === 'blocked'
+          ? {
+              status: 'blocked',
+              reason: end.reason,
+              ...(end.detail === undefined ? {} : { detail: end.detail }),
+              ...pass,
+            }
           : {
               status: 'passed',
               outputs: servedOutputs(run.outputs?.[stage] ?? []),
+              ...pass,
             },
     });
+    if (repeat) {
+      drafts.push({
+        time,
+        type: 'loop_repeat',
+        entry: order[repeat.entry] ?? '',
+        tail: stage,
+        iteration: repeat.iteration,
+        reason: repeat.reason,
+      });
+    }
   }
+  const last = stagesAfter(order.length, from, slots, slots.length, false);
   drafts.push({
-    time: endsAt ?? startedAt + (timed - from) * stageMs,
+    time: endsAt ?? startedAt + slots.length * stageMs,
     type: 'run_finished',
-    halted: block !== undefined,
+    halted: last.some((stage) => stage.status === 'blocked'),
   });
   return drafts;
 }
@@ -179,6 +215,10 @@ function toEvent(draft: Draft, seq: number, runId: string): RunEvent {
     case 'console': {
       const { stage, n, text } = draft;
       return { ...base, type: 'console', stage, n, text };
+    }
+    case 'loop_repeat': {
+      const { entry, tail, iteration, reason } = draft;
+      return { ...base, type: 'loop_repeat', entry, tail, iteration, reason };
     }
     case 'run_finished':
       return {

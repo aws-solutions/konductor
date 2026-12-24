@@ -9,6 +9,13 @@ import type {
   RunSummary,
   StageReason,
 } from './model.ts';
+import {
+  slotsOf,
+  stagesAfter,
+  type LoopPlan,
+  type Slot,
+  type StageSoFar,
+} from './loop-run.ts';
 import { scriptOf, type TimedEvent, type TypedInput } from './run-events.ts';
 import { servedOutputs } from './served-outputs.ts';
 import { stageOutputText } from './stage-output.ts';
@@ -34,8 +41,14 @@ export interface RunChecks {
 
 /** What a simulated run reports and how it ends. A run with no plan passes every stage. */
 export interface RunPlan {
-  /** The stage that is blocked, by its place in the list, and why. */
+  /** The stage that is blocked on its first pass, by its place in the list, and why. */
   block?: { at: number; reason: StageReason };
+  /** The loops of the workflow. */
+  loops?: readonly LoopPlan[];
+  /** A stage, by its place in the list, whose first `times` passes end with `RESULT_FAILURE`. */
+  fails?: { at: number; times: number };
+  /** The session a stop ended, by its place among the sessions of the run. */
+  stopAt?: number;
   /** The run never ends, as when another program holds it. */
   neverEnds?: boolean;
   /**
@@ -79,6 +92,8 @@ interface StartedRun {
    * is none of them stands for a place of a later build.
    */
   scope: string;
+  /** The sessions of the run, in order. */
+  slots: Slot[];
   script: TimedEvent[];
   /** When a stop ended the run, which is in the middle of a stage and not at the end of one. */
   endsAt?: number;
@@ -146,7 +161,7 @@ export class RunSimulator {
     const runId = this.newRunId(startedAt);
     const order = [...stageNames];
     const normal = normalized(plan, order);
-    const run = {
+    const run: StartedRun = {
       runId,
       workflow,
       startedAt,
@@ -156,17 +171,10 @@ export class RunSimulator {
       ...(text === undefined ? {} : { text }),
       scope,
       inputs: [],
-      script: scriptOf({
-        runId,
-        startedAt,
-        order,
-        stageMs: this.stageMs,
-        block: normal.block,
-        neverEnds: normal.neverEnds,
-        outputs: normal.outputs,
-        from: normal.from,
-      }),
+      slots: [],
+      script: [],
     };
+    this.replan(run);
     this.runs.set(run.runId, run);
     this.latest = run;
     return run.runId;
@@ -181,21 +189,37 @@ export class RunSimulator {
     if (!run || this.isDone(run)) return;
     const now = this.clock.now();
     const elapsed = Math.max(0, now - run.startedAt);
-    const current = this.currentStage(run, elapsed);
     run.plan = {
       ...run.plan,
       neverEnds: false,
-      block: { at: Math.min(current, run.order.length - 1), reason: 'STOPPED' },
+      stopAt: Math.min(this.currentSlot(run, elapsed), run.slots.length - 1),
     };
     run.endsAt = now;
+    this.replan(run);
+  }
+
+  // The sessions of the run and its events, from its plan, its stop and its typed messages.
+  private replan(run: StartedRun): void {
+    const { plan, order } = run;
+    run.slots = slotsOf({
+      stages: order.length,
+      from: plan.from ?? 0,
+      loops: plan.loops ?? [],
+      ...(plan.block === undefined ? {} : { block: plan.block }),
+      ...(plan.fails === undefined ? {} : { fails: plan.fails }),
+      ...(plan.stopAt === undefined ? {} : { stopAt: plan.stopAt }),
+    });
     run.script = scriptOf({
-      runId,
+      runId: run.runId,
       startedAt: run.startedAt,
-      order: run.order,
+      order,
       stageMs: this.stageMs,
-      block: run.plan.block,
-      endsAt: now,
-      from: run.plan.from,
+      slots: run.slots,
+      loops: plan.loops ?? [],
+      neverEnds: plan.neverEnds,
+      outputs: plan.outputs,
+      ...(run.endsAt === undefined ? {} : { endsAt: run.endsAt }),
+      from: plan.from,
       inputs: run.inputs,
     });
   }
@@ -216,7 +240,7 @@ export class RunSimulator {
     // A stage the recipe leaves off runs as the `fake` harness does, which
     // opens no stage for typed input.
     if (
-      this.stageState(run, index, this.isDone(run)).status !== 'running' ||
+      this.stagesNow(run)[index]?.status !== 'running' ||
       !this.takesInput(run, stage)
     ) {
       return 'not_running';
@@ -224,18 +248,7 @@ export class RunSimulator {
     const sent = run.inputs.filter((input) => input.stage === stage).length;
     if (sent >= MAX_TYPED_MESSAGES) return 'input_limit';
     run.inputs.push({ time: this.clock.now(), stage, text });
-    run.script = scriptOf({
-      runId,
-      startedAt: run.startedAt,
-      order: run.order,
-      stageMs: this.stageMs,
-      block: run.plan.block,
-      neverEnds: run.plan.neverEnds,
-      outputs: run.plan.outputs,
-      ...(run.endsAt === undefined ? {} : { endsAt: run.endsAt }),
-      from: run.plan.from,
-      inputs: run.inputs,
-    });
+    this.replan(run);
     return 'sent';
   }
 
@@ -284,30 +297,72 @@ export class RunSimulator {
       !finished || now < this.finishTime(run) + CONSOLE_GRACE_MS;
     const lines = happened.filter((timed) => timed.event.type === 'console');
     const kept = new Set(keepConsole ? lines.slice(-this.consoleLimit) : []);
+    // The paths of a `passed` event come from the state, as on the server, which keeps none for an earlier pass.
+    const stages = this.stagesNow(run);
+    const served = (event: RunEvent): RunEvent =>
+      event.type === 'stage_state' &&
+      event.status === 'passed' &&
+      event.iteration !== undefined &&
+      stages[run.order.indexOf(event.stage)]?.iteration !== event.iteration
+        ? { ...event, outputs: [] }
+        : event;
     return {
       events: happened
         .filter((timed) => timed.event.type !== 'console' || kept.has(timed))
-        .map((timed) => timed.event),
+        .map((timed) => served(timed.event)),
       lastSeq: happened.at(-1)?.event.seq ?? 0,
       finished,
       ...(next ? { nextAt: next.time } : {}),
     };
   }
 
+  /**
+   * The text of the output file of pass `iteration` of a stage, as the run
+   * keeps it now, or `undefined` when that pass kept none. Without
+   * `iteration` it is the newest pass.
+   */
+  stageOutput(
+    runId: string,
+    stage: string,
+    iteration?: number,
+  ): { text: string; ended: boolean } | undefined {
+    const run = this.runs.get(runId);
+    const index = run ? run.order.indexOf(stage) : -1;
+    const now = run && this.stagesNow(run)[index];
+    if (!run || !now) return undefined;
+    const pass = iteration ?? now.iteration;
+    // A stage a resume carries passed in the old run, so the new run keeps no file for its first pass.
+    if (index < (run.plan.from ?? 0) && pass === 1) return undefined;
+    if (pass === now.iteration) {
+      const text = stageOutputText(stage, now);
+      return text === undefined ? undefined : { text, ended: false };
+    }
+    const earlier = now.passes.find((kept) => kept.iteration === pass);
+    if (!earlier) return undefined;
+    const { status, reason } = earlier;
+    const text = stageOutputText(stage, {
+      status,
+      ...(reason === null ? {} : { reason }),
+    });
+    return text === undefined ? undefined : { text, ended: true };
+  }
+
   private describe(run: StartedRun): Run {
     const done = this.isDone(run);
+    const now = this.stagesNow(run);
     const stages: Run['stages'] = {};
     run.order.forEach((name, index) => {
-      const stage = this.stageState(run, index, done);
+      const stage = this.runStage(run, index, now[index]);
       // A stage a resume carries passed in the old run, so the new run keeps no file for it, as on the real server.
-      const carried = index < (run.plan.from ?? 0);
+      const carried =
+        index < (run.plan.from ?? 0) && stage.iteration === undefined;
       const kept = carried ? undefined : stageOutputText(name, stage);
       stages[name] =
         kept === undefined
           ? stage
           : { ...stage, output_bytes: new TextEncoder().encode(kept).length };
     });
-    const halted = done && run.plan.block !== undefined;
+    const halted = done && now.some((stage) => stage.status === 'blocked');
     return {
       run_id: run.runId,
       workflow: run.workflow,
@@ -326,34 +381,56 @@ export class RunSimulator {
     };
   }
 
-  private stageState(run: StartedRun, index: number, done: boolean): RunStage {
-    const { block } = run.plan;
-    const passed = (): RunStage => ({
-      status: 'passed',
-      outputs: servedOutputs(run.plan.outputs?.[run.order[index] ?? ''] ?? []),
-    });
-    if (done && block) {
-      if (index < block.at) return passed();
-      if (index === block.at)
-        return { status: 'blocked', reason: block.reason, outputs: [] };
-      return { status: 'pending', outputs: [] };
+  // The stages of the run at this time, from the sessions that have ended and the one that runs.
+  private stagesNow(run: StartedRun): StageSoFar[] {
+    const from = run.plan.from ?? 0;
+    const stages = run.order.length;
+    if (run.plan.neverEnds)
+      return stagesAfter(stages, from, run.slots, 0, true);
+    if (this.isDone(run)) {
+      return stagesAfter(stages, from, run.slots, run.slots.length, false);
     }
-    if (done) return passed();
     const elapsed = Math.max(0, this.clock.now() - run.startedAt);
-    const current = this.currentStage(run, elapsed);
-    if (index < current) return passed();
-    if (index !== current) return { status: 'pending', outputs: [] };
-    const stage = run.order[index] ?? '';
-    return this.takesInput(run, stage)
-      ? {
-          status: 'running',
-          outputs: [],
-          input_open: true,
-          input_ends_at: formatTimestamp(
-            run.startedAt + (index + 1) * this.stageMs,
-          ),
-        }
-      : { status: 'running', outputs: [] };
+    return stagesAfter(
+      stages,
+      from,
+      run.slots,
+      this.currentSlot(run, elapsed),
+      true,
+    );
+  }
+
+  private runStage(
+    run: StartedRun,
+    index: number,
+    now: StageSoFar | undefined,
+  ): RunStage {
+    const name = run.order[index] ?? '';
+    const { status, reason, detail, iteration, passes } = now ?? {
+      status: 'pending',
+      iteration: 1,
+      passes: [],
+    };
+    const stage: RunStage = {
+      status,
+      ...(reason === undefined ? {} : { reason }),
+      ...(detail === undefined ? {} : { detail }),
+      outputs:
+        status === 'passed'
+          ? servedOutputs(run.plan.outputs?.[name] ?? [])
+          : [],
+      ...(iteration > 1 ? { iteration } : {}),
+      ...(passes.length > 0 ? { passes } : {}),
+    };
+    if (status !== 'running' || !this.takesInput(run, name)) return stage;
+    const elapsed = Math.max(0, this.clock.now() - run.startedAt);
+    const ends =
+      run.startedAt + (this.currentSlot(run, elapsed) + 1) * this.stageMs;
+    return {
+      ...stage,
+      input_open: true,
+      input_ends_at: formatTimestamp(ends),
+    };
   }
 
   // A run that never ends is another program's, which takes no message.
@@ -363,23 +440,19 @@ export class RunSimulator {
     );
   }
 
-  // A run that never ends stays in its first stage that runs.
-  private currentStage(run: StartedRun, elapsed: number): number {
-    const from = run.plan.from ?? 0;
-    return run.plan.neverEnds
-      ? from
-      : from + Math.floor(elapsed / this.stageMs);
+  // The place of the session that runs now. A run that never ends stays in its first one.
+  private currentSlot(run: StartedRun, elapsed: number): number {
+    return run.plan.neverEnds ? 0 : Math.floor(elapsed / this.stageMs);
   }
 
-  // A run ends when its last timed stage ends: the blocked one, or the last.
+  // A run ends when its last session ends.
   private isDone(run: StartedRun): boolean {
     return !run.plan.neverEnds && this.clock.now() >= this.finishTime(run);
   }
 
   private finishTime(run: StartedRun): number {
     if (run.endsAt !== undefined) return run.endsAt;
-    const timed = (run.plan.block?.at ?? run.order.length - 1) + 1;
-    return run.startedAt + (timed - (run.plan.from ?? 0)) * this.stageMs;
+    return run.startedAt + run.slots.length * this.stageMs;
   }
 
   private newRunId(startedAt: number): string {

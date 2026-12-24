@@ -145,7 +145,7 @@ fn the_capabilities_are_the_operations_that_the_server_answers_and_no_others() {
         .collect();
     listed.sort_unstable();
     let mut served: Vec<&str> = SERVED.iter().map(|(id, _, _)| *id).collect();
-    served.push("startLibraryRun");
+    served.extend(["startLibraryRun", "stageOutputIteration"]);
     served.sort_unstable();
     assert_eq!(listed, served);
     for (id, method, path) in SERVED {

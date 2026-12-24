@@ -1360,3 +1360,84 @@ describe('done_when', () => {
     ]);
   });
 });
+
+describe('the loop keys at slice 4', () => {
+  // Agent stages named s0, s1, ..., each with its extra lines.
+  const loopFile = (...extras: string[]) =>
+    `${HEAD}stages:\n${extras
+      .map(
+        (extra, i) =>
+          `  - name: s${i}\n    agent: k-developer\n${extra
+            .split('\n')
+            .filter(Boolean)
+            .map((line) => `    ${line}\n`)
+            .join('')}`,
+      )
+      .join('')}`;
+  const found = (text: string) =>
+    checkWorkflowText(text, 'hello', '4').diagnostics.map((d) => [
+      d.code,
+      d.path,
+      ...(d.suggestion === undefined ? [] : [d.suggestion]),
+    ]);
+
+  it('reads max_iterations as the engine does, by the value of the number', () => {
+    const at = 'stages.s0.max_iterations';
+    for (const [value, expected] of [
+      ['2', []],
+      ['+3', []],
+      ['020', []],
+      ['21', [['INVALID_VALUE', at]]],
+      ['-3', [['INVALID_VALUE', at]]],
+      ['0x10', []],
+      ['0o3', []],
+      ['0x15', [['INVALID_VALUE', at]]],
+      ['3.0', [['WRONG_TYPE', at]]],
+      ["'3'", [['WRONG_TYPE', at]]],
+      ['true', [['WRONG_TYPE', at]]],
+    ] as const) {
+      const text = loopFile(`on_fail: s0\nmax_iterations: ${value}`);
+      expect(found(text), value).toEqual(expected);
+    }
+  });
+
+  it('wants on_fail for a limit or a choice, at the stage, and reads neither then', () => {
+    expect(found(loopFile('max_iterations: 99\non_exhausted: stop'))).toEqual([
+      ['MISSING_KEY', 'stages.s0', 'on_fail: <stage>'],
+    ]);
+  });
+
+  it('reports an overlap at the later tail only against a loop with no diagnostic', () => {
+    // s1's loop has a bad limit, so it has no body and s2's loop overlaps nothing.
+    const text = loopFile(
+      '',
+      'on_fail: s0\nmax_iterations: 1',
+      'on_fail: s0',
+      'on_fail: s2',
+    );
+    expect(found(text)).toEqual([
+      ['INVALID_VALUE', 'stages.s1.max_iterations'],
+      ['LOOP_OVERLAP', 'stages.s3.on_fail'],
+    ]);
+  });
+
+  it('counts a worst case of 100 sessions as fine and 101 as too long', () => {
+    // Five stages in a loop of 20 passes are 100 sessions; one stage after it is 101.
+    const loop = ['', '', '', '', 'on_fail: s0\nmax_iterations: 20'];
+    expect(found(loopFile(...loop))).toEqual([]);
+    expect(found(loopFile(...loop, ''))).toEqual([
+      ['LOOP_TOO_LONG', 'stages.s4.on_fail'],
+    ]);
+  });
+
+  it('gives the view the loop keys the file writes, and no default', () => {
+    const view = checkWorkflowText(
+      loopFile('', 'on_fail: s0'),
+      'hello',
+      '4',
+    ).view;
+    expect(view?.stages[1]).toMatchObject({ on_fail: 's0' });
+    expect(view?.stages[1]).not.toHaveProperty('max_iterations');
+    expect(view?.stages[0]).not.toHaveProperty('on_fail');
+  });
+});

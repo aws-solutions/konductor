@@ -2,6 +2,7 @@
 import { isMap, isNode, isScalar, isSeq, Scalar, type YAMLMap } from 'yaml';
 import {
   codePointLength,
+  DEFAULT_MAX_ITERATIONS,
   FORMAT,
   isName,
   isOutputName,
@@ -12,9 +13,12 @@ import {
   MAX_INTENT_CHARS,
   MAX_PARAM_CHARS,
   MAX_DONE_WHEN_IDS,
+  MAX_LOOP_ITERATIONS,
+  MAX_LOOP_SESSIONS,
   MAX_RUN_ARGV,
   MAX_RUN_CHARS,
   MAX_RUN_WORD_CHARS,
+  MIN_LOOP_ITERATIONS,
   MIN_RUN_ARGV,
   MAX_PROMPT_CHARS,
   MAX_STAGES,
@@ -88,8 +92,10 @@ interface Context {
   reporter: Reporter;
   workflowName: string;
   source: SourceMap;
-  // The slice the build reads, which the loop keys of a later step raise.
+  // The slice the build reads. The loop keys are read at slice 4.
   build: Slice;
+  // Each `on_fail` as read, checked once every stage is known.
+  loops: LoopInfo[];
 }
 
 /**
@@ -103,7 +109,13 @@ export function checkWorkflowText(
 ): CheckResult {
   const source = new SourceMap(text);
   const reporter = new Reporter(`${workflowName}.yml`, source);
-  const view = readWorkflow(text, { reporter, workflowName, source, build });
+  const view = readWorkflow(text, {
+    reporter,
+    workflowName,
+    source,
+    build,
+    loops: [],
+  });
   const diagnostics = reporter.diagnostics();
   const errors = diagnostics.length;
   const checkedView = errors === 0 && view ? view : null;
@@ -786,6 +798,7 @@ function readStages(
     return stage ? [stage] : [];
   });
   checkReferences(read, declared.params, ctx);
+  checkLoops(stageNamesOf(root), ctx);
   return read.map(({ stage }) => stage);
 }
 
@@ -825,6 +838,7 @@ function readStage(
   const typedEntry = entries.get('typed_input');
   const typedInput =
     typedEntry && readBoolean(typedEntry, [...path, 'typed_input'], ctx);
+  const loop = readLoop(item, entries, path, index, ctx);
   if (!name || !agent) return undefined;
   const range = lineRangeOf(item, ctx.source);
   const stage: Stage = {
@@ -836,12 +850,178 @@ function readStage(
     ...(outputs === undefined ? {} : { outputs }),
     ...(doneWhen === undefined ? {} : { done_when: doneWhen }),
     ...(typedInput === true ? { typed_input: true as const } : {}),
+    ...loop,
     range,
   };
   // A prompt that was refused has its references left unread, as the engine does.
   const prompt =
     prompts.prompt === undefined ? undefined : entries.get('prompt');
   return { stage, index, ...(prompt === undefined ? {} : { prompt }) };
+}
+
+/** An `on_fail` as read, to be checked once every stage is known. */
+interface LoopInfo {
+  /** The place of the tail stage. */
+  index: number;
+  /** Where the loop's diagnostics go: the `on_fail` value. */
+  path: Segment[];
+  span: Span;
+  target: string;
+  /** Left out when `max_iterations` or `on_exhausted` had a diagnostic, so the loop has no body. */
+  maxIterations?: number;
+}
+
+/** The body of a loop with no diagnostic: the stages from the entry to the tail. */
+interface Body {
+  entry: number;
+  tail: number;
+  maxIterations: number;
+  path: Segment[];
+  span: Span;
+}
+
+type LoopKeys = Pick<Stage, 'on_fail' | 'max_iterations' | 'on_exhausted'>;
+
+// The loop keys of a stage, which the view has as the file writes them. A
+// limit or a choice with no `on_fail` is MISSING_KEY at the stage, and then
+// neither is read.
+function readLoop(
+  item: YAMLMap,
+  entries: Map<string, MapEntry>,
+  path: Segment[],
+  index: number,
+  ctx: Context,
+): LoopKeys {
+  const onFail = entries.get('on_fail');
+  const maxEntry = entries.get('max_iterations');
+  const exhaustedEntry = entries.get('on_exhausted');
+  if (!onFail) {
+    if (maxEntry || exhaustedEntry) {
+      reportMissing(item, path, 'on_fail', ctx, 'on_fail: <stage>');
+    }
+    return {};
+  }
+  const at = [...path, 'on_fail'];
+  const target = readString(onFail, at, ctx);
+  const max =
+    maxEntry && readMaxIterations(maxEntry, [...path, 'max_iterations'], ctx);
+  const exhausted =
+    exhaustedEntry &&
+    readOnExhausted(exhaustedEntry, [...path, 'on_exhausted'], ctx);
+  if (target === undefined) return {};
+  const clean =
+    (maxEntry === undefined || max !== undefined) &&
+    (exhaustedEntry === undefined || exhausted !== undefined);
+  ctx.loops.push({
+    index,
+    path: at,
+    span: valueSpanOf(onFail),
+    target,
+    ...(clean ? { maxIterations: max ?? DEFAULT_MAX_ITERATIONS } : {}),
+  });
+  return {
+    on_fail: target,
+    ...(max === undefined ? {} : { max_iterations: max }),
+    ...(exhausted === undefined ? {} : { on_exhausted: exhausted }),
+  };
+}
+
+// An integer of the YAML core schema, as the engine's loader tells one by its
+// text: decimal with an optional sign, `0o` octal or `0x` hex.
+function isIntText(text: string): boolean {
+  return /^(?:[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+)$/.test(text);
+}
+
+function readMaxIterations(
+  entry: MapEntry,
+  path: Segment[],
+  ctx: Context,
+): number | undefined {
+  const { value } = entry;
+  const text =
+    isScalar(value) && typeof value.value === 'number'
+      ? (value.source ?? '')
+      : '';
+  if (!isIntText(text)) {
+    const message = '`max_iterations` must be a whole number.';
+    ctx.reporter.report('WRONG_TYPE', path, valueSpanOf(entry), message);
+    return undefined;
+  }
+  // The engine reads each form by its value, so only a `-` is out of range.
+  const n = text.startsWith('-') ? NaN : Number(text);
+  if (n >= MIN_LOOP_ITERATIONS && n <= MAX_LOOP_ITERATIONS) return n;
+  const message = `\`max_iterations\` must be from ${MIN_LOOP_ITERATIONS} to ${MAX_LOOP_ITERATIONS}.`;
+  ctx.reporter.report('INVALID_VALUE', path, valueSpanOf(entry), message);
+  return undefined;
+}
+
+function readOnExhausted(
+  entry: MapEntry,
+  path: Segment[],
+  ctx: Context,
+): 'halt' | 'continue' | undefined {
+  const text = readString(entry, path, ctx);
+  if (text === undefined) return undefined;
+  if (text === 'halt' || text === 'continue') return text;
+  const message = '`on_exhausted` must be `halt` or `continue`.';
+  ctx.reporter.report('INVALID_VALUE', path, valueSpanOf(entry), message);
+  return undefined;
+}
+
+// The rules that need every stage: the target of each `on_fail`, bodies that
+// share a stage, and the most sessions a run can start. Loops are checked in
+// tail order, and only a loop with no diagnostic has a body.
+function checkLoops(names: readonly (string | undefined)[], ctx: Context) {
+  const label = (index: number) => names[index] ?? `stage ${index + 1}`;
+  const bodies: Body[] = [];
+  // The engine reads no stage past the limit, so it has no loop there.
+  for (const info of ctx.loops.filter((loop) => loop.index < MAX_STAGES)) {
+    const entry = names.indexOf(info.target);
+    if (entry === -1 || entry > info.index) {
+      const message = `\`on_fail\` must name this stage or an earlier one, and ${quoteValue(info.target)} is neither.`;
+      ctx.reporter.report('LOOP_TARGET_INVALID', info.path, info.span, message);
+      continue;
+    }
+    if (info.maxIterations === undefined) continue;
+    const { index: tail, maxIterations, path, span } = info;
+    const body: Body = { entry, tail, maxIterations, path, span };
+    const earlier = bodies.find(
+      (other) => other.entry <= tail && entry <= other.tail,
+    );
+    if (earlier) {
+      const message = `The loop of \`${label(tail)}\` shares a stage with the loop of \`${label(earlier.tail)}\`.`;
+      ctx.reporter.report('LOOP_OVERLAP', path, span, message);
+      continue;
+    }
+    bodies.push(body);
+  }
+  checkLoopSessions(bodies, Math.min(names.length, MAX_STAGES), ctx);
+}
+
+// Each stage counts the passes of the body that holds it, or 1. The stage
+// that takes the sum over the cap gives the position: the `on_fail` of its own
+// loop, or of the nearest earlier loop when it is in no body.
+function checkLoopSessions(
+  bodies: readonly Body[],
+  stages: number,
+  ctx: Context,
+): void {
+  const holder = (stage: number) =>
+    bodies.find((body) => body.entry <= stage && stage <= body.tail);
+  const passes = (stage: number) => holder(stage)?.maxIterations ?? 1;
+  let total = 0;
+  let crossing: number | undefined;
+  for (let stage = 0; stage < stages; stage++) {
+    total += passes(stage);
+    if (total > MAX_LOOP_SESSIONS && crossing === undefined) crossing = stage;
+  }
+  if (crossing === undefined) return;
+  const at = crossing;
+  const body =
+    holder(at) ?? [...bodies].reverse().find((other) => other.tail < at);
+  if (!body) return;
+  const message = `A run of this workflow can start ${total} sessions, and the most is ${MAX_LOOP_SESSIONS}.`;
+  ctx.reporter.report('LOOP_TOO_LONG', body.path, body.span, message);
 }
 
 // `outputs` maps an output name to a file the stage must leave behind. The

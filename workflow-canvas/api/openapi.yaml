@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.39.0
+  version: 1.40.0
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -217,6 +217,24 @@ info:
     `can_ask_trust` can be true for a workflow that is already trusted, so a
     client reads it only when `trusted` is false. It is a hint: the question
     can still be refused as too long or unavailable.
+    Version 1.40.0 only adds loops (see **Loops**), which a build reads only
+    at slice 4: the stage keys `on_fail`, `max_iterations` and
+    `on_exhausted`, the diagnostic codes `LOOP_TARGET_INVALID`,
+    `LOOP_OVERLAP` and `LOOP_TOO_LONG`, the stage reason `LOOP_EXHAUSTED`,
+    `iteration` and `passes` on a stage of a run, the event `loop_repeat`,
+    `iteration` on a `stage_state` event, and the query parameter
+    `iteration` of `getStageOutput` with the capability
+    `stageOutputIteration`. A client treats a reason it does not know like
+    any other blocked stage and skips an event of a type it does not know, so
+    a client that reads none of these is not affected by a run with no loop.
+    A run that repeats changes two rules that held before: a `halted` run can
+    have more than one `blocked` stage, and the stages after a tail that is
+    exhausted with `continue` run. A program from before this version reads a
+    state that holds `LOOP_EXHAUSTED` as unreadable, as it does for
+    `STOPPED`, and skips a `loop_repeat` line, so it replays a repeated run
+    without the repeat, and its sweep of a run that stopped after a blocked
+    tail would block the next stage. Versions are not mixed on one workspace
+    while a run that repeated exists.
 
     **Conventions**
 
@@ -433,6 +451,9 @@ info:
     - `STOPPED`: the run was asked to stop while this stage ran, or before it
       started. A program older than this one reads a run with this reason as
       unreadable and leaves out its `stage_state` event.
+    - `LOOP_EXHAUSTED`: the stage is the tail of a loop and failed on its last
+      pass with a reason that repeats (see **Loops**). A program older than
+      version 1.40.0 reads a run with this reason as unreadable.
 
     A blocked stage may also have a `detail`, text for a person that says what
     blocked it when the runner has it, such as the declared file that is
@@ -440,8 +461,30 @@ info:
     from before it was kept has none.
 
     A blocked stage ends the run as `halted`, with `exit_code` 1 in this
-    version. The stages after it stay `pending`. When every stage has passed,
-    the run is `passed` with `exit_code` 0.
+    version. The stages after it stay `pending`. The exceptions are a loop
+    tail that fails with passes left, which repeats, and one that is exhausted
+    with `continue` (see **Loops**). When every stage has passed, the run is
+    `passed` with `exit_code` 0.
+
+    **Loops.** A stage with `on_fail` is the tail of a loop, and the stage it
+    names, itself or an earlier one, is the entry. The body is the entry, the
+    tail and every stage between them. A pass of the tail fails when it is
+    `blocked` with `RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`,
+    `OUTPUT_MISSING`, `OUTPUT_UNCHANGED` or `CHECK_FAILED` from checks that
+    ran and failed. When it fails and its pass number is below
+    `max_iterations`, the run stays `running`: the tail is `blocked` first,
+    then every stage of the body moves its pass to its `passes`, takes the
+    next `iteration` and goes back to `pending`, a `loop_repeat` event says
+    so, and the entry starts the next pass. When the tail fails on its last
+    pass, it is `blocked` with `LOOP_EXHAUSTED`, and its `detail` starts with
+    `Last pass ended with <reason>.` With `on_exhausted: halt` the run ends
+    `halted`. With `continue` the stages after the tail run, and the run ends
+    `halted` whatever they do. Any other reason, and a blocked stage of the
+    body that is not the tail, halt the run at once. A rendered prompt of a
+    stage of a body may be at most 94208 bytes, so the repeat lines fit, and a
+    longer one is 422 `bad_params` when the run starts. [The
+    specification](../../docs/design/workflows-spec.md#loops-slice-4) has
+    the rules.
 
     **One run per workspace.** Only one run is active at a time in a
     workspace. A run holds one operating system lock on the workspace for as
@@ -458,9 +501,12 @@ info:
     as `halted` the next time anything in the workspace looks at it: the stage
     that was running (or the next `pending` one if none was) is `blocked` with
     the reason `SESSION_FAILED`, `exit_code` is 1, and `finished_at` is the
-    time it was found. If every stage had `passed`, there is none to block, and
-    the run reads as `passed` with `exit_code` 0. A `running` run is never left
-    behind.
+    time it was found. With no stage running, no stage changes when a stage is
+    already `blocked` with a reason other than `LOOP_EXHAUSTED`, as a loop
+    tail is before its repeat is written. If every stage had `passed`, there
+    is none to block, and the run reads as `passed` with `exit_code` 0. A run
+    with no `pending` stage after an exhausted `continue` tail reads as
+    `halted`. A `running` run is never left behind.
 
     **Trust.** A project workflow runs only after the user confirms it in a
     terminal, with `konductor flow trust <name>`. `POST /api/run` answers 409
@@ -524,16 +570,21 @@ info:
     kept, and a stage of one of the older runs of the workspace, whose files a
     later start removed, have none (404 `no_output`). A client that
     does not find `getStageOutput` in `capabilities` does not call it, and
-    shows a stage as it did before.
+    shows a stage as it did before. A stage of a loop body keeps one file per
+    pass, and `iteration` picks the pass to read; without it the read is of
+    the newest pass. A pass with no file, such as one that has not ended or a
+    pass that a resume carried over, is 404 `no_output`.
 
     **Run events.** `GET /api/runs/{id}/events` returns what happened in a
     run as an ordered list of events, each with a `seq` that goes up by one
     from 1 within the run. A client resumes from the last `seq` it read. This
-    version has three types: `stage_state` when a stage moves to `running`,
+    version has four types: `stage_state` when a stage moves to `running`,
     `passed` or `blocked`, `console` for a line of a stage's standard output,
-    and `run_finished` when the run ends. Applied in order, the `stage_state`
-    and `run_finished` events give the same state as `GET /api/runs/{id}` at
-    the same moment.
+    `loop_repeat` when a loop sends the run back to its entry, and
+    `run_finished` when the run ends. Applied in order, the `stage_state`,
+    `loop_repeat` and `run_finished` events give the same state as
+    `GET /api/runs/{id}` at the same moment, where a `loop_repeat` sets every
+    stage of its body, from `entry` to `tail`, to `pending`.
 
     A console line is live only. Before it leaves the server, any value that
     looks like a secret is removed from it (the note below says which), and it
@@ -588,7 +639,9 @@ info:
     appears twice in one mapping is an error, not a case of the last one
     winning. The text is a mapping with the keys below and no others. A key
     belongs to a slice, a unit of delivery of the workflow format. This version
-    reads the keys of slices 1, 2 and 3a.
+    reads the keys of slices 1, 2 and 3a. It also describes the loop keys of
+    slice 4, which a build reads only when it is at slice 4. Any other build
+    reports them with `NOT_SUPPORTED_BY_THIS_BUILD`.
 
     | Key                       | Required                | Value                                                                                         | Slice |
     | ------------------------- | ----------------------- | --------------------------------------------------------------------------------------------- | ----- |
@@ -620,6 +673,9 @@ info:
     | `stages[].outputs.<name>` | no                      | A path the stage must leave behind, under an output name.                                     | 2     |
     | `stages[].done_when`      | no                      | A list of check ids from `intent.accept`. It defaults to an empty list.                        | 3a    |
     | `stages[].typed_input`    | no                      | `true` or `false`. It defaults to `false`. `true` lets a person type to the stage while it runs. | 3a    |
+    | `stages[].on_fail`        | no                      | The name of this stage or an earlier one, where the run goes back to when this stage fails.   | 4     |
+    | `stages[].max_iterations` | no, needs `on_fail`     | A whole number from 2 to 20, the most passes of the loop. It defaults to 3.                   | 4     |
+    | `stages[].on_exhausted`   | no, needs `on_fail`     | `halt` or `continue`, what the run does when the last pass fails. It defaults to `halt`.      | 4     |
 
     A later slice reserves more keys. A key in the table above with a later
     slice, or in the table below, is not an unknown key but a known one that
@@ -630,7 +686,6 @@ info:
     | Slice | Reserved keys and stage kinds |
     | ----- | ----------------------------- |
     | 3b    | `intent.writes`; the stage kind `stages[].run` |
-    | 4     | `stages[].on_fail`, `stages[].max_iterations`, `stages[].on_exhausted` |
     | 5     | the stage kinds `stages[].human_review` and `stages[].human_input` |
     | 6     | `stages[].parallel` |
     | 7     | the stage kind `stages[].uses` |
@@ -772,17 +827,20 @@ info:
     | `NOT_A_MAPPING`               | the whole text, or the stage | The text, or a stage, is not a mapping. Text that is empty or only blank lines or comments is not a mapping, and its position is line 1, column 1, with the same end. |
     | `UNKNOWN_KEY`                 | the key                      | A mapping has a key that no slice plans. `suggestion` is the key of the tables above, among those this version reads, with the smallest edit distance (insertions, deletions and substitutions of code points), the first in the table if two tie, and only when that distance is at most 2. Otherwise it is left out. |
     | `DUPLICATE_KEY`               | the later key                | A key appears again in a mapping. Two keys are one key when their text is the same: the characters of the key after quotes and escapes are resolved, and before they are read as a number, boolean or null. So `1` and `'1'` are one key, but `true` and `True`, `1`, `1.0` and `0x1`, and `null` and `~` are each different keys. The first is used and the check goes on as if each later one were not there. It is reported once for each later one. An unknown key that is repeated has `UNKNOWN_KEY` at the first and `DUPLICATE_KEY` at each later one. |
-    | `MISSING_KEY`                 | the mapping                  | `format`, `version`, `intent`, `stages`, `outcome`, a check's `id`, or a stage's `name` is absent. For `format` the `suggestion` is `format: konductor/1`. |
-    | `WRONG_TYPE`                  | the value                    | A value is the wrong kind, such as `stages` that is not a list, `intent` that is neither a mapping nor a string, `params` or `outputs` that is not a mapping, a check that is not a mapping, `run` or `done_when` that is not a list, a `required` or `typed_input` that is not a boolean, or a `name`, `agent`, `format`, `version`, `outcome`, `prompt`, path, param, `params.goal`, `run` entry or `done_when` entry text that is not a string. A number or a boolean is not a string, so `version: 1.1`, `name: 123` and `name: true` are all this code. |
+    | `MISSING_KEY`                 | the mapping                  | `format`, `version`, `intent`, `stages`, `outcome`, a check's `id`, or a stage's `name` is absent. For `format` the `suggestion` is `format: konductor/1`. A stage has `max_iterations` or `on_exhausted` and no `on_fail`: the message names `on_fail` and the `suggestion` is `on_fail: <stage>`. |
+    | `WRONG_TYPE`                  | the value                    | A value is the wrong kind, such as `stages` that is not a list, `intent` that is neither a mapping nor a string, `params` or `outputs` that is not a mapping, a check that is not a mapping, `run` or `done_when` that is not a list, a `required` or `typed_input` that is not a boolean, a `max_iterations` that is not a whole number, or a `name`, `agent`, `format`, `version`, `outcome`, `prompt`, path, param, `params.goal`, `run` entry, `done_when` entry, `on_fail` or `on_exhausted` text that is not a string. A number or a boolean is not a string, so `version: 1.1`, `name: 123` and `name: true` are all this code. |
     | `INVALID_NAME`                | the value, or the key        | A name, check id or agent id that is a string does not match the pattern above. A param name or an output name does not match its own pattern, reported at the key where it is written. |
     | `RESERVED_NAME`               | the stage's `name`           | A stage is named `start`, `end`, `run` or `halt`. |
     | `DUPLICATE_STAGE`             | the later stage's `name`     | A stage name is already used by an earlier stage. |
     | `NAME_MISMATCH`               | `name`                       | `name` is not the name of the file. |
-    | `INVALID_VALUE`               | the value                    | `version` is a string that is not a semantic version, such as `'1.1'` (`suggestion` is `0.1.0`). `intent.outcome` or `stages[].outcome` is empty, has a line break or is over 300 characters. `stages` has no entry or more than 40. A `prompt` is empty or over 32768 characters. A path breaks the path rules. A check id is used twice. A check has neither or both of `file` and `run`. A `run` check is an empty list, has more than 64 entries, an entry over 4096 characters, more than 8192 characters in all, an entry that holds a control character, an empty program, or a program with a `..` part. A `done_when` names an id that is no check of `intent.accept` or has more than 64 ids. A `prompt` and a `prompt_file` are both set. A reference in a `prompt` names a param the file does not declare, an output the named stage does not declare, or a stage that runs later, or its first part is neither `run` nor a stage of the file (text that matches the pattern and needs the escape). A param's `default` is over 65536 characters, or the goal's `default` is over 2048, the limit of a goal, so that a file whose default goal no run could take is refused where it is written. A `prompt`, the text of a `prompt_file` or a param `default` holds a NUL character. |
+    | `INVALID_VALUE`               | the value                    | `version` is a string that is not a semantic version, such as `'1.1'` (`suggestion` is `0.1.0`). `intent.outcome` or `stages[].outcome` is empty, has a line break or is over 300 characters. `stages` has no entry or more than 40. A `prompt` is empty or over 32768 characters. A path breaks the path rules. A check id is used twice. A check has neither or both of `file` and `run`. A `run` check is an empty list, has more than 64 entries, an entry over 4096 characters, more than 8192 characters in all, an entry that holds a control character, an empty program, or a program with a `..` part. A `done_when` names an id that is no check of `intent.accept` or has more than 64 ids. A `prompt` and a `prompt_file` are both set. A reference in a `prompt` names a param the file does not declare, an output the named stage does not declare, or a stage that runs later, or its first part is neither `run` nor a stage of the file (text that matches the pattern and needs the escape). A param's `default` is over 65536 characters, or the goal's `default` is over 2048, the limit of a goal, so that a file whose default goal no run could take is refused where it is written. A `prompt`, the text of a `prompt_file` or a param `default` holds a NUL character. A `max_iterations` is outside 2 to 20, or an `on_exhausted` is neither `halt` nor `continue`. |
     | `UNSUPPORTED_FORMAT`          | the value                    | `format` is a string other than `konductor/1`. |
     | `STAGE_KIND_MISSING`          | the stage                    | A stage has no key that names its kind. |
     | `STAGE_KIND_AMBIGUOUS`        | the stage                    | A stage has more than one key that names its kind. |
     | `NOT_SUPPORTED_BY_THIS_BUILD` | the key, or the value        | A key of a later slice, the string form of `intent`, or a param `type` other than `string`. The message names the slice. |
+    | `LOOP_TARGET_INVALID`         | the `on_fail` value          | `on_fail` names no stage of the file, or a later stage. |
+    | `LOOP_OVERLAP`                | the later tail's `on_fail`   | Two loop bodies share a stage. Loops are checked in tail order, and a loop overlaps only an earlier loop that has no diagnostic. The message names the later tail and the first earlier tail it overlaps. |
+    | `LOOP_TOO_LONG`               | an `on_fail` value           | The worst case is over 100 sessions: the sum over the stages, in file order, of the `max_iterations` of the loop of a stage in a body and 1 for any other stage. Only a loop with no diagnostic has a body. The position is the `on_fail` of the loop of the stage that takes the sum over 100, or of the nearest earlier loop with no diagnostic when that stage is in no body. |
 servers:
   - url: http://127.0.0.1:{port}
     description: |
@@ -863,6 +921,7 @@ paths:
                   - listWorkflows
                   - openWorkflow
                   - startLibraryRun
+                  - stageOutputIteration
                 project_root: ~/work/app
                 limits:
                   text_bytes: 262144
@@ -1995,7 +2054,7 @@ paths:
                 summary: Keys that a later slice adds
                 value:
                   name: hello
-                  text: "format: konductor/1\nname: hello\nversion: 0.1.0\nintent:\n  outcome: Add a greeting to the README\nstages:\n  - name: write\n    agent: k-developer\n    on_fail: write\n    parallel: true\n"
+                  text: "format: konductor/1\nname: hello\nversion: 0.1.0\nintent:\n  outcome: Add a greeting to the README\nstages:\n  - name: write\n    agent: k-developer\n    effort: high\n    parallel: true\n"
               badVersion:
                 summary: A version that is not a semantic version
                 value:
@@ -2170,12 +2229,12 @@ paths:
                       - code: NOT_SUPPORTED_BY_THIS_BUILD
                         severity: error
                         file: hello.yml
-                        path: stages.write.on_fail
+                        path: stages.write.effort
                         line: 9
                         column: 5
                         end_line: 9
-                        end_column: 12
-                        message: The key `on_fail` is not supported by this build. Slice 4 adds it.
+                        end_column: 11
+                        message: The key `effort` is not supported by this build. Slice 13 adds it.
                       - code: NOT_SUPPORTED_BY_THIS_BUILD
                         severity: error
                         file: hello.yml
@@ -2959,7 +3018,9 @@ paths:
         `halted` with `exit_code` 1. Stages after it stay `pending`. A stop
         between two stages blocks the stage that was next, and that stage may
         have no `running` event of its own: its `running` and `blocked` events
-        arrive together, so it shows no time. Any run of the workspace can be
+        arrive together, so it shows no time. A stop after a loop tail failed
+        and before its entry starts is a stop between two stages: the repeat
+        is recorded and the entry is `blocked`. Any run of the workspace can be
         stopped, whichever program started it. An older konductor reads a
         state with the reason `STOPPED` as unreadable: the run leaves
         `listRuns` and `getRun` answers 404 for it.
@@ -3398,13 +3459,14 @@ paths:
       summary: Read what a stage's session gave back
       description: |
         Returns whole records of the output file of one stage, from `offset`
-        on. See **A stage's output**. The answer comes at once.
+        on, for the pass that `iteration` names or the newest pass. See **A
+        stage's output**. The answer comes at once.
 
         The checks come in this order: the query (400 `bad_request`), the run
         (404 `not_found`, for a malformed id as well), the stage (404
         `not_found` for a name that is not one of the run's stages, as the
         path sends it with nothing decoded), and then the file (404
-        `no_output` when the stage kept none, 500 `io_error` when the file or
+        `no_output` when the pass kept none, 500 `io_error` when the file or
         its folder is a link, is not a regular file, or holds a line that is
         not a record). The server finds the stage in the run's own list and
         makes the file name from it, so no text of the request is part of a
@@ -3453,6 +3515,20 @@ paths:
             minimum: 1
             maximum: 262144
           example: 262144
+        - name: iteration
+          in: query
+          required: false
+          description: |
+            The pass of the stage to read, from 1. It defaults to the newest
+            pass, the stage's `iteration`. A value that is not a whole number
+            from 1 to 20, or one given more than once, is 400 `bad_request`. A
+            server that takes it lists `stageOutputIteration` in
+            `capabilities`.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+          example: 1
       responses:
         '200':
           headers:
@@ -3496,7 +3572,7 @@ paths:
               $ref: '#/components/headers/XKonductorApi'
           description: >-
             There is no run with this id, the run has no stage of this name,
-            or the stage kept no output.
+            or the pass kept no output.
           content:
             application/json:
               schema:
@@ -4062,6 +4138,27 @@ components:
             A file value that is not a boolean is `WRONG_TYPE`. A workflow
             with such a stage always needs trust, and the trust summary names
             the stage.
+        on_fail:
+          $ref: '#/components/schemas/StageName'
+          description: |
+            The entry of the loop this stage ends: this stage or an earlier
+            one, where the run goes back to when this stage fails. The view
+            has this key when the file has it.
+        max_iterations:
+          type: integer
+          minimum: 2
+          maximum: 20
+          description: |
+            The most passes of the loop, the first one included. The view has
+            this key when the file has it, and a run takes 3 when it does not.
+        on_exhausted:
+          type: string
+          enum: [halt, continue]
+          description: |
+            What the run does when the last pass of the loop fails: end, or
+            run the stages after this one and then end `halted`. The view has
+            this key when the file has it, and a run takes `halt` when it does
+            not.
         range:
           $ref: '#/components/schemas/LineRange'
       examples:
@@ -4173,6 +4270,9 @@ components:
         - STAGE_KIND_MISSING
         - STAGE_KIND_AMBIGUOUS
         - NOT_SUPPORTED_BY_THIS_BUILD
+        - LOOP_TARGET_INVALID
+        - LOOP_OVERLAP
+        - LOOP_TOO_LONG
     Diagnostic:
       type: object
       required:
@@ -4479,7 +4579,9 @@ components:
             feature of an operation that a server has, which a client checks
             before it uses the feature: `startLibraryRun` means `startRun`
             takes the `library/<name>` of a ready Library entry. A client that
-            does not find it does not offer such a run.
+            does not find it does not offer such a run. `stageOutputIteration`
+            means `getStageOutput` takes `iteration`. A client that does not
+            find it offers no choice of pass.
         limits:
           $ref: '#/components/schemas/SessionLimits'
         project_root:
@@ -4698,6 +4800,7 @@ components:
         - OUTPUT_UNCHANGED
         - CHECK_FAILED
         - STOPPED
+        - LOOP_EXHAUSTED
       description: |
         Why a stage is `blocked`, as a stable code. The list under **How a run
         goes** says when each is used. A later release may add reasons, so a
@@ -4741,8 +4844,26 @@ components:
           minimum: 0
           description: |
             The size in bytes of the file that keeps what the stage's session
-            gave back, which `getStageOutput` reads. It is left out when the
-            stage kept none, as for a stage whose session has not ended.
+            gave back on its newest pass, which `getStageOutput` reads. It is
+            left out when that pass kept none, as for a stage whose session has
+            not ended.
+        iteration:
+          type: integer
+          minimum: 2
+          maximum: 20
+          description: |
+            The number of the current or last pass of a stage of a loop body.
+            It is left out for pass 1 and for a stage outside a body, and a
+            client reads it as 1.
+        passes:
+          type: array
+          minItems: 1
+          maxItems: 19
+          items:
+            $ref: '#/components/schemas/StagePass'
+          description: |
+            The earlier passes of a stage of a loop body, oldest first. It is
+            left out when the stage has none, and a client reads it as empty.
         input_open:
           type: boolean
           const: true
@@ -4779,6 +4900,49 @@ components:
               outputs:
                 type: array
                 maxItems: 0
+    StagePass:
+      type: object
+      required: [iteration, status, reason, detail]
+      description: |
+        An earlier pass of a stage of a loop body and how it ended. A pass that
+        passed has `null` for `reason` and `detail`. A blocked pass has its
+        reason, and its `detail` or `null`.
+      properties:
+        iteration:
+          type: integer
+          minimum: 1
+          maximum: 19
+        status:
+          type: string
+          enum: [passed, blocked]
+        reason:
+          oneOf:
+            - $ref: '#/components/schemas/StageReason'
+            - type: 'null'
+        detail:
+          oneOf:
+            - $ref: '#/components/schemas/StageDetail'
+            - type: 'null'
+      allOf:
+        - if:
+            properties:
+              status:
+                const: passed
+          then:
+            properties:
+              reason:
+                type: 'null'
+              detail:
+                type: 'null'
+          else:
+            properties:
+              reason:
+                $ref: '#/components/schemas/StageReason'
+      examples:
+        - iteration: 1
+          status: blocked
+          reason: CHECK_FAILED
+          detail: 'review-clean: exit status 1'
     StageInputRequest:
       type: object
       additionalProperties: false
@@ -4944,12 +5108,13 @@ components:
         One thing that happened in a run. Every event has `seq`, `run_id`,
         `at` and `type`. A later version may add types, and a client skips an
         event of a type it does not know. The last branch is that event: it
-        has the four common fields and a `type` that is none of the three of
+        has the four common fields and a `type` that is none of the four of
         this version, and nothing else is checked. A server of this version
-        sends only the three known types.
+        sends only the four known types.
       oneOf:
         - $ref: '#/components/schemas/StageStateEvent'
         - $ref: '#/components/schemas/ConsoleEvent'
+        - $ref: '#/components/schemas/LoopRepeatEvent'
         - $ref: '#/components/schemas/RunFinishedEvent'
         - $ref: '#/components/schemas/LaterEvent'
     LaterEvent:
@@ -4968,7 +5133,7 @@ components:
           type: string
           minLength: 1
           not:
-            enum: [stage_state, console, run_finished]
+            enum: [stage_state, console, loop_repeat, run_finished]
     EventSeq:
       type: integer
       minimum: 1
@@ -4983,7 +5148,9 @@ components:
         event. A `blocked` stage has a `reason`, as in a run, and may have the
         `detail` of the run's stage. An event with the status `passed` has
         `outputs`, the paths the stage's result reported, as in a run, and no
-        other event has it.
+        other event has it. An event of an earlier pass of a stage of a loop
+        body has the `detail` of that pass, and `outputs` empty, because a run
+        keeps no paths of an earlier pass.
       properties:
         seq:
           $ref: '#/components/schemas/EventSeq'
@@ -5001,13 +5168,21 @@ components:
           enum: [running, passed, blocked]
           description: |
             The status the stage moved to. It is a `StageStatus` other than
-            `pending`, because a stage never moves back to `pending`.
+            `pending`: only a `loop_repeat` event moves a stage back to
+            `pending`.
         reason:
           $ref: '#/components/schemas/StageReason'
         detail:
           $ref: '#/components/schemas/StageDetail'
         outputs:
           $ref: '#/components/schemas/StageOutputs'
+        iteration:
+          type: integer
+          minimum: 1
+          maximum: 20
+          description: |
+            The pass of a stage of a loop body, from 1. It is left out for a
+            stage outside a body.
       allOf:
         - if:
             properties:
@@ -5034,6 +5209,36 @@ components:
           else:
             properties:
               outputs: false
+    LoopRepeatEvent:
+      type: object
+      required: [seq, run_id, at, type, entry, tail, iteration, reason]
+      description: |
+        A loop sent the run back from its tail to its entry. It comes after
+        the `stage_state` event that blocked the tail and before the entry's
+        `running` event. Every stage of the body, from `entry` to `tail` in
+        `order`, is `pending` from this event until its next `running` event.
+      properties:
+        seq:
+          $ref: '#/components/schemas/EventSeq'
+        run_id:
+          $ref: '#/components/schemas/RunId'
+        at:
+          $ref: '#/components/schemas/Timestamp'
+        type:
+          type: string
+          const: loop_repeat
+        entry:
+          $ref: '#/components/schemas/StageName'
+        tail:
+          $ref: '#/components/schemas/StageName'
+        iteration:
+          type: integer
+          minimum: 2
+          maximum: 20
+          description: The number of the pass that starts.
+        reason:
+          $ref: '#/components/schemas/StageReason'
+          description: Why the last pass of the tail failed.
     ConsoleEvent:
       type: object
       required: [seq, run_id, at, type, stage, n, text]
@@ -5087,7 +5292,9 @@ components:
     RunStatus:
       type: string
       enum: [running, passed, halted]
-      description: '`halted` means a stage was blocked and the run stopped.'
+      description: |
+        `halted` means a stage was blocked and the run stopped, or a loop was
+        exhausted with `continue` and the run reached its end.
     CheckState:
       type: string
       enum: [verified, deferred]
@@ -5118,12 +5325,17 @@ components:
         - `order` holds the keys of `stages`, each once.
         - `checks` holds one entry per check of `intent.accept`, by id, and is
           an empty object for a workflow that declares none.
-        - The stages run in `order`. A stage is `passed` before the one that is
-          `running` or `blocked`, and `pending` after it. At most one stage is
-          `running`.
+        - The stages run in `order`, and a loop runs its body again. A stage
+          is `passed` before the one that is `running` or `blocked`, and
+          `pending` after it. The exception is a tail `blocked` with
+          `LOOP_EXHAUSTED` in a run that went on: the stages after it may be
+          `running`, `passed` or `blocked`, and follow the same rule among
+          themselves. At most one stage is `running`.
         - A `running` run has no `finished_at` or `exit_code`.
         - A `passed` run has every stage `passed` and `exit_code` 0.
-        - A `halted` run has exactly one stage `blocked` and `exit_code` above 0.
+        - A `halted` run has at least one stage `blocked` and `exit_code` above
+          0. Only a run with a tail `blocked` with `LOOP_EXHAUSTED` has more
+          than one.
         - A `blocked` stage has a `reason`, and no other stage has one.
       properties:
         run_id:

@@ -144,13 +144,14 @@ struct Look {
     state: FromState,
 }
 
-/// What a stage event is served with that the log does not keep: the state does.
+/// What a stage event is served with that the log does not keep: the state does. Both are by stage name and pass. The
+/// state keeps no paths for an earlier pass, so a `passed` event of one has none.
 #[derive(Default)]
 struct FromState {
-    /// What each passed stage reported, by stage name, for the `passed` events.
-    outputs: BTreeMap<String, Vec<String>>,
-    /// What blocked each blocked stage, by stage name, for the `blocked` events.
-    details: BTreeMap<String, String>,
+    /// What each passed stage reported on its current pass, for the `passed` events.
+    outputs: BTreeMap<(String, u32), Vec<String>>,
+    /// What blocked each blocked pass of a stage, for the `blocked` events.
+    details: BTreeMap<(String, u32), String>,
 }
 
 impl Look {
@@ -171,21 +172,30 @@ impl Look {
     }
 }
 
-/// What each passed stage of `run` reported and what blocked each blocked one, by stage name.
+/// What each passed stage of `run` reported and what blocked each blocked pass, by stage name and pass.
 fn from_state(run: &Run) -> FromState {
+    let current = run.stages.iter().filter_map(|stage| {
+        let detail = stage.detail.clone()?;
+        matches!(stage.status, StageStatus::Blocked(_))
+            .then(|| ((stage.name.clone(), stage.iteration), detail))
+    });
+    let earlier = run.stages.iter().flat_map(|stage| {
+        stage
+            .passes
+            .iter()
+            .filter_map(|pass| Some(((stage.name.clone(), pass.iteration), pass.detail.clone()?)))
+    });
     FromState {
         outputs: run
             .stages
             .iter()
             .filter(|stage| stage.status == StageStatus::Passed)
-            .map(|stage| (stage.name.clone(), served_outputs(&run.run_id, stage)))
+            .map(|stage| {
+                let key = (stage.name.clone(), stage.iteration);
+                (key, served_outputs(&run.run_id, stage))
+            })
             .collect(),
-        details: run
-            .stages
-            .iter()
-            .filter(|stage| matches!(stage.status, StageStatus::Blocked(_)))
-            .filter_map(|stage| Some((stage.name.clone(), stage.detail.clone()?)))
-            .collect(),
+        details: current.chain(earlier).collect(),
     }
 }
 
@@ -194,27 +204,27 @@ fn from_state(run: &Run) -> FromState {
 fn event_json(run_id: &str, event: &Event, state: &FromState) -> Json {
     let mut json = json::parse(&to_line(event)).unwrap_or_else(|_| Json::object());
     json.insert("run_id", Json::str(run_id));
-    match &event.body {
-        EventBody::StageState {
-            stage,
-            status: StageStatus::Passed,
-            ..
-        } => {
-            let paths = state.outputs.get(stage).map_or_else(Vec::new, |paths| {
-                paths.iter().map(|p| Json::str(p)).collect()
-            });
-            json.insert("outputs", Json::Array(paths));
-        }
-        EventBody::StageState {
-            stage,
-            status: StageStatus::Blocked(_),
-            ..
-        } => {
-            if let Some(detail) = state.details.get(stage) {
-                json.insert("detail", Json::str(detail));
+    if let EventBody::StageState {
+        stage,
+        status,
+        iteration,
+    } = &event.body
+    {
+        let key = (stage.clone(), iteration.unwrap_or(1));
+        match status {
+            StageStatus::Passed => {
+                let paths = state.outputs.get(&key).map_or_else(Vec::new, |paths| {
+                    paths.iter().map(|p| Json::str(p)).collect()
+                });
+                json.insert("outputs", Json::Array(paths));
             }
+            StageStatus::Blocked(_) => {
+                if let Some(detail) = state.details.get(&key) {
+                    json.insert("detail", Json::str(detail));
+                }
+            }
+            _ => {}
         }
-        _ => {}
     }
     json
 }
@@ -591,6 +601,37 @@ mod tests {
             .sum();
         assert!(size <= MAX_ANSWER_BYTES, "{size}");
         assert!(!seen.finished, "the blocked event and the end follow");
+    }
+
+    #[test]
+    fn a_stage_event_of_a_pass_gets_the_detail_of_that_pass_and_no_paths_of_an_earlier_one() {
+        use workflow_core::run::Pass;
+        use workflow_core::Reason;
+
+        let mut run = one_stage_run("r", StageStatus::Passed, &["a.md"]);
+        run.stages[0].iteration = 2;
+        run.stages[0].passes = vec![Pass {
+            iteration: 1,
+            status: StageStatus::Blocked(Reason::CheckFailed),
+            detail: Some("pass one".to_string()),
+        }];
+        let state = from_state(&run);
+        let served = |status, iteration| {
+            let event = Event {
+                seq: 1,
+                at_ms: 1_700_000_000_000,
+                body: EventBody::StageState {
+                    stage: "write".to_string(),
+                    status,
+                    iteration: Some(iteration),
+                },
+            };
+            event_json("r", &event, &state).compact()
+        };
+        let blocked = served(StageStatus::Blocked(Reason::CheckFailed), 1);
+        assert!(blocked.contains(r#""detail":"pass one""#), "{blocked}");
+        assert!(served(StageStatus::Passed, 1).contains(r#""outputs":[]"#));
+        assert!(served(StageStatus::Passed, 2).contains(r#""outputs":["a.md"]"#));
     }
 
     #[test]

@@ -20,14 +20,23 @@ export interface Behavior {
   /**
    * The run stops at the stage in this place of the list, or at the last
    * stage if the list is shorter, and that stage is blocked for this reason.
+   * It may not name a loop tail, where the real server repeats a reason that
+   * repeats, so the stub refuses it there; `loopFails` fails a tail.
    */
   blocks?: { stage: number; reason: StageReason };
   /**
    * A declared output that the run leaves unwritten, so that stage is
    * blocked with `OUTPUT_MISSING`. It is ignored unless the stage declares
-   * the output. A run writes every declared output otherwise.
+   * the output. A run writes every declared output otherwise. It may not
+   * name a loop tail, for the reason `blocks` may not.
    */
   unwrittenOutput?: { stage: string; output: string };
+  /**
+   * The stage in this place of the list ends its first `times` passes with
+   * `RESULT_FAILURE`. A tail of a loop repeats until it passes or runs out of
+   * passes, and any other stage is blocked on its first pass.
+   */
+  loopFails?: { stage: number; times: number };
 }
 
 export interface Fixture {

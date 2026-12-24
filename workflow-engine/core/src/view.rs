@@ -89,12 +89,12 @@ pub fn workflow_view(workflow: &Workflow, text: &str) -> Json {
                 (None, Some(prompt)) => object.insert("prompt", Json::str(prompt)),
                 (None, None) => {}
             }
-            // Present when the file has the key, even empty, in the order of the file.
-            let written = match stage_nodes.and_then(|seq| seq.items.get(index)) {
-                Some(Node::Map(stage_map)) => entry(stage_map, "outputs").is_some(),
+            let written = |key: &str| match stage_nodes.and_then(|seq| seq.items.get(index)) {
+                Some(Node::Map(stage_map)) => entry(stage_map, key).is_some(),
                 _ => false,
             };
-            if written {
+            // Present when the file has the key, even empty, in the order of the file.
+            if written("outputs") {
                 let mut outputs = Json::ordered();
                 for (name, path) in &stage.outputs {
                     outputs.insert(name, Json::str(path));
@@ -102,16 +102,22 @@ pub fn workflow_view(workflow: &Workflow, text: &str) -> Json {
                 object.insert("outputs", outputs);
             }
             // Present when the file has the key, even empty, with the ids as the file lists them.
-            let listed = match stage_nodes.and_then(|seq| seq.items.get(index)) {
-                Some(Node::Map(stage_map)) => entry(stage_map, "done_when").is_some(),
-                _ => false,
-            };
-            if listed {
+            if written("done_when") {
                 let ids = stage.done_when.iter().map(|id| Json::str(id)).collect();
                 object.insert("done_when", Json::Array(ids));
             }
             if stage.typed_input {
                 object.insert("typed_input", Json::Bool(true));
+            }
+            // The loop keys the file writes. The two that need `on_fail` are left out when the file takes the default.
+            if let Some(rule) = &stage.on_fail {
+                object.insert("on_fail", Json::str(&rule.target));
+                if written("max_iterations") {
+                    object.insert("max_iterations", Json::number(rule.max_iterations as usize));
+                }
+                if written("on_exhausted") {
+                    object.insert("on_exhausted", Json::str(rule.on_exhausted.as_str()));
+                }
             }
             object.insert("range", stage_range(stage_nodes, index, text, &source_map));
             object

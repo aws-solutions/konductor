@@ -342,3 +342,24 @@ fn the_loops_read_from_a_kept_copy_are_the_loop_bodies_of_the_checked_workflow()
         assert!(loop_spans(&text).is_empty(), "{text}");
     }
 }
+
+#[test]
+fn the_view_names_the_loop_keys_the_file_writes_and_no_default() {
+    let view = |extra: &str| {
+        let text = workflow(&[("write", ""), ("review", extra)]);
+        let checked = check(&text);
+        workflow_core::view::workflow_view(&checked.workflow.expect("valid"), &text).compact()
+    };
+    let plain = view("on_fail: write");
+    assert!(plain.contains(r#""on_fail":"write""#), "{plain}");
+    assert!(
+        !plain.contains("max_iterations") && !plain.contains("on_exhausted"),
+        "{plain}"
+    );
+    let full = view("on_fail: write\nmax_iterations: 3\non_exhausted: halt");
+    assert!(
+        full.contains(r#""max_iterations":3"#) && full.contains(r#""on_exhausted":"halt""#),
+        "{full}"
+    );
+    assert!(!view("").contains("on_fail"));
+}

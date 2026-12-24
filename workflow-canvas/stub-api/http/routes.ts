@@ -72,7 +72,7 @@ function libraryNameOf(value: string): string {
 }
 
 /** The features of an operation that the session lists after the operations. */
-const FEATURES = ['startLibraryRun'];
+const FEATURES = ['startLibraryRun', 'stageOutputIteration'];
 
 /**
  * The `operationId` of every operation that `routes` serves, then each
@@ -289,13 +289,14 @@ export function buildRoutes(
           id: 'getStageOutput',
           secured: true,
           handle: ({ params, query }) => {
-            const { offset, limit } = readOutputQuery(query);
+            const { offset, limit, iteration } = readOutputQuery(query);
             return ok(
               api.getStageOutput(
                 params[0] ?? '',
                 params[1] ?? '',
                 offset,
                 limit,
+                iteration,
               ),
             );
           },

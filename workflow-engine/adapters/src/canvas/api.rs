@@ -795,9 +795,9 @@ fn run_json(store: &FileRunStore, run: &Run, inputs: Option<&StageInputs>) -> Js
 }
 
 /// The `stages` of a run: each stage as the state keeps it, plus `outputs`, the paths its result reported, and
-/// `output_bytes`, the size of its output file when it kept one. A stage that has not passed has no paths. A stage
-/// that takes a typed message now also has `input_open`, and `input_ends_at` when its harness said when its time limit
-/// ends.
+/// `output_bytes`, the size of the output file of its newest pass when it kept one. A stage that has not passed has no
+/// paths. A stage that takes a typed message now also has `input_open`, and `input_ends_at` when its harness said when
+/// its time limit ends.
 fn stages_json(
     store: &FileRunStore,
     run: &Run,
@@ -815,7 +815,9 @@ fn stages_json(
             .map(|p| Json::str(p))
             .collect();
         entry.insert("outputs", Json::Array(paths));
-        if let Some(bytes) = store.stage_output_size(&run.run_id, index, &stage.name) {
+        if let Some(bytes) =
+            store.stage_output_size(&run.run_id, index, &stage.name, stage.iteration)
+        {
             entry.insert("output_bytes", Json::Number(bytes));
         }
         if let Some(inputs) = inputs.filter(|inputs| inputs.takes_input(&stage.name)) {
