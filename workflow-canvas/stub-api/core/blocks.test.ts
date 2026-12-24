@@ -33,7 +33,6 @@ function api(behavior: Behavior): WorkflowApi {
       suffix: countingSuffix(),
     }),
     behavior,
-    build: '4',
   });
 }
 
@@ -61,7 +60,6 @@ describe('blocks in a workflow with a loop', () => {
         suffix: countingSuffix(),
       }),
       behavior: { unwrittenOutput: { stage: 'review', output: 'review' } },
-      build: '4',
     });
     expect(() => withOutput.startRun('loop', { goal: 'Write it' })).toThrow(
       /loop tail/,
