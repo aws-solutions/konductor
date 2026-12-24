@@ -1385,7 +1385,7 @@ stages:
   checked once.
 - **One `USES_` code for a stage.** A stage reports `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else
   `USES_TARGET_INVALID`. A stage with a `USES_` code counts 1 in the worst case, and the `with` key rule (a param of the used workflow, not
-  `goal`), the param rule above and the `human_input` reach rule are not checked for it. The shape, value and reference rules of `with` still are. A chain A to B to C to D is clean, and A to B to C to D to E is `USES_TOO_DEEP` at the `uses` value of A's stage.
+  `goal`), the param rule above and the `human_input` and `human_review` reach rules are not checked for it. The shape, value and reference rules of `with` still are. A chain A to B to C to D is clean, and A to B to C to D to E is `USES_TOO_DEEP` at the `uses` value of A's stage.
 - **Cycles and depth.** A `uses` stage whose used workflow reaches, through `uses`, a workflow already on the chain from
   the file that is checked (that file and the used workflow included) is `USES_CYCLE`, at its `uses` value, and reports no other `USES_` code. The
   used workflow is not checked further, and the stage counts 1 in the worst case. A workflow is told apart by its place
@@ -1399,6 +1399,9 @@ stages:
 - **Loops.** The three loop keys are allowed on a `uses` stage, and a `uses` stage may sit in a body of another loop. A
   `uses` stage whose used workflow, at any depth, has a `human_input` stage is `INVALID_VALUE` in a body and as a tail,
   at the `on_fail` value of the loop that holds it, because a repeat would ask the same questions again.
+  `on_exhausted: continue` on a `uses` stage whose used workflow, at any depth, has a `human_review` stage is
+  `INVALID_VALUE` at the `on_exhausted` value, so no limit lets the run go on after a person said no, as for a
+  `human_review` stage itself.
 
 ### What a used workflow does
 
@@ -1469,7 +1472,8 @@ child. Its `workflow_hash` and `scope` are those of its own file.
 - **A dead owner.** A reader that settles a run whose owner is dead settles each of its `running` or `waiting` child runs
   first, deepest first, by the same rules, and then the run. A `uses` stage that was `running` or `waiting` is `blocked`
   with `SESSION_FAILED`, as any stage is, and the sweep ends the session groups that the child runs recorded.
-- **Stop.** A stop request for a child run is written to the run at the top, and every run of the tree reads the request
+- **Stop.** A stop request for a child run is written to the run at the top, so `flow stop <child-id>` writes the
+  `stop` file into the folder of the run at the top and exits as it does for that run, and every run of the tree reads the request
   of the run at the top. The stage of the child that was running is `blocked` with `STOPPED`, the child run is `halted`,
   the `uses` stage is `blocked` with `STOPPED`, and the run halts as for any stop.
 - **Folders kept.** The rule that keeps `stages/` for the newest 20 runs counts a run at the top and its child runs as one
@@ -1517,7 +1521,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   outcome, its stage count and its params. A param of the used workflow other than `goal` has a row for its `with` value, and a param the
   parent also declares says that it passes through. A row left empty writes no entry, and a stage with no entry writes no `with`.
   Changing the kind asks first, as for a gate, and clears the keys that the chosen kind does not take. The `on_fail` choice offers no
-  target whose body holds a Workflow stage that reaches a `human_input` stage.
+  target whose body holds a Workflow stage that reaches a `human_input` stage, and `on_exhausted` offers `halt` alone
+  for a Workflow stage that reaches a `human_review` stage.
 - The graph draws a Workflow stage with a stacked-layers mark, the used workflow's name, its outcome and `<n> stages`. The
   node's Open action opens the used workflow: a Library name in the Library preview, and a project or user name as the
   page opens any workflow of the project.
@@ -1531,10 +1536,11 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   - the keys `uses` and `with` on the stage, and the stage kind `uses` in `StageKind`;
   - the `stage_fields` entry of `uses`, with `name`, `uses` of type `name`, required, with the pattern `^(library/)?[a-z0-9][a-z0-9-]{0,63}$` and `max_length` 72, and `outcome`, and `with`
     left to the `used` view, sent only by a server whose build reads slice 7;
-  - a `used` view on a stage, `{ name, scope, outcome, stage_count, params, asks_input }` or `null` when the server cannot
+  - a `used` view on a stage, `{ name, scope, outcome, stage_count, params, asks_input, asks_review }` or `null` when the server cannot
     read the used workflow, where `scope` is `project`, `user` or `shipped`, as a run's state names the place, each param
-    other than `goal` is `{ name, required, default }`, and `asks_input` is true when the used workflow reaches a
-    `human_input` stage at any depth, which the Designer's `on_fail` choice reads;
+    other than `goal` is `{ name, required, default }`, `asks_input` is true when the used workflow reaches a
+    `human_input` stage at any depth, which the Designer's `on_fail` choice reads, and `asks_review` is true when it
+    reaches a `human_review` stage at any depth, which the Designer's `on_exhausted` choice reads;
   - `parent` on a run, `{ run_id, stage }`, and `child_run` on a run stage, on its `passes` entries and on `stage_state`
     events;
   - the reason `CHILD_FAILED`, the reason `child_run` of the `cannot_resume` answer and the four diagnostic codes;
@@ -1549,6 +1555,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     is `running`, `waiting` or `blocked`, a run is `waiting` while a stage waits, the replay of events into the state of
     `getRun`, the stop and dead-owner rules, `listRuns`, the `RunStage` rule that a waiting stage not of kind
     `unknown` has `instruction` (a waiting `uses` stage has none), the descriptions of `answer_open` and `wait_ends_at`,
+    the `StageFields` description of which kinds a server sends,
     the 409 description of `answerStage` (a waiting `uses` stage is
     `gate_unverified`) and the slice 7 row of the reserved-keys table.
 - **Older programs.** A program from before the second version reads a run whose state holds `CHILD_FAILED` as unreadable, as it
@@ -1582,7 +1589,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
 | `USES_TARGET_INVALID` | diagnostic   | The used workflow has an error diagnostic                                       |
 | `USES_CYCLE`          | diagnostic   | A chain of `uses` from the checked file returns to a workflow on it      |
 | `USES_TOO_DEEP`       | diagnostic   | A chain of `uses` has more than 3 levels below the checked file |
-| `CHILD_FAILED`        | stage reason | The child run halted, no blocked stage of it has a reason that halts at once, and the first has a reason that a loop repeats, or `LOOP_EXHAUSTED` |
+| `CHILD_FAILED`        | stage reason | The child run halted, no blocked stage of it has a reason that halts at once, and the first blocked stage in file order has a reason that a loop repeats, or `LOOP_EXHAUSTED` |
 
 Reuse adds no exit code. A halted run, a child run's failure included, exits 1.
 

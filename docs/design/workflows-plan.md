@@ -1610,7 +1610,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | ---- | -------------- | --------------------------------------------------------------------------------------------- |
 | 7a   | engine         | Reuse keys, one file: stage kind, the keys a `uses` stage takes, `with` values, loop keys      |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds, checks clean, cycles and depth |
-| 7a3  | engine         | Reuse keys, the used workflow: the child's params, the worst case, the `human_input` reach     |
+| 7a3  | engine         | Reuse keys, the used workflow: the child's params, the worst case, the reach of gates         |
 | 7b   | stub           | The rules of 7a to 7a3, in the stub                                                           |
 | 7c   | engine         | State of a child run: the state of a run and of a `uses` stage, `child_run` on events         |
 | 7c2  | engine         | State of a child run: the lock, the folders kept                                              |
@@ -1696,8 +1696,8 @@ for the number of rules or tests in its row.
   starts at a place and goes farther; and the codes `USES_TARGET_MISSING`, `USES_TARGET_INVALID`, `USES_CYCLE` and
   `USES_TOO_DEEP`, one `USES_` code for a stage. A bare `uses` value in a shipped workflow is `USES_TARGET_MISSING`. The
   corpus is `workflow-canvas/api/corpus-uses/`: a case is one `.yml` and one `.json`, and a case that needs several
-  files is a folder with one `.yml` for each file and one `.json`. The stub resolves from its project folder and the
-  Library, so a case that needs a user file runs against the engine only.
+  files is a folder `<case>/` with the checked file `root.yml`, the subfolders `project/`, `user/` and `library/` for
+  the files of each place, and one `.json`.
 - **Needs:** 7a.
 - **Tests:** unit, one for each rule and code of the spec, each with its position:
   - a workflow reached twice is read and checked once;
@@ -1717,7 +1717,7 @@ for the number of rules or tests in its row.
 ### 7a3: Rules that read the used workflow
 
 - **Adds:** the rules that need the used workflow: the `with` keys, the params of the child, the worst case that counts
-  used workflows, and the `human_input` reach.
+  used workflows, and the `human_input` and `human_review` reach.
 - **Needs:** 7a2.
 - **Tests:** unit, each with its position:
   - `with` keys: the key `goal` and an unknown key (`INVALID_VALUE` at the key), and no `with` key or param diagnostic
@@ -1728,7 +1728,10 @@ for the number of rules or tests in its row.
     total of exactly 100 and of 101 with the position at the `uses` value, and a stage with a `USES_` code counting 1;
   - loops: a `uses` stage that reaches a `human_input` stage at depth 1 and at depth 3, in a body and as a tail
     (`INVALID_VALUE` at the `on_fail` value), one that reaches only a `human_review` (clean), and a `uses` stage with
-    `USES_TARGET_INVALID` in a body whose target holds a `human_input` stage (no `INVALID_VALUE` beside the code).
+    `USES_TARGET_INVALID` in a body whose target holds a `human_input` stage (no `INVALID_VALUE` beside the code);
+  - `on_exhausted: continue` on a `uses` stage that reaches a `human_review` stage at depth 1 and at depth 3
+    (`INVALID_VALUE` at the `on_exhausted` value), `halt` there (clean), and a target with a `USES_` code (no
+    `INVALID_VALUE` beside the code).
 - **Demo:** `flow check` on `ship-feature` says ok, and on each broken file prints its code.
 
 ### 7b: The stub validator
@@ -1739,8 +1742,8 @@ for the number of rules or tests in its row.
   `workflow-canvas/api/openapi.yaml` (the slice 7 row of its reserved-keys table stays the stage kind `stages[].uses`
   until 7g moves it, so the drift test counts each key once), and the four diagnostic codes, under a
   contract minor version, the skipped list of the stub (`3b`, and 6 when slice 6 has not shipped) when the
-  build parameter is 7, a resolver over the stub's own workflow store and the
-  Library, the corpus check against the stub loader and the build parameter (read only by its test harness). `workflow-canvas/stub-api/core/keys.test.ts` gets the `with` row and the skip list.
+  build parameter is 7, a resolver over the stub's project store, then its user store, then the
+  Library, which runs every case of `corpus-uses` against both loaders, the corpus check against the stub loader and the build parameter (read only by its test harness). `workflow-canvas/stub-api/core/keys.test.ts` gets the `with` row and the skip list.
 - **Needs:** 7a3.
 - **Tests:** the stub validator suite, the drift test, `npm run api:lint` and the shared conformance files against both
   loaders.
@@ -1783,7 +1786,7 @@ for the number of rules or tests in its row.
 - **Tests:** unit: a file with no `uses` stage hashes to a digest fixed in the test from the layout of [Trust](workflows-spec.md#trust); a used workflow's bytes and its prompt file change the hash; a workflow reached twice is one
   frame, and two workflows of one name found in two places are two; the order of frames is by path in byte order; a change to a workflow no file reaches changes nothing; the
   summary lists a used workflow's `run` check whole; a shipped workflow that reaches a Library entry with a `run`
-  check needs confirmation, and one that reaches a `typed_input` stage, which the summary lists; `flow trust` on a user
+  check (a test-only shipped store) needs confirmation, and one that reaches a `typed_input` stage, which the summary lists; `flow trust` on a user
   workflow that reaches a `run` check, which writes a record, and on one that reaches only workflows with neither, which
   prints that no trust is needed, exits 0 and writes no record. Functional: a trusted file whose used workflow is edited asks again, and a `y` records the
   hash of the whole set.
@@ -1858,10 +1861,11 @@ for the number of rules or tests in its row.
 
 ### 7e5: Stop and the dead owner
 
-- **Adds:** the stop request that every run of the tree reads, and the dead-owner settle of child runs, deepest first.
+- **Adds:** the stop request that every run of the tree reads, with the `flow stop` line of `cli/README.md`, and the
+  dead-owner settle of child runs, deepest first.
 - **Needs:** 7e4.
 - **Tests:** functional, on the fake harness: a stop during a child session, one asked by the id of the child
-  (`flow stop <child-id>` exits 0) and one during a wait, each giving `STOPPED` on the `uses` stage by the mapping table;
+  (`flow stop <child-id>` writes into the run at the top and exits 0) and one during a wait, each giving `STOPPED` on the `uses` stage by the mapping table;
   an owner killed while a grandchild runs, with each run settled and each session group swept.
 - **Demo:** a test stops a parent from the id of its child run and reads both runs `halted`.
 
@@ -1893,7 +1897,7 @@ for the number of rules or tests in its row.
   key-table row of slice 7, with reserved row 7 dropped, `scope` on a workflow document, the `used` view,
   the stage kind `uses` and its `stage_fields` entry, `parent`, `child_run`, `CHILD_FAILED`, the `child_run` reason of
   `cannot_resume`, and the 404 `no_output` of a `uses` stage. The `used` view is
-  `{ name, scope, outcome, stage_count, params, asks_input }`, with `params` leaving out `goal`, and the `stage_fields` entry of `uses` has `name`, `uses` of type
+  `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, with `params` leaving out `goal`, and the `stage_fields` entry of `uses` has `name`, `uses` of type
   `name`, required, with the pattern of the spec and `max_length` 72, and `outcome`, with `with` left to the `used` view,
   sent only when the build reads slice 7. `STAGE_REASONS` and the stage kinds of `workflow-canvas/stub-api/core/model.ts` gain `CHILD_FAILED` and `uses`, which
   the drift test compares with the contract. The canvas case of `workflow-canvas/src/api/workflow-extras.test.ts` that uses
@@ -1934,7 +1938,7 @@ for the number of rules or tests in its row.
 - **Needs:** 7f, 7g2.
 - **Tests:** the cases of 7g2 against the real server, with their skips removed; the 404
   `no_output` of a `uses` stage; a `listRuns` that leaves out a child run; a `used` view that is `null` for a target the
-  server cannot read, and one with each field for a used workflow that holds a gate at depth 3 (`asks_input` true,
+  server cannot read, and one with each field for a used workflow that holds a gate at depth 3 (`asks_input` and `asks_review` true,
   `params` without `goal`); `scope` on a project root and on a user root; `checkWorkflow` of an unsaved text, where a
   user-place root reaches user and shipped workflows and not a project one, a text whose `name` is not the root, checked
   at the place the project-first lookup finds, and a root with no file and a text under a name found nowhere, each
@@ -1959,7 +1963,8 @@ for the number of rules or tests in its row.
 
 - **Adds:** the Workflow stage kind, the picker of reachable workflows, one `with` row for each param of the used
   workflow, the pass-through note, the clearing of keys on a kind change, the `on_fail` choices that skip a body with a
-  Workflow stage that reaches a `human_input` stage, read from `asks_input`, the graph node with the mark, the outcome and the stage count, and
+  Workflow stage that reaches a `human_input` stage, read from `asks_input`, `on_exhausted` with `halt` alone for one that
+  reaches a `human_review` stage, read from `asks_review`, the graph node with the mark, the outcome and the stage count, and
   the Open action. The Designer keeps every other byte of the file when it writes the keys and writes no key for a
   control the user leaves alone. The canvas cases that use `uses` as an unknown kind move to `run`
   (`DesignView.test.tsx`, `edit-reducer.test.ts` and `build-graph.test.ts`).
@@ -1967,7 +1972,7 @@ for the number of rules or tests in its row.
 - **Tests:** Playwright: add a Workflow stage, pick a workflow, fill and clear a `with` row and read the saved file, change
   the kind and see the keys clear, change it and answer no to the question and see the keys kept, open a Library entry and a project workflow from the node, the pass-through note, a user workflow that a project
   file of the same name hides, which the picker does not offer for a user-place root, a planned Library row that the picker does not offer, the `<n> stages` of the node, a picker
-  that leaves out project entries and the root itself for a root in the user place, no row for `goal`, and an `on_fail` choice that skips a body holding a Workflow stage that reaches a `human_input` stage. Real screenshots of the
+  that leaves out project entries and the root itself for a root in the user place, no row for `goal`, `halt` alone for `on_exhausted` on a Workflow stage that reaches a `human_review` stage, and an `on_fail` choice that skips a body holding a Workflow stage that reaches a `human_input` stage. Real screenshots of the
   Designer and the node, light and dark, go in the pull request.
 - **Demo:** you can draw a Workflow stage in the canvas and read the YAML it writes.
 
@@ -1979,8 +1984,8 @@ for the number of rules or tests in its row.
 - **Needs:** 7g, 7h2.
 - **Tests:** Playwright against the real server and the fake harness: run `ship-feature` and follow the link to the child
   run and back; a child that waits for an answer, answered in the child run; a child that fails and the parent's
-  repeat; a child run that could not be started, which shows `Child <name> could not be started.`; stop from the child
-  run. Real screenshots of the Execution tab, light and dark, go in the pull request.
+  repeat; a child run that could not be started, which shows `Child <name> could not be started.`; a `uses` stage blocked with `SESSION_FAILED` from its child, which shows the `detail` and no `CHILD_FAILED`
+  sentence; stop from the child run. Real screenshots of the Execution tab, light and dark, go in the pull request.
 - **Demo:** the example file runs from the canvas, and a person opens the child run.
 
 ### 7k: Release
