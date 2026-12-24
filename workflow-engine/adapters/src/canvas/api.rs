@@ -821,7 +821,9 @@ fn run_json(
 /// The `stages` of a run: each stage as the state keeps it, plus `outputs`, the paths its result reported, and
 /// `output_bytes`, the size of the output file of its newest pass when it kept one. A stage that has not passed has no
 /// paths. A stage that takes a typed message now also has `input_open`, and `input_ends_at` when its harness said when
-/// its time limit ends. Every stage has its `kind`, read from the workflow the run kept or from the saved file that hashes to the run (`unknown` for a stage that waits when neither gives its gate), and a gate that waits has what its
+/// its time limit ends. Every stage has its `kind`, read from the workflow the run kept. A run with a stage that waits
+/// is read from a workflow that is checked against the hash the run recorded: the kept copy, or else the saved file
+/// that hashes to the run, and a stage that waits when neither gives its gate is `unknown`. A gate that waits has what its
 /// form draws from. `answers_here` is whether this server started the run, so it can take the answer.
 fn stages_json(
     shared: &Shared,
@@ -832,8 +834,18 @@ fn stages_json(
     answers_here: bool,
 ) -> Json {
     // A run that has no workflow to take its gates from has none to show: a stage of it that waits is `unknown`, and
-    // every other stage reads as an agent stage.
-    let gates = gate_workflow(shared, store, run).map(|text| kept_gates(&text));
+    // every other stage reads as an agent stage. Only a run with a stage that waits is checked against its hash: the
+    // read of any other run, which every run of a build without gates is, is the read of the kept copy it always was.
+    let waits = run
+        .stages
+        .iter()
+        .any(|stage| stage.status == StageStatus::Waiting);
+    let text = if waits {
+        gate_workflow(shared, store, run)
+    } else {
+        store.read_workflow(&run.run_id).ok().flatten()
+    };
+    let gates = text.map(|text| kept_gates(&text));
     let mut stages = Json::object();
     for (index, stage) in run.stages.iter().enumerate() {
         let mut entry = kept
