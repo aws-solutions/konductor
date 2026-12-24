@@ -1381,7 +1381,7 @@ describe('the loop keys at slice 4', () => {
       ...(d.suggestion === undefined ? [] : [d.suggestion]),
     ]);
 
-  it('reads max_iterations as the engine does, by the text of the number', () => {
+  it('reads max_iterations as the engine does, by the value of the number', () => {
     const at = 'stages.s0.max_iterations';
     for (const [value, expected] of [
       ['2', []],
@@ -1389,7 +1389,9 @@ describe('the loop keys at slice 4', () => {
       ['020', []],
       ['21', [['INVALID_VALUE', at]]],
       ['-3', [['INVALID_VALUE', at]]],
-      ['0x10', [['INVALID_VALUE', at]]],
+      ['0x10', []],
+      ['0o3', []],
+      ['0x15', [['INVALID_VALUE', at]]],
       ['3.0', [['WRONG_TYPE', at]]],
       ["'3'", [['WRONG_TYPE', at]]],
       ['true', [['WRONG_TYPE', at]]],
