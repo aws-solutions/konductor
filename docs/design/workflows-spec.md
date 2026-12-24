@@ -89,7 +89,8 @@ Keys of later slices are reserved (D3). A build that does not know a key or chec
 `NOT_SUPPORTED_BY_THIS_BUILD` and names the slice. [Reserved keys](#reserved-keys) lists them, and
 [Planned keys](#planned-keys-slice-13) describes the slice 13 keys. A released key never changes meaning (D20). Every
 key belongs to exactly one slice, and a test checks it ([plan](workflows-plan.md#rules-for-every-slice)). A slice
-that ships in lettered steps tags a key with the step (`3a`).
+that ships in lettered steps tags a key with the step (`3a`), unless its steps reach main in one merge, as slice 4
+does: then each key has the tag of the slice (`4`).
 
 - **`intent`** is a mapping with `outcome`. The string form is planned, not supported.
 - **`intent.accept`** lists the checks that decide whether the workflow met its intent. A check has an `id` (a separate
@@ -221,6 +222,7 @@ Use "failure" as the status if you could not do the work. List each file you wro
   - the user asked the run to stop while the stage ran, or before it started (`STOPPED`, see [Stopping a
     run](#stopping-a-run)). A stop wins over a result: a session that was ended for a stop blocks its stage even when
     its last message holds a success line, and a `done_when` check that was ended for a stop blocks it too;
+  - a loop's last pass failed with a reason that repeats (`LOOP_EXHAUSTED`, see [the loop rules](#what-a-failure-does));
   - the harness reports that the session timed out, or one of the stage's checks is ended at its limit (`TIMEOUT`, see
     [Limits](#limits)). A check is a command that the engine starts and kills at the limit, so the verdict is the
     engine's own kill and not a late clock comparison.
@@ -483,9 +485,11 @@ are the stage `running`, the stage `blocked` with `STOPPED`, and `run_finished` 
   owner, then the stop, then the deadline. The owner looks at most every 250 milliseconds, so a request that lands
   within one look before the deadline can lose to `TIMEOUT`. That is by design.
 - **Between stages.** A stop that arrives between two stages, or before the first, blocks the stage that was next, and
-  no session starts. That stage's `running` and `blocked` events come together.
+  no session starts. The entry of a loop repeat is such a stage. That stage's `running` and `blocked` events come
+  together.
 - **After the last session.** A stop that arrives once the last session has ended leaves the run `passed` with exit code
-  0. A request is not a result.
+  0. A request is not a result. A failed loop tail with passes left is not a last session, and a run with an exhausted
+  `continue` tail ends `halted` ([Loops](#stop-resume-and-verify-with-repeats)).
 - **Checks and verify.** A `done_when` check that is running is ended the same way, and its stage is blocked with
   `STOPPED`. `flow verify` looks for no stop file, so a request does not end it.
 - **Nobody else signals.** The server and `flow stop` signal no process, and the file holds no data, so it cannot name
@@ -794,6 +798,282 @@ resolved, and a run on the Claude harness is not refused for a Kiro file that is
 trust where a shadowed file exists. `$HOME/.mcp.json` and the settings files under `$HOME/.claude` are not in
 the hash when the project sits at or below `$HOME` ([deferred](#deferred-to-a-later-slice)).
 
+## Loops (slice 4)
+
+A loop sends a run back to an earlier stage when a stage fails, and repeats the stages in between, up to a limit. A
+build that does not read slice 4 reports `NOT_SUPPORTED_BY_THIS_BUILD` for each key below. The keys belong to agent
+stages, and a loop adds no stage kind. A key only adds (D20), and the canvas edits each key with a control in the same
+slice (D13). All three keys carry the tag `4`, because they ship together. A build at slice 4 still skips the slice 3b
+keys.
+
+### Loop keys
+
+| Key                       | Type                                   | Required            | Default | Slice |
+| ------------------------- | -------------------------------------- | ------------------- | ------- | ----- |
+| `stages[].on_fail`        | name of this stage or an earlier stage | no                  | absent  | 4     |
+| `stages[].max_iterations` | integer, 2 to 20                       | no, needs `on_fail` | `3`     | 4     |
+| `stages[].on_exhausted`   | `halt` or `continue`                   | no, needs `on_fail` | `halt`  | 4     |
+
+```yaml
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: Write a feature and get it through review.
+  accept:
+    - id: review-clean
+      run: [grep, -q, "Verdict pass", REVIEW.md]
+stages:
+  - name: write
+    agent: k-developer
+    prompt: Write src/feature.py. On a later pass, read REVIEW.md first and fix what it lists.
+    outputs: { code: src/feature.py }
+  - name: review
+    agent: k-quality-assurance
+    prompt: Review src/feature.py. Write REVIEW.md with the problems and one line, Verdict pass or Verdict fail.
+    outputs: { review: REVIEW.md }
+    done_when: [review-clean]
+    on_fail: write
+    max_iterations: 4
+    on_exhausted: halt
+```
+
+- **`on_fail`** names the stage where the run goes back to when this stage fails. The named stage is the **entry** and
+  this stage is the **tail**. The **body** is the entry, the tail and every stage between them, in file order. The entry
+  may be the tail, so a stage can repeat alone. A name that is not a stage of the file, or that names a later stage, is
+  `LOOP_TARGET_INVALID`, reported at the `on_fail` value. A value that is not a string is `WRONG_TYPE`.
+- **`max_iterations`** is the most passes of the body in one run, the first pass included. The default is 3, so a loop
+  always has a limit. A value that is not an integer is `WRONG_TYPE`. An integer outside 2 to 20 is `INVALID_VALUE`.
+- **`on_exhausted`** says what happens when the tail fails on its last pass. A value that is not a string is
+  `WRONG_TYPE`, and a string other than `halt` or `continue` is `INVALID_VALUE`.
+- **A key that needs `on_fail`.** `max_iterations` or `on_exhausted` on a stage with no `on_fail` is `MISSING_KEY`, and
+  the message names `on_fail`. The diagnostic is at the stage mapping, as for any `MISSING_KEY`, with the suggestion
+  `on_fail: <stage>`.
+- **Other stage kinds.** A loop key on a stage that is not an agent stage, and a stage that is not an agent stage in a
+  body, are `INVALID_VALUE`, reported at the value of the loop key, or for a body at the `on_fail` value of the loop
+  that holds it. The slice that adds a stage kind may allow it.
+
+### Load rules
+
+- **Bodies do not overlap.** Two bodies share no stage (`LOOP_OVERLAP`), so loops do not nest. Loops are checked in tail
+  order, and a loop overlaps only an earlier loop that has no diagnostic. The diagnostic is at the `on_fail` of the
+  later tail, and the message names the later tail and the first earlier tail it overlaps.
+- **A run has a worst case.** The worst case is the sum, over every stage, of its most passes: the `max_iterations` of
+  its loop for a stage in a body, and 1 for any other. A worst case over 100 sessions is `LOOP_TOO_LONG`. A file has at
+  most 40 stages, so only a loop can take the total over 100. Only a loop with no diagnostic has a body, and a stage of
+  a loop with a diagnostic counts 1. Add the stages in file order. The stage that takes the total over 100 sets the
+  position, which is the `on_fail` of its own loop, or of the nearest earlier loop with no diagnostic when it is in no
+  body. `flow check` reports it, so no run starts on a file whose worst case is over the cap. The cap bounds sessions,
+  not time: each pass keeps the 30 minute stage limit.
+- **Every loop stops.** A loop has a limit by default, bodies do not nest, and the worst case has a cap. Nothing at run
+  time raises a limit: no stage, param or agent output changes `max_iterations`. A resume starts a new run with a new
+  count ([Stop, resume and verify](#stop-resume-and-verify-with-repeats)).
+
+### What a failure does
+
+A stage with `on_fail` is a tail. A pass of the tail fails when the stage would be `blocked` with one of these reasons:
+`RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`, `OUTPUT_MISSING`, `OUTPUT_UNCHANGED` and `CHECK_FAILED`. Each one
+says the agent's work missed the stage's own bar, which another pass can change. `SESSION_FAILED`, `TIMEOUT` and
+`STOPPED` halt the run at once with no repeat, as they do for any stage. So does a check that cannot start, such as a
+program that the runner does not find on the `PATH` before it starts it, although its reason is `CHECK_FAILED`.
+A stage of a body that is not the tail halts the run when it is
+blocked, whatever the reason.
+
+When the result and the output evidence of a tail pass, the runner runs every `done_when` check of the tail and does not
+stop at the first failed one, so the failed check ids are all known. Every other stage stops at its first failed check,
+in `done_when` order. The later checks use the shared hour of [Limits](#limits). A check that cannot start or hits its
+limit, a stop or a session failure ends the remaining checks and halts the run, whatever the other checks did. Only
+checks that ran and failed make the pass repeatable. The reason is that of the check that ended the checks, or
+`CHECK_FAILED` when only failures occurred.
+
+When a pass of the tail fails and the tail has passes left (its pass number is below `max_iterations`), the runner:
+
+1. writes the tail `blocked` with its reason and leaves the run `running`, then appends the `stage_state` event;
+2. writes a second state that moves the pass of every stage of the body to its `passes`, sets its `iteration` to the
+   number of the pass that starts, and resets each of them (below), then appends the `loop_repeat` event;
+3. starts the entry, after the look for a stop request that precedes every stage, and runs the body in file order until
+   the tail passes or fails again.
+
+A reset sets the status of each stage of the body to `pending` and clears its `reason`, its `detail`, its
+`reported_outputs` and its entry in the output hashes. The runner records each output baseline again before the pass.
+
+A tail that passes ends the loop, and the run goes on to the stage after the tail.
+
+When the tail fails on its last pass with a repeatable reason, the loop is **exhausted**. The tail is `blocked` with the
+reason `LOOP_EXHAUSTED`, and its `detail` starts with `Last pass ended with <reason>.` and, when checks failed,
+continues with `Failed checks: <ids>.`
+
+- **`halt`** writes the run as `halted` with exit code 1 at once, as any blocked stage does. Later stages stay
+  `pending`.
+- **`continue`** starts the stages after the tail. The run reads `running` while they run. The run ends `halted` with
+  exit code 1 whatever the later stages do, because the exhausted tail stays `blocked`. A later loop repeats and is
+  exhausted as any loop is. A later stage that blocks halts the run at once, as for any stage. A later stage reads the
+  same output paths as always, and the files may be missing or hold the failed pass, so its own `OUTPUT_MISSING` or
+  `CHECK_FAILED` is a normal result. Use `continue` for a stage that reports what is left, such as a summary.
+
+A tail that passes after a repeat leaves the run `passed` when every other stage passes. A repeat is not a failure of
+the run.
+
+**The run state table.** The row "A blocked stage halts the run, and later stages stay `pending`" has two exceptions: a
+failed tail with passes left (the run goes back to the entry), and an exhausted tail with `continue` (the run goes on to
+the later stages). The dead-owner sweep in [Run, stage and check states](#run-stage-and-check-states) has the matching
+rule for a `blocked` stage in a `running` run.
+
+### The prompt of a repeat
+
+The shared text of the stage prompt takes one more input, the repeat context, whether the prompt is rendered with
+references or without: the pass number, the tail's `max_iterations`, the entry and the tail, the reason of the last pass
+and the ids of its failed checks. A stage on its first pass and a stage outside a body have no context and get the
+preamble byte for byte. On a later pass, the text adds two lines after the last preamble line, which is `Files this
+stage must write: <outputs>.` when the stage declares outputs and `All file paths are relative to the project root.`
+otherwise:
+
+```text
+This is pass <k> of at most <n> through stages <entry> to <tail>.
+The last pass ended at stage <tail> with <reason>. Failed checks: <ids>.
+```
+
+- `<k>` is the pass number of the stage, `<n>` is the tail's `max_iterations`, and `<entry>` and `<tail>` are stage
+  names. When the entry is the tail, the first line reads `This is pass <k> of at most <n> of stage <tail>.`
+- `<reason>` is a reason code from the list above. `<ids>` are the check ids that failed, separated by `, `, in the
+  order of `done_when`. When no check failed, the second line ends after `<reason>.` and has no `Failed checks` text.
+- The lines carry no message text and no command output, so a check's output never reaches a prompt through them. A
+  stage that needs more reads the files it wrote and the record of the pass before ([Output
+  files](#output-files-of-a-pass)).
+- A rendered prompt of a stage in a body may be at most 102400 minus 8192, which is 94208 bytes (8192 bytes cover 64
+  check ids, two stage names and the fixed text), so a repeat never passes the limit of [Limits](#limits). A longer one
+  is refused when the run starts, as the limit is for any prompt (exit 64, and 422 `bad_params` on the canvas), and the
+  message names 94208.
+- The golden tests cover five prompts: a first pass, a later pass with failed checks, a later pass with none, a later
+  pass of a stage that is its own entry, and a later pass of a stage whose prompt has a param reference.
+
+### State and events
+
+A stage of a body keeps its current pass in its existing fields, and has two more. A stage outside a body has neither,
+and a reader takes `iteration` as 1 and `passes` as `[]`.
+
+- `iteration`: the number of the current or last pass, from 1.
+- `passes`: the earlier passes of that stage, oldest first, each `{ iteration, status, reason, detail }`. `reason` and
+  `detail` are `null` for a pass that passed. A stage with no earlier pass has `[]`. The list holds at most 19 entries.
+
+A check keeps the states of [Run, stage and check states](#run-stage-and-check-states), and changes state only when it
+runs. A check state is that of the last time the check ran, which may be an earlier pass: a failed run makes it
+`deferred`, and a later passing run makes it `verified`. A reset leaves the check states of the body as they are until
+each stage runs again. The hashes of a stage's declared outputs are those of the pass that passed. Console lines are
+numbered per stage, and the numbering continues across passes. A typed input window and the ACP request cap are per
+session, so each pass has its own.
+
+`events.jsonl` has one more event kind and one more field:
+
+- `loop_repeat`: `{ entry, tail, iteration, reason }`, with the time and number every event has. `iteration` is the
+  number of the pass that starts. It comes after the `stage_state` event that blocked the tail, and before the entry's
+  `running` event. The log is appended after the state. A replay compares the log with the state per stage and pass. For
+  each missing repeat of a tail, in order, it adds the tail's `blocked` event, then `loop_repeat`, then the
+  `stage_state` events that the state shows for the new pass (never `pending` ones), until the `loop_repeat` count
+  equals the length of the tail's `passes`. A missing `blocked` event is added even when no repeat follows. `entry`,
+  `tail` and `reason` come from the state and the workflow, and a replay never adds a repeat the state lacks.
+- `iteration` on a `stage_state` event of a stage in a body, from 1.
+
+A reader treats the stages of the body as `pending` from a `loop_repeat` event until each one's next `running` event. No
+event is written for the reset. A run that repeats once logs the tail `blocked`, then `loop_repeat`, then the entry
+`running`, and so on to `run_finished`. The log is display data: the runner and every decision read `state.json` ([Where
+run state lives](#run-stage-and-check-states)).
+
+### Output files of a pass
+
+- **Declared outputs.** A repeat writes the same declared paths, so a pass overwrites the file of the pass before. The
+  evidence rule of [Stage result](#stage-result) records each output before every pass, so a pass must write each
+  declared output again, or the stage is `OUTPUT_UNCHANGED`. A rewrite with the same content counts when its
+  modification time differs (D106). A stage of a body that is not the tail halts the run on `OUTPUT_UNCHANGED`.
+- **Stage record.** The run folder keeps what a stage's session gave back as `stages/<index>-<stage>.jsonl` ([engine
+  README](../../workflow-engine/README.md)). The first pass keeps that name. Pass `k` from 2 on is
+  `stages/<index>-<stage>.<k>.jsonl`. The rule that keeps `stages/` for the newest 20 runs counts runs, so every pass of
+  a kept run stays, and a run of 100 sessions can hold more than a run with no loop.
+- **`getStageOutput`** takes an optional `iteration` (a query parameter, from 1). Without it, it serves the newest pass.
+  An `iteration` that is not an integer from 1 to 20 is 400 `bad_request`. A pass with no record answers 404
+  `no_output`. A server that honors the parameter lists `stageOutputIteration` in `capabilities`, and a client that does
+  not find it offers no pass choice. A stage of a run read through `getRun` carries `iteration` and `passes`, and its
+  `output_bytes` is that of the newest pass.
+
+### Stop, resume and verify with repeats
+
+- **Stop.** A stop acts as in [Stopping a run](#stopping-a-run). A stop that arrives while a pass runs blocks that stage
+  with `STOPPED`, and no repeat follows. A stop that arrives after a tail failed and before the entry starts is a stop
+  between stages: the repeat is recorded and the entry is `blocked` with `STOPPED`. A tail that is the last stage and
+  fails with passes left is not a last session, so the same rule holds. A stop that arrives after the last session
+  leaves the run as its stages make it: `passed`, or `halted` after an exhausted `continue` tail.
+- **Dead owner.** The sweep follows the rule of [Run, stage and check states](#run-stage-and-check-states). If the owner
+  stops while the tail runs, the tail is `blocked` with `SESSION_FAILED`. If it stops after step 1 and before step 2,
+  the tail is already `blocked` with its own reason and no stage changes. The log holds its `stage_state` event as for
+  any state write, the run gets `exit_code` 1 and `finished_at` as for any sweep, and a resume treats the tail as the
+  first stage that did not pass. If it stops after step 2, the entry is the next `pending` stage and is blocked with
+  `SESSION_FAILED`. If it stops while later stages follow an exhausted `continue` tail, the sweep blocks the stage that
+  was running, or else the next `pending` one. A `continue` tail that is the last stage starts nothing, and the run ends
+  `halted` with exit code 1. The run reads `halted` in each case.
+- **Resume.** `resumeRun` starts a new run at the first stage that did not pass in the old run's last state, or an
+  earlier one, as for any run. A kept stage has `iteration` 1 and no `passes` in the new run. If the body then repeats,
+  the kept pass is recorded in `passes` as pass 1 with status `passed`, and `getStageOutput` answers 404 `no_output` for
+  it, because this run kept no record. A stage after the start runs again, including one that passed after an exhausted
+  `continue` tail. Every pass count starts at 1, so a resume gives a loop its full `max_iterations`, and the checks of
+  the new run have their own hour. A stage in the first pass of a resume gets no repeat lines, so the agent reads the
+  files to see what the old run left. A resume that starts at the tail reviews what the entry left. To write again
+  first, resume from the entry.
+- **Verify.** `flow verify <run-id>` runs every check in `intent.accept` once against the workspace, as it is after the
+  last pass. It changes no `iteration` or `passes` and writes no stage state.
+- **Time.** The stage limit of 30 minutes applies to each pass. The checks of all passes share the one hour of
+  [Limits](#limits), so a loop with slow checks can end a stage as `TIMEOUT` before it runs out of passes.
+- **Trust.** A loop changes no trust rule. The key text is part of the workflow file, which the trust hash covers.
+
+### Loop canvas
+
+The canvas edits the three keys with controls and shows them in the graph and the run (D13):
+
+- The Designer has an `on_fail` picker (this stage and the stages before it, or none), a number field for
+  `max_iterations` (2 to 20, with the default 3 shown as a placeholder while `on_fail` is set), and a `halt` or
+  `continue` choice for `on_exhausted`. Each of the last two is off while `on_fail` is none, and clearing `on_fail`
+  removes the other two keys from the file. A control the user leaves alone writes no key.
+- The graph draws one back edge from the tail to the entry, labelled with `max_iterations`. When the entry is the tail,
+  the edge is a loop on that stage.
+- The Execution tab shows `pass <k> of <n>` on a stage of a body, lists the earlier passes with their reasons, and lets
+  the output view pick a pass. A stage blocked with `LOOP_EXHAUSTED` shows its `detail`, which starts with `Last pass
+  ended with <reason>.`
+- The canvas API contract takes the next minor version. The version carries the three keys on the stage, `iteration` and
+  `passes` on a run stage, the `loop_repeat` event, `iteration` on `stage_state` and as a `getStageOutput` parameter,
+  the three diagnostic codes, and the stage reason `LOOP_EXHAUSTED` under [Stage result](#stage-result). Every passage
+  of the contract that states the rules below is amended to match: a stage is `passed` before the one that is `running`
+  or `blocked` and `pending` after it (after an exhausted `continue` tail, later stages may be `running`, `passed` or
+  `blocked`), a `halted` run has exactly one `blocked` stage (it has at least one), the list of event types, the replay
+  of events into the state of `getRun` (a `loop_repeat` event sets the stages of its body to `pending`), a blocked stage
+  ending the run as `halted` (a failed loop tail that repeats, or is exhausted with `continue`, is the exception),
+  `halted` meaning a stage was blocked and the run stopped, the dead-owner sweep, and a stop between two stages.
+- **Older programs.** A program from before the version reads a run whose state holds `LOOP_EXHAUSTED` as unreadable, as
+  it does for `STOPPED` (contract 1.17.13). It skips a `loop_repeat` line, as it skips any line of an unknown type, so
+  it replays a repeated run without the repeat, and its sweep of a run that stopped after a blocked tail would block the
+  next stage. Versions are not mixed on one workspace while a run that repeated exists.
+
+### Why this shape
+
+- **Back to an earlier stage, not forward or to a named label.** The file order is the order of the run, so a loop is a
+  range of it and needs no label syntax. A forward jump skips stages and belongs to a slice that defines conditions.
+- **A fixed limit in the file.** A limit the agent or a param could set would not stop a loop that goes wrong. A default
+  of 3 means a loop written without `max_iterations` still ends.
+- **No nested loops.** Two counts that multiply make the worst case hard to read and to cap. Disjoint bodies keep the
+  cap a plain sum.
+- **Only work failures repeat.** A session that cannot start, a check that cannot start, a timeout and a stop are not
+  the agent's work missing a bar, and a second pass would meet the same cause.
+- **`continue` ends the run `halted`.** A run that passed with a failed stage would read as a pass. The later stage that
+  reports what is left still runs, and the exit code says the loop did not finish.
+
+### Loop codes
+
+| Code                  | Kind         | Raised when                                              |
+| --------------------- | ------------ | -------------------------------------------------------- |
+| `LOOP_TARGET_INVALID` | diagnostic   | `on_fail` names no stage of the file, or a later stage   |
+| `LOOP_OVERLAP`        | diagnostic   | Two loop bodies share a stage                            |
+| `LOOP_TOO_LONG`       | diagnostic   | The worst case is over 100 sessions                      |
+| `LOOP_EXHAUSTED`      | stage reason | The tail fails on its last pass with a repeatable reason |
+
+Loops add no exit code. A halted run, an exhausted loop included, exits 1.
+
 ## Diagnostics and codes
 
 A code is upper snake case. A code is never renamed or reused (D4).
@@ -810,9 +1090,13 @@ prompt keys, a missing `prompt_file` and an unknown `done_when` id use `INVALID_
 | `STAGE_KIND_MISSING`          | error    | A stage has no stage-kind key                                                                          |
 | `STAGE_KIND_AMBIGUOUS`        | error    | A stage has more than one stage-kind key                                                               |
 | `NOT_SUPPORTED_BY_THIS_BUILD` | error    | A key, check kind, param type, `intent` string or template reference this build lacks; names the slice |
+| `LOOP_TARGET_INVALID`         | error    | `on_fail` names no stage of the file, or a later stage                                                 |
+| `LOOP_OVERLAP`                | error    | Two loop bodies share a stage                                                                          |
+| `LOOP_TOO_LONG`               | error    | The worst case of a file is over 100 sessions                                                          |
 
-Every first-release code is an error and stops the command with exit 65. A later slice may add warnings, which are shown
-and do not stop the command, and infos, which need no action. The export codes are in
+Every code in this table is an error and stops the command with exit 65. A later slice may add warnings, which are shown
+and do not stop the command, and infos, which need no action. `LOOP_EXHAUSTED` is a stage reason, listed with the loop
+diagnostics under [Loop codes](#loop-codes). The export codes are in
 [the exports note](workflows-exports.md#codes).
 
 ## Commands and exit codes
@@ -935,11 +1219,11 @@ never emit `2`, which the CLI reserves, or `4`, which stays reserved for a user 
 
 ## Run, stage and check states
 
-| Thing | States                                    | Rule                                                                                    |
-| ----- | ----------------------------------------- | --------------------------------------------------------------------------------------- |
-| Run   | `running`, `passed`, `halted`             | If its owner stops while it is `running`, it reads as `halted` (see below).             |
-| Stage | `pending`, `running`, `passed`, `blocked` | A blocked stage halts the run, and later stages stay `pending`.                         |
-| Check | `verified`, `deferred`                    | `verified`: Konductor ran it. `deferred`: not checked yet, or checked and failed.       |
+| Thing | States                                    | Rule                                                                                                                                 |
+| ----- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Run   | `running`, `passed`, `halted`             | If its owner stops while it is `running`, it reads as `halted` (see below).                                                          |
+| Stage | `pending`, `running`, `passed`, `blocked` | A blocked stage halts the run, and later stages stay `pending`. A failed loop tail is the exception ([Loops](#what-a-failure-does)). |
+| Check | `verified`, `deferred`                    | `verified`: Konductor ran it. `deferred`: not checked yet, or checked and failed.                                                    |
 
 **A run whose owner stops (the dead-owner rule, D22).** A run holds an OS file lock on `.konductor/runs/lock` in the
 project root for as long as it runs. The lock is close-on-exec, so a session or check that the run starts does not
@@ -976,9 +1260,12 @@ run id), for messages only, and nothing reads them to decide liveness. If a run'
 - The lock is taken after the trust confirmation and before any run-state write.
 - `flow verify <run-id>` on a run that is still in progress exits 75.
 
-The sweep writes `halted` like this: the stage that was running, or the next `pending` one if none was, is `blocked`
-with the reason `SESSION_FAILED`, `exit_code` is 1, and `finished_at` is the time it was found. If every stage had
-`passed`, there is none to block, and the run reads as `passed` with `exit_code` 0.
+The sweep writes `halted` like this: the stage that was running is `blocked` with the reason `SESSION_FAILED`. With
+none running, a stage `blocked` with a reason other than `LOOP_EXHAUSTED` is a loop tail between the two writes of a
+repeat ([the loop rules](#what-a-failure-does)), and no stage changes, even when an earlier tail is `blocked` with
+`LOOP_EXHAUSTED`. Otherwise the next `pending` stage is `blocked`. `exit_code` is 1, and `finished_at` is the time it was found.
+If every stage had `passed`, there is none to block, and the run reads as `passed` with `exit_code` 0. A run with a
+`blocked` stage never reads as `passed`.
 
 **Sessions that outlive a killed owner (D24).** A normal exit of the owner kills its sessions and checks with their
 process groups. A signal is the second way a group ends. While a session runs, the owner handles SIGINT, SIGTERM and
@@ -1104,7 +1391,7 @@ needs the changes below.
   `harness_unavailable` (409, with `fix`) then covers `claude` as well as `kiro-cli`: the tool is not installed or not
   signed in. It also covers `fake` on a server that was not started for tests ([deferred](#deferred-to-a-later-slice)).
 - **Run stages.** `RunStage` gains `reason`, present when the stage is `blocked`. It is a stable upper snake case code
-  (D4): the reasons named under [Stage result](#stage-result) and [Limits](#limits), and `STOPPED` (contract 1.17.13,
+  (D4): the reasons named under [Stage result](#stage-result) and [Limits](#limits), `LOOP_EXHAUSTED`, and `STOPPED` (contract 1.17.13,
   see [Stopping a run](#stopping-a-run)). `RunStage` also gains `outputs`, the project-relative paths that a passed
   stage reported, and `[]` for every other stage. A `passed` `stage_state` event carries the same list (contract 1.17.11,
   D131). A run in `listRuns` carries `finished_at` (`null` while it runs) and `harness`, with the values `getRun` gives
@@ -1224,7 +1511,7 @@ note](workflows-exports.md).
 | 1   | [Skeleton](workflows-plan.md#slice-1-skeleton)                                     | yes               |
 | 2   | [Data between stages](workflows-plan.md#slice-2-data-between-stages)               | yes               |
 | 3   | [Checks, then command stages](workflows-plan.md#slice-3-checks-and-command-stages) | 3a only           |
-| 4   | [Loops](workflows-plan.md#slices-not-in-the-first-release)                         | no                |
+| 4   | [Loops](workflows-plan.md#slice-4-loops)                                           | no                |
 | 5   | [Human gates](workflows-plan.md#slices-not-in-the-first-release)                   | no                |
 | 6   | [Parallel stages](workflows-plan.md#slices-not-in-the-first-release)               | no                |
 | 7   | [Reuse](workflows-plan.md#slices-not-in-the-first-release)                         | no                |
@@ -1357,7 +1644,7 @@ These keys and stage kinds belong to later slices (D3). A build that does not kn
 | 13    | `stages[].effort`, `stages[].model`, the `integer`, `boolean` and `path` param types, the string form of `intent` ([Planned keys](#planned-keys-slice-13)) |
 | 14    | `targets` ([exports](workflows-exports.md#the-targets-key))                                                                                                |
 
-Once its slice lands, a key behaves as follows:
+Once its slice lands, a key behaves as follows. The rules of the slice 4 keys are under [Loops](#loops-slice-4).
 
 - `intent.writes` lists the paths the workflow may create or change. A path that breaks the path rules is
   `INVALID_VALUE`. A run that changes other tracked paths is reported with a warning whose code slice 3b adds (D4). That

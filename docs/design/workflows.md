@@ -230,10 +230,12 @@ stages:
 | D139 | The `Harness` enum has the ACP names, and the ACP adapter gets an absolute-only `PATH`      | [Harness invocation](workflows-spec.md#harness-invocation)     |
 | D140 | The page opens its trust dialog at once on Run, from a trust answer of the server (#678, #679) | [Trust](workflows-spec.md#trust)                               |
 | D141 | The 10 second pause after an unanswered question spares the same bytes after a timeout (#678) | [Trust](workflows-spec.md#trust)                           |
+| D142 | Loops are stage keys with a fixed limit, and only agent-work failures repeat                        | [Loops](workflows-spec.md#loops-slice-4)                   |
 
 - **D1. One YAML file per workflow, with an ordered list of stages.** Why: a flat list reads in order, and it maps onto
   Kiro's `sequence` and Claude's `pipeline()`, which keeps exports possible. Rejected: Kiro's node tree, which authors
-  nest; JSON, which has no comments. Consequences: loops and parallel stages (slices 4 and 6) need new stage kinds.
+  nest; JSON, which has no comments. Consequences: loops (slice 4) are stage keys
+  ([Loops](workflows-spec.md#loops-slice-4), D142), and slice 6 sets the shape of parallel stages.
 - **D2. The workflow name is the file name.** Why: a separate `name` key lets lookup, the canvas and the runner
   disagree, so `flow run a` could run workflow `b`. Rejected: a winning `name` key lets two files claim one name.
   Consequences: a file rename renames the workflow.
@@ -1838,6 +1840,18 @@ stages:
   risk, because the person had the time to read them. Rules: [Trust](workflows-spec.md#trust). Reverse: restore the
   pause for all bytes (drop the `in_cooldown` exemption in `trust_ask.rs`); the page still works and shows the pause
   text.
+- **D142. Loops are stage keys with a fixed limit, and only failures of the agent's work repeat.** The keys are
+  `on_fail`, `max_iterations` and `on_exhausted` on an agent stage, and a loop adds no stage kind. Why: the file order is
+  the order of the run, so a loop is a range of it, and a limit written in the file ends a loop that goes wrong.
+  Rules: [Loops](workflows-spec.md#loops-slice-4). Rejected: a named label to jump to, which needs syntax and allows a
+  forward jump; a limit that a param or the agent sets, which cannot stop a loop that goes wrong; nested loops, whose
+  counts multiply and make the worst case hard to cap; repeating `SESSION_FAILED`, `TIMEOUT` and `STOPPED`, which a
+  second pass meets again; and ending a run `passed` after an exhausted `continue`, which would read as a success.
+  Consequences: a blocked stage does not always halt the run, so the run-state table, the dead-owner sweep, the stop
+  rules and the canvas contract carry the exceptions. A run has a worst case of 100 sessions, checked at load. A build
+  skips the slices in a list (3b), so "slices 1 to N" has that exception. Reversible: nested loops can be added without
+  changing a released key (D20). A new repeatable reason would change what a released `on_fail` does, so it needs a new
+  key (D20).
 
 ## How it works
 
@@ -1853,7 +1867,7 @@ sequenceDiagram
         Runner->>Session: start a fresh session with the stage prompt
         Session-->>Runner: final message with the result line, and files written
         Runner->>Runner: check the result, the declared outputs and the done_when checks
-        Runner->>Runner: pass the stage if all hold, else block it and halt the run
+        Runner->>Runner: pass the stage if all hold, else block it and halt the run (a loop tail may repeat instead)
     end
 ```
 
