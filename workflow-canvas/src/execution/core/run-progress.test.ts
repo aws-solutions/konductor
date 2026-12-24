@@ -136,6 +136,44 @@ describe('runProgress with the run over and no last event', () => {
     expect(progress.ended).toBe(true);
   });
 
+  it('names the later blocked stage and counts both after a loop exhausted with continue', () => {
+    const run = runOf([
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'draft',
+        status: 'blocked',
+        reason: 'LOOP_EXHAUSTED',
+      },
+      { seq: 2, type: 'stage_state', stage: 'review', status: 'running' },
+      {
+        seq: 3,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'blocked',
+        reason: 'TIMEOUT',
+      },
+      {
+        seq: 4,
+        type: 'run_finished',
+        at: '1970-01-01T00:16:49Z',
+        status: 'halted',
+        exit_code: 1,
+      },
+    ]);
+    const progress = runProgress(run, { startedAt: START }, clockAt(1_000));
+
+    expect(progress.blocked).toEqual({
+      name: 'review',
+      reason: 'TIMEOUT',
+      count: 2,
+    });
+    expect(progressText(progress)).toBe(
+      'Run halted at review. 0 of 3 stages passed.',
+    );
+    expect(progressCounts(progress).map((c) => c.label)).toContain('2 blocked');
+  });
+
   it('keeps the blocked stage it did read', () => {
     const run = runOf([
       {
