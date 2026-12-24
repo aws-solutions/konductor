@@ -2230,7 +2230,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 - **Adds:** the link from a `uses` stage to its child run, the line on a child run that names its parent with a way back,
   the `waiting` text that sends a person to the child run, one plain sentence for `CHILD_FAILED`, the `detail` in place of the agent sentence for any other reason, and the end to end
-  cases on the real server. Those run on the fixture `workflow-canvas/e2e/real/reuse.yml` and the workflow it uses,
+  cases on the real server. Those run on the fixture `workflow-canvas/e2e/real/reuse.yml` and the workflow it uses, which 7j adds,
   whose agent stages declare no outputs and whose child holds a `human_review`, so a rejection in the canvas gives
   `CHILD_FAILED` and a repeat. They are copied and trusted as `e2e/real/gates.yml` is, behind a `flow check` probe in
   `workflow-canvas/scripts/e2e-real.sh`, with a `WC_REQUIRE_REUSE=1` guard in that script and in
