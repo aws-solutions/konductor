@@ -57,11 +57,8 @@ export function GateUnverified({
       aria-label={`Stage ${stage.name}, waiting for a person`}
     >
       <p className="wf-gate-pill">waiting for a person</p>
-      <p
-        className="wf-stage-note"
-        role="status"
-        data-testid="run-gate-unverified"
-      >
+      {/* Plain text, as it is read with the panel: a region that is added already full is not announced. */}
+      <p className="wf-stage-note" data-testid="run-gate-unverified">
         {GATE_UNVERIFIED}
       </p>
       {timeLeft !== undefined && (

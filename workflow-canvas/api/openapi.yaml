@@ -3962,11 +3962,11 @@ paths:
             of its owner came first. The events say what became of it, and
             `getRun` reads it again.
 
-            The workflow of the run cannot be checked (`gate_unverified`): its
-            kept copy is gone or is not the one the run hashed, and the saved
-            file is gone, is a link, or does not hash to the run. No answer is
-            taken and no file is written. A client says that the form is not
-            available and goes on following the run.
+            The server does not know the gate (`gate_unverified`): neither the
+            kept copy of the workflow nor a saved file that hashes to the run
+            names this stage as a gate. No answer is taken and no file is
+            written. A client says that the form is not available and goes on
+            following the run.
           content:
             application/json:
               schema:
@@ -5576,6 +5576,15 @@ components:
               outcome: false
               questions: false
               note_path: false
+        - if:
+            properties:
+              kind:
+                const: unknown
+            required: [kind]
+          then:
+            properties:
+              status:
+                const: waiting
         - if:
             properties:
               status:

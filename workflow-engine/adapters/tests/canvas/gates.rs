@@ -898,3 +898,20 @@ stages:
     assert_eq!(gate.get("answer_open"), Some(&Json::Bool(true)));
     stop(&f, &run_id);
 }
+
+#[test]
+fn the_gate_is_checked_after_the_stage_waits_and_before_the_shape_of_the_body() {
+    let _serial = one_at_a_time();
+    let (f, run_id, kind, _, _) = gate_without_copy(None);
+    assert_eq!(kind.as_deref(), Some("unknown"));
+    // A stage that does not wait is 409 `not_waiting`, not `gate_unverified`.
+    let not_waiting = answer(&f, &run_id, "write", "{\"decision\":\"approve\"}");
+    assert_eq!(code_of(&not_waiting), (409, "not_waiting".to_string()));
+    // A body of the wrong shape for the gate is `gate_unverified` before it is `bad_request`.
+    let wrong_shape = answer(&f, &run_id, "approve", "{\"answers\":{}}");
+    assert_eq!(code_of(&wrong_shape), (409, "gate_unverified".to_string()));
+    // A body that has neither shape is refused first, as the contract orders it.
+    let neither = answer(&f, &run_id, "approve", "{}");
+    assert_eq!(code_of(&neither), (400, "bad_request".to_string()));
+    stop(&f, &run_id);
+}
