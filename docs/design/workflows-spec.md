@@ -85,10 +85,10 @@ defaults to the file name without `.yml` and must equal it when present (`NAME_M
 | `stages[].done_when`   | list of check id                      | no                     | `[]`          | 3a    |
 | `stages[].typed_input` | boolean                               | no                     | `false`       | 3a    |
 
-Keys of later slices are reserved (D3). A build whose key table (`KEY_TABLE` in `workflow-engine/core/src/keys.rs`, which
-tags each key it lists with its slice) lists a key or check kind, or whose `keys.rs` tags a form with a constant beside
-that table (`PARAM_TYPE_SLICE`, `INTENT_STRING_FORM`), that it does not read reports `NOT_SUPPORTED_BY_THIS_BUILD`
-and names the slice, and a key that table does not list is `UNKNOWN_KEY`. [Reserved keys](#reserved-keys) lists them, and
+Keys of later slices are reserved (D3). A key or check kind that the build's key table lists, but whose slice the build
+does not read, is `NOT_SUPPORTED_BY_THIS_BUILD` and names the slice. A key the table does not list is `UNKNOWN_KEY`.
+The key table is `KEY_TABLE` in `workflow-engine/core/src/keys.rs`, with the forms that the constants beside it tag
+(`PARAM_TYPE_SLICE`, `INTENT_STRING_FORM`). [Reserved keys](#reserved-keys) lists them, and
 [Planned keys](#planned-keys-slice-13) describes the slice 13 keys. A released key never changes meaning (D20). Every
 key belongs to exactly one slice, and a test checks it ([plan](workflows-plan.md#rules-for-every-slice)). A slice
 that ships in lettered steps tags a key with the step (`3a`).
@@ -1443,7 +1443,7 @@ A repeat of a `uses` stage starts another child run from its first stage, and th
   starts at pass 1. A used workflow that must see what an earlier pass left reads the files. The loops inside the used
   workflow add their own repeat lines.
 - **Waiting.** While a stage of the child run waits for a person, the child run reads `waiting`, and so do the `uses`
-  stage that holds it and every run above it, with the `wait_ends_at` of the gate. They read `running` again when it
+  stage that holds it and every run above it, and each `uses` stage on the way carries the `wait_ends_at` of the gate. They read `running` again when it
   ends. A waiting `uses` stage carries `answer_open` false and no form fields, and `answerStage` on it answers 409
   `gate_unverified`. A person answers a child's gate at the terminal prompt of `flow run`, which names the stage as `<stage>/<child stage>`, or through the canvas route, by the child run's id and its stage name.
   After the trust check (exit 77), a `flow run` of a workflow whose used workflows hold a gate, with no terminal to ask
@@ -2175,8 +2175,8 @@ the Keys table or the reserved keys.
 
 ## Reserved keys
 
-These keys and stage kinds belong to later slices (D3). A build whose key table lists one, or whose `keys.rs` tags it with a
-constant beside that table (`PARAM_TYPE_SLICE`, `INTENT_STRING_FORM`), and that does not read its slice reports `NOT_SUPPORTED_BY_THIS_BUILD` and names the slice. Each is written as its key path:
+These keys and stage kinds belong to later slices (D3). One that the build's key table lists, but whose slice the build
+does not read, is `NOT_SUPPORTED_BY_THIS_BUILD` and names the slice ([Keys](#keys)). Each is written as its key path:
 
 | Slice | Keys and stage kinds                                                                                                                                       |
 | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
