@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { LineRange, WorkflowView } from '../../api/types';
+import { gateKindOf, type LineRange, type WorkflowView } from '../../api/types';
 import { DEFAULT_PASSES } from '../../graph';
 import type { StageDeclared } from './stage-detail';
 
@@ -88,5 +88,6 @@ export function stageDeclared(
   return {
     outputs: Object.values(found.outputs ?? {}),
     checks: found.done_when ?? [],
+    ...(gateKindOf(found) === undefined ? {} : { gate: true as const }),
   };
 }

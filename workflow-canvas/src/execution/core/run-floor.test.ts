@@ -133,6 +133,24 @@ describe('runEndText', () => {
     outputs,
   });
 
+  it.each([
+    [true, 'The run ended before this gate got an answer.'],
+    [false, 'Said SESSION_FAILED.'],
+  ])(
+    "says a stage the file declares a gate (run is the file's: %s) blocked with SESSION_FAILED",
+    (ofThisRun, text) => {
+      const gateView: WorkflowView = {
+        ...VIEW,
+        stages: [{ ...VIEW.stages[0]!, kind: 'human_review' }],
+      };
+      const run = ended('halted', {
+        ...stage('a', 'blocked'),
+        reason: 'SESSION_FAILED',
+      });
+      expect(runEndText(run, gateView, ofThisRun, said)).toBe(text);
+    },
+  );
+
   it('says nothing until the run has ended', () => {
     expect(runEndText(undefined, VIEW, true, said)).toBeUndefined();
     expect(

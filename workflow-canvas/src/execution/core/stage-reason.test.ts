@@ -13,6 +13,8 @@ describe('reasonSentence', () => {
     'OUTPUT_UNCHANGED',
     'CHECK_FAILED',
     'STOPPED',
+    'REJECTED',
+    'NEEDS_PERSON',
   ])('says what %s means in one or two sentences', (code) => {
     expect(reasonSentence(code)).toMatch(/^[A-Z][^.]*\.( [A-Z][^.]*\.)?$/);
   });

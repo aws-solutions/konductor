@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { gateKindOf } from '../../api/types';
 import type { StageRunCard, StageSpec, WorkflowSpec } from '../../graph';
 import type { WorkflowView } from '../../api/types';
 import {
@@ -81,6 +82,8 @@ function stageSpecOf(stage: WorkflowView['stages'][number]): StageSpec {
   return {
     name: stage.name,
     agent: stage.agent,
+    // A gate takes the person mark and shows no agent; any other kind draws as an agent.
+    ...(gateKindOf(stage) === undefined ? {} : { kind: stage.kind }),
     ...(stage.outcome === undefined ? {} : { outcome: stage.outcome }),
     ...(stage.prompt === undefined ? {} : { prompt: stage.prompt }),
     ...(stage.prompt_file === undefined

@@ -194,12 +194,18 @@ export const passed = (seq: number, stage: string, at?: string) => ({
 });
 
 /** One `stage_state` event of a stage that stopped the run. */
-export const blocked = (seq: number, stage: string, reason: string) => ({
+export const blocked = (
+  seq: number,
+  stage: string,
+  reason: string,
+  detail?: string,
+) => ({
   seq,
   type: 'stage_state',
   stage,
   status: 'blocked',
   reason,
+  ...(detail === undefined ? {} : { detail }),
 });
 
 /** The `run_finished` event of a run. */

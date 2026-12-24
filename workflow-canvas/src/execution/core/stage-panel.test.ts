@@ -66,6 +66,21 @@ describe('stageDeclared', () => {
     expect(stageDeclared(VIEW, 'review')).toEqual({ outputs: [], checks: [] });
   });
 
+  it.each([
+    ['human_review', true],
+    ['human_input', true],
+    ['agent', false],
+    ['newer', false],
+  ])('marks a stage of kind %s as a gate: %s', (kind, gate) => {
+    const view: WorkflowView = {
+      ...VIEW,
+      stages: VIEW.stages.map((one) =>
+        one.name === 'review' ? { ...one, kind } : one,
+      ),
+    };
+    expect(stageDeclared(view, 'review')?.gate === true).toBe(gate);
+  });
+
   it('has nothing for a stage the file does not hold', () => {
     expect(stageDeclared(VIEW, 'gone')).toBeUndefined();
   });

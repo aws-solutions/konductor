@@ -220,6 +220,19 @@ describe('runDrawingSpec', () => {
     });
   });
 
+  it.each([
+    ['human_review', 'human_review'],
+    ['human_input', 'human_input'],
+    ['agent', undefined],
+    ['newer', undefined],
+  ])('draws a stage of kind %s with the kind %j', (kind, drawn) => {
+    const spec = runDrawingSpec(
+      { ...VIEW, stages: [{ ...VIEW.stages[0]!, kind }] },
+      undefined,
+    );
+    expect(spec.stages[0]!.kind).toBe(drawn);
+  });
+
   it('puts the state of each stage of the run on its card', () => {
     const run = runWith([
       { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },

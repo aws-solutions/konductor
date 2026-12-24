@@ -16,6 +16,7 @@ import './stage-detail.css';
 function passWord(pass: FollowedPass): string {
   if (pass.status === 'passed') return 'passed';
   if (pass.status === 'blocked') {
+    if (pass.reason === 'REJECTED') return 'rejected by a person';
     return pass.reason === undefined ? 'blocked' : `blocked, ${pass.reason}`;
   }
   return 'did not end';

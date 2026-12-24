@@ -9,6 +9,9 @@ const SENTENCES: Readonly<Record<string, string>> = {
   RESULT_FAILURE: 'The agent reported that it could not do the work.',
   SESSION_FAILED:
     'The session could not start, its agent was not found, or it ended with an error.',
+  REJECTED: 'A person rejected this stage.',
+  NEEDS_PERSON:
+    'This gate needed a person, and none could be asked: the run had no terminal to ask at, the input ended, or the test script had no usable answer for it.',
   TIMEOUT: 'The stage, or one of its checks, ran out of time.',
   OUTPUT_MISSING: 'A file that the stage must leave behind does not exist.',
   OUTPUT_UNCHANGED:

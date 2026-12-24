@@ -78,12 +78,14 @@ export const blocked = (
   seq: number,
   stage: string,
   reason: string,
+  detail?: string,
 ): RunEventBody => ({
   seq,
   type: 'stage_state',
   stage,
   status: 'blocked',
   reason,
+  ...(detail === undefined ? {} : { detail }),
 });
 
 /** When the runs of these routes end, 44 seconds after they start. */
@@ -135,6 +137,7 @@ export function runRow(status: RunRowStatus = 'passed') {
 export type RunStageBody = {
   status: string;
   reason?: string;
+  detail?: string;
   input_open?: true;
   input_ends_at?: string;
   kind?: string;

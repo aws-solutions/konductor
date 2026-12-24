@@ -2,6 +2,7 @@
 import { useRef } from 'react';
 import '../execution/announcements.css';
 import {
+  gateFailedText,
   reasonText,
   type ReasonSentence,
 } from '../execution/core/stage-detail';
@@ -28,10 +29,14 @@ export function NextRunAnnouncements({
   reasonSentence: ReasonSentence;
   announcement?: string;
 }) {
-  const runStatus =
-    run.reason === undefined
-      ? run.status
-      : `${run.status} ${reasonText(run.reason, reasonSentence, run.declared) ?? run.reason}`;
+  // A gate that failed says the line the server gave, as its panel does.
+  const said =
+    run.reason === 'SESSION_FAILED' && run.gate === true
+      ? gateFailedText(run.detail)
+      : run.reason === undefined
+        ? undefined
+        : (reasonText(run.reason, reasonSentence, run.declared) ?? run.reason);
+  const runStatus = said === undefined ? run.status : `${run.status} ${said}`;
   const seen = useRef({
     announcement,
     runStatus,

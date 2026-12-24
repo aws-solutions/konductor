@@ -27,6 +27,7 @@ import type { AnswerStage } from '../execution/core/gate-answer';
 import type { FollowedRun } from '../execution/core/run-follow';
 import { historyRows, type RunSummaryRow } from '../execution/core/run-history';
 import { hasEnded, rowOf } from '../execution/core/runs-place';
+import { stageIsGate } from '../execution/core/stage-detail';
 import { stageDeclared } from '../execution/core/stage-panel';
 import type { StageSpans } from '../execution/core/stage-clock';
 import { useStageClock } from '../execution/use-stage-clock';
@@ -603,6 +604,9 @@ export function useRunController({
           !runFinished && !unfollowed,
         ),
       );
+  const blockedStage = run?.stages.find(
+    (stage) => stage.name === progress?.blocked?.name,
+  );
   const lifecycle: RunLifecycle = {
     active: atRisk && !runFinished && !unfollowed,
     status: progress ? progressText(progress) : '',
@@ -612,6 +616,13 @@ export function useRunController({
           ...(blockedDeclared === undefined
             ? {}
             : { declared: blockedDeclared }),
+          ...(blockedStage !== undefined &&
+          stageIsGate(blockedStage, blockedDeclared)
+            ? { gate: true as const }
+            : {}),
+          ...(blockedStage?.detail === undefined
+            ? {}
+            : { detail: blockedStage.detail }),
         }
       : {}),
     ...startSaid,
