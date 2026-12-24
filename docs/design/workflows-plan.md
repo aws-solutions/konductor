@@ -1764,7 +1764,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   test runs every case of `corpus-uses` against the stub loader. `workflow-canvas/stub-api/core/keys.test.ts` gets the `with` and `with.<name>` rows and the skip list.
 - **Needs:** 7a3.
 - **Tests:** the stub validator suite, the drift test, `npm run api:lint` with a schema case for the amended
-  `LOOP_TOO_LONG` row, and the shared conformance files against both loaders.
+  `LOOP_TOO_LONG` row and the `openapi.test.ts` cases for the version paragraph and for each key listed once, and the shared conformance files against both loaders.
 - **Demo:** the stub refuses and accepts the same files as `flow check`.
 
 ### 7c: Run state, events and the reason
@@ -1923,15 +1923,18 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Adds:** the next contract minor version with the passages listed in the spec's Reuse canvas section, except the `with`
   key rows and the four diagnostics that 7b changed: the move of `stages[].uses` from the reserved-keys table to a
   key-table row of slice 7, with reserved row 7 dropped, `scope` on a workflow document, the `used` view,
-  the stage kind `uses` and the schema of its `stage_fields` entry (the `getWorkflow` example gains the entry in 7h),
-  `parent`, `child_run`, `CHILD_FAILED`, the `child_run` reason of
+  the stage kind `uses` and its `stage_fields` entry, in the schema and in the `getWorkflow` example, `parent`, `child_run`, `CHILD_FAILED`, the `child_run` reason of
   `cannot_resume`, and the 404 `no_output` of a `uses` stage. The `used` view is
   `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, with `params` leaving out `goal`, and the `stage_fields` entry of `uses` has `name`, `uses` of type
   `name`, required, with the pattern of the spec and `max_length` 72, and `outcome`, with `with` left to the `used` view,
-  sent only when the build reads slice 7. `CHILD_FAILED` joins `STAGE_REASONS`, which the drift test compares with the contract. The canvas case of `workflow-canvas/src/api/workflow-extras.test.ts` that uses
+  sent only when the build reads slice 7. `CHILD_FAILED` joins `STAGE_REASONS`, which the drift test compares with the contract. The tests that compare a served `stage_fields` with that example keep only the kinds that the server under test serves
+  at its build: `servedFields` in `workflow-canvas/stub-api/test-support/harness.ts`, used by
+  `stub-api/http/workflow.test.ts`, and `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs`,
+  which drops the `uses` kind until 7h, as slice 5 did for the gate kinds. The canvas case of `workflow-canvas/src/api/workflow-extras.test.ts` that uses
   `uses` as an unknown kind moves to `run`.
 - **Needs:** 7b, 7c.
-- **Tests:** `npm run api:lint` and the drift test, with the `it.each(STAGE_REASONS)` cases of
+- **Tests:** `npm run api:lint`, the `openapi.test.ts` cases for `StageKind` with `uses`, for the version paragraph and
+  for a key listed once, the stub's `workflow.test.ts` and the engine's `workflow.rs` with the filter above, and the drift test, with the `it.each(STAGE_REASONS)` cases of
   `stub-api/core/runs.test.ts` and `stub-api/http/run.test.ts` passing with `CHILD_FAILED`, and schema cases for each field and code above, `stages[].uses` as a key-table row and no reserved row 7, a waiting `uses` stage with no `instruction`, and an older
   reader that treats a run with `CHILD_FAILED` as unreadable.
 - **Demo:** the contract validates a fixture run with a `child_run` and a fixture child run.
@@ -1939,7 +1942,9 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 ### 7g2: The stub reads child runs
 
 - **Adds:** in the stub, `uses` in `Stage.kind` of `workflow-canvas/stub-api/core/model.ts` as a kind of its own, with
-  `StageFields` taking it as an optional key, as it takes a gate kind, the place rule of `checkWorkflow` (the root's place, the project-first lookup for another
+  `StageFields` taking it as an optional key, as it takes a gate kind, the `uses` entry of `STAGE_FIELDS` served at
+  `STUB_BUILD` 7, which `test-support/field-rules-contract.test.ts` and `test-support/workflow-extras-contract.test.ts`
+  read as a kind the page does not draw before 7i, the place rule of `checkWorkflow` (the root's place, the project-first lookup for another
   `name`, a project file for a root with no file), `scope` on a workflow document, the `used` view,
   `parent` and `child_run` on fixture runs read through `getRun` and `getRunEvents`, a `listRuns` that leaves out child
   runs, and the 404 `no_output` of a `uses` stage.
@@ -1965,9 +1970,9 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 ### 7h: The real server reads child runs
 
 - **Adds:** `scope` on a workflow document, the lift of 7a's refusal on the workflow routes, the `used` view that 7a3
-  builds, and the `uses` entry of `stage_fields` in one change: in `workflow-engine/core/src/view.rs`, in the stub's
-  `STAGE_FIELDS`, and in the `getWorkflow` example of the contract, which `workflow-engine/adapters/tests/canvas/workflow.rs`
-  and `workflow-canvas/stub-api/http/workflow.test.ts` compare, `parent` and `child_run` in `getRun` and `getRunEvents`, the 404
+  builds, the `uses` entry of `stage_fields` served from `workflow-engine/core/src/view.rs` at build 7, with
+  `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs` keeping the `uses` kind of the contract
+  example under `preview-slice-7`, as it kept the gate kinds under `preview-slice-5`, `parent` and `child_run` in `getRun` and `getRunEvents`, the 404
   `no_output` for a `uses` stage, a `listRuns` that does not list a child run, the place of `checkWorkflow`, and `GET /api/runs/{id}/workflow` of a child
   run.
 - **Needs:** 7e6, 7f, 7g2.
@@ -2048,7 +2053,9 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   Markdown guide and in `tools/build-user-guide/html_workflow_edits.py`, and
   `docs/guides/your-first-workflow.md` (the slice list and the reuse line). It updates `cli/README.md`, `workflow-engine/README.md` (the `BUILD_SLICE`
   paragraph), adds the canvas guide
-  screenshots, and removes the `preview-slice-7` feature, the stub setting and the CI steps that use them, so the release-binary test asserts the
+  screenshots, and removes the `preview-slice-7` feature, the stub setting, the CI steps that use them and the `stage_fields` filters of
+  `servedFields` and `contract_stage_fields`, changes the contract sentence on the slices a version reads, with its
+  `openapi.test.ts` case, to name slice 7, so the release-binary test asserts the
   slice 7 build. It adds a line under `### Added` in `[Unreleased]` of `CHANGELOG.md` that says reuse is supported, and removes the design-docs line, and its `### Changed` heading when no other line is under it.
 - **Library rows:** the planned rows in `workflow-engine/adapters/src/shipped.rs`, `workflow-canvas/api/library.json` and
   the stub's `library.ts` are re-checked. The `waits` text of a row keeps only the capabilities the build lacks, such as the
