@@ -1766,10 +1766,12 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   - a workflow reached twice is read and checked once;
   - resolution: `library/x` from a project file while a project and a user file named `x` exist, which finds the shipped
     one; a shipped workflow whose `library/<name>` is found; a user file reaching a user and a shipped workflow (found);
-    a project file reaching a project, a user and a shipped workflow, a user file reaching a project one
-    (`USES_TARGET_MISSING`), a shipped file with a bare `uses` value (`USES_TARGET_MISSING`), a planned Library row, a file
-    found from the working folder outside a project, which resolves as a project file, a name that matches no workflow, a skipped project file with a usable user file of that name (found), and a project
-    file that is a link beside a shipped workflow of that name (`USES_TARGET_MISSING`);
+    a project file reaching a project, a user and a shipped workflow (found); a user file reaching a project one
+    (`USES_TARGET_MISSING`); a shipped file with a bare `uses` value (`USES_TARGET_MISSING`); a planned Library row
+    (`USES_TARGET_MISSING`); a file found from the working folder outside a project, which resolves as a project file
+    (found for a project, a user and a shipped target); a name that matches no workflow (`USES_TARGET_MISSING`); a
+    skipped project file with a usable user file of that name (found); and a project file that is a link beside a
+    shipped workflow of that name (`USES_TARGET_MISSING`);
   - `USES_TARGET_INVALID` with the first code by position and its line in the message and no value from the file;
   - `USES_CYCLE` for a self use, a two-file cycle, a three-file cycle and a chain that enters a cycle without being on it
     (A to B to C to B), reported at the stage in the checked file that enters it, with no other `USES_` code beside it,
