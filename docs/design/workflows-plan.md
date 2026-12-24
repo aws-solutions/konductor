@@ -1585,7 +1585,7 @@ and the canvas control reach a user in the same release (D13). 7a adds a cargo f
 crate, and the adapters and CLI crates forward it. With the feature on, the build slice is 7 and the skipped slices are
 3b and 6, because no engine code or canvas control serves the keys of slice 6. If slice 6 ships first, the list holds 3b
 only, and 7a leaves it so. The stub reads `KONDUCTOR_BUILD_SLICE=7` in its test harness only. Tests, demos and CI jobs of 7a to 7j
-build with the feature, and the release-binary test asserts that value until 7k.
+build with the feature, and the release-binary test asserts the released slice (5, or 6 if slice 6 ships first) until 7k.
 
 **Size rule.** Each step changes one layer: the engine (the core and adapters crates and the `flow` commands), the
 server, the stub and the contract, the canvas page, or the docs. It adds one behavior, which its title names and which
@@ -1748,8 +1748,8 @@ every layer. A step that breaks the rule is split, and a finding that a step is 
   file that cannot be read, a prompt or a param over its limit, with the params each child run would get), made before
   any stage starts.
 - **Needs:** 7d.
-- **Tests:** an agent that is missing two levels down, an unreadable tool configuration file in a used workflow and a
-  param over its limit in a child, each of which refuses the run before any session.
+- **Tests:** an agent that is missing two levels down, an unreadable tool configuration file in a used workflow, a
+  param over its limit in a child and a rendered child prompt over its limit, each of which refuses the run before any session.
 - **Demo:** a test calls the runner below `flow run` on `ship-feature` with an agent missing from the used workflow and
   sees the refusal before any session.
 
@@ -1766,7 +1766,8 @@ every layer. A step that breaks the rule is split, and a finding that a step is 
   that ran, a check that cannot start, a rejected review, an exhausted loop in the child, `SESSION_FAILED`,
   `NEEDS_PERSON`; `STOPPED` is in 7e3), and the `detail` line of each; a grandchild whose check cannot start, which halts the
   parent with no repeat; a child run whose folder cannot be written, which blocks the stage with `SESSION_FAILED`; a
-  `with` reference to a parent param that has no value, which gives the child the empty string over its default; a used workflow edited during the run, which leaves the child on the loaded bytes; the stage's `outcome`, which
+  `with` reference to a parent param that has no value, which gives the child the empty string over its default; a used workflow edited during the run, which leaves the child on the loaded bytes; a prompt file of the used workflow edited during the run, which leaves
+  the child stage on the loaded bytes; the stage's `outcome`, which
   the child's prompts do not hold; a child with an exhausted `continue` tail and a later stage blocked with `SESSION_FAILED`,
   which gives `SESSION_FAILED` and no repeat; a grandchild that fails, which gives `CHILD_FAILED` on the child's `uses`
   stage and again on the parent's; a declared output that the child did not leave (`OUTPUT_MISSING`) and a `done_when`
@@ -1829,7 +1830,7 @@ every layer. A step that breaks the rule is split, and a finding that a step is 
 ### 7g: Contract and stub run model
 
 - **Adds:** the next contract minor version with the passages listed in the spec's Reuse canvas section, except the key
-  rows, the reserved-keys row and the four diagnostics that 7b changed, the `used` view, the
+  rows, the reserved-keys row and the four diagnostics that 7b changed, `scope` on a workflow document, the `used` view, the
   stage kind `uses` and its `stage_fields` entry, `parent`, `child_run`, `CHILD_FAILED`, the `child_run` reason of
   `cannot_resume`, the 404 `no_output` of a `uses` stage, and the stub run model: a `uses` stage that
   starts a child run, a repeat that starts another, a child that waits, and `stopRun`, `answerStage` and `sendStageInput` that take a
@@ -1847,7 +1848,7 @@ every layer. A step that breaks the rule is split, and a finding that a step is 
 
 ### 7h: The real server
 
-- **Adds:** the lift of 7a1's refusal on `startRun` and the workflow routes, the `used` view and `stage_fields` entry from
+- **Adds:** `scope` on a workflow document, the lift of 7a1's refusal on `startRun` and the workflow routes, the `used` view and `stage_fields` entry from
   the core, `parent` and `child_run` in `getRun` and `getRunEvents`, a child run counted as started by the server that
   started the run at the top, `stopRun`, `answerStage` and `sendStageInput` by a child run's id, the 409 `cannot_resume` reason, the 404
   `no_output` for a `uses` stage, and a `listRuns` that does not list a child run.

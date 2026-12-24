@@ -1391,7 +1391,7 @@ stages:
   already has a chain of 3 below it is `USES_TOO_DEEP`, at its `uses` value. A level counts only a target that resolves.
 - **A run has a worst case, with its children.** The worst case of [Loops](#load-rules) counts a `uses` stage as the worst
   case of its used workflow: that file's own sum, its own `uses` stages included. Inside a body it is multiplied by the
-  `max_iterations` of the loop, as any stage is. A total over 100
+  `max_iterations` of the loop, as an agent stage is. A total over 100
   sessions is `LOOP_TOO_LONG`, at the `uses` value of the stage that takes it over, so a tree of runs is held to the
   cap that one file is.
 - **Loops.** The three loop keys are allowed on a `uses` stage, and a `uses` stage may sit in a body of another loop. A
@@ -1490,7 +1490,8 @@ child. Its `workflow_hash` and `scope` are those of its own file.
     written>`. Every `u` frame, sorted by path in byte order, comes before every `q` frame, sorted the same way.
   - **No `uses`, no change.** A file with no `uses` stage has no such frame, so its hash is the one it has without them,
     the tag `konductor-trust/1` stays and no trust record is lost.
-  - **Bytes.** The hash is taken from the bytes the load read, and the child runs take their text from those bytes.
+  - **Bytes.** The hash is taken from the bytes the load read, and the child runs take their workflow text and their prompt files from
+    those bytes.
   - **Summary.** It lists each used workflow with its place and, for each, the agents, the `run` checks and the stages
     with `typed_input` that it lists for the file itself.
   - **Confirmation.** A project workflow needs it, as it does with no `uses`. A user or shipped workflow needs it when it,
@@ -1529,6 +1530,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     events;
   - the reason `CHILD_FAILED`, the reason `child_run` of the `cannot_resume` answer and the four diagnostic codes;
   - the 404 `no_output` of `getStageOutput` for a `uses` stage, as for a gate;
+  - `scope` (`project` or `user`) on a workflow document, the place where the server found the root, which the
+    Designer's picker reads;
   - `answerStage`, `sendStageInput` and `stopRun` taking a child run's id, and a child run counting as started by the
     server that started the run at the top;
   - `listRuns` listing the runs of the root workflow that have no `parent`, so a child run is not listed and a client
