@@ -283,7 +283,7 @@ flowchart LR
 | 7g   | 7b3                                  | The contract carries the stage kind that the checks add.                                                                                                       |
 | 7g2  | 7g                                   | The contract carries the rest of a workflow document, in the version that 7g opens.                                                                            |
 | 7g3  | 7g2, 7c                              | The contract carries what the run state adds, in the next minor version after the one that 7g opens.                                                           |
-| 7g4  | 7g2                                  | The stub serves the workflow-document fields that 7g defines.                                                                                                  |
+| 7g4  | 7g2                                  | The stub serves the workflow-document fields that 7g and 7g2 define.                                                                                           |
 | 7g5  | 7g3, 7g4                             | The stub serves the child runs that 7g3 defines, beside the documents of 7g4.                                                                                  |
 | 7g6  | 7g5                                  | Runs and actions need the read side.                                                                                                                           |
 | 7g7  | 7a8, 7g4                             | 7g7 builds the map from the reach of 7a8 and puts it in the check answer, with the stub of 7g4 to compare.                                                     |
