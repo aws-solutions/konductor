@@ -162,7 +162,7 @@ test('says one plain sentence for a failed gate that has no detail', async ({
     .getByTestId('run-stage-panel')
     .locator('.wf-stage-detail-reason');
   await expect(reason).toHaveText(
-    'The gate stopped the run before a person answered.',
+    'The run ended before this gate got an answer.',
   );
   await expect(reason).not.toContainText('agent was not found');
   await expect(page.getByTestId('run-live-status')).toContainText(
