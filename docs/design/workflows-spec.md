@@ -1343,7 +1343,8 @@ stages:
   are `INVALID_VALUE` at the key's value, except a second stage-kind key, which is only `STAGE_KIND_AMBIGUOUS`. `with`
   on a stage that has no `uses` is `INVALID_VALUE` at its value. `outputs` and `done_when` follow the rules of an agent
   stage: the evidence rule of [Stage result](#stage-result) holds for the declared outputs, and the `done_when` checks of
-  this file run after the child run passes.
+  this file run after the child run passes. `flow show` prints `uses` and `with` as written and does not expand the
+  used workflow.
 - **`with`.** `with` sets params of the used workflow. A value that is not a mapping, and an entry whose value is not a
   string, are `WRONG_TYPE`. Each key is a param name that the used workflow declares and that is not `goal`, or else
   `INVALID_VALUE` at the key, so the child's goal is always this run's goal. A value is one line and holds at most 4096 characters and
@@ -1585,7 +1586,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
 
 | Code                  | Kind         | Raised when                                                              |
 | --------------------- | ------------ | ------------------------------------------------------------------------ |
-| `USES_TARGET_MISSING` | diagnostic   | `uses` names no workflow that its file may reach, or a planned Library row |
+| `USES_TARGET_MISSING` | diagnostic   | `uses` names no workflow that its file may reach, a planned Library row, a bare name in a shipped workflow, or a skipped file in front of a shipped one |
 | `USES_TARGET_INVALID` | diagnostic   | The used workflow has an error diagnostic                                       |
 | `USES_CYCLE`          | diagnostic   | A chain of `uses` from the checked file returns to a workflow on it      |
 | `USES_TOO_DEEP`       | diagnostic   | A chain of `uses` has more than 3 levels below the checked file |
@@ -1612,7 +1613,7 @@ prompt keys, a missing `prompt_file` and an unknown `done_when` id use `INVALID_
 | `LOOP_TARGET_INVALID`         | error    | `on_fail` names no stage of the file, or a later stage                                                 |
 | `LOOP_OVERLAP`                | error    | Two loop bodies share a stage                                                                          |
 | `LOOP_TOO_LONG`               | error    | The worst case of a file is over 100 sessions                                                          |
-| `USES_TARGET_MISSING`         | error    | `uses` names no workflow that its file may reach, or a planned Library row                              |
+| `USES_TARGET_MISSING`         | error    | `uses` names no workflow that its file may reach, a planned Library row, a bare name in a shipped workflow, or a skipped file in front of a shipped one |
 | `USES_TARGET_INVALID`         | error    | The used workflow has an error diagnostic                                                                      |
 | `USES_CYCLE`                  | error    | A chain of `uses` from the checked file returns to a workflow on it                                     |
 | `USES_TOO_DEEP`               | error    | A chain of `uses` has more than 3 levels below the checked file                                |
@@ -2151,7 +2152,7 @@ the Keys table or the reserved keys.
 
 ## Reserved keys
 
-These keys and stage kinds belong to later slices (D3). A build that does not know one reports
+These keys and stage kinds belong to later slices (D3). A build whose key table lists one reports
 `NOT_SUPPORTED_BY_THIS_BUILD` and names the slice. Each is written as its key path:
 
 | Slice | Keys and stage kinds                                                                                                                                       |

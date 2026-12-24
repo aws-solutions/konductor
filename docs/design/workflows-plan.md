@@ -1593,7 +1593,7 @@ and `with` report `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 7k raises the c
 and the canvas control reach a user in the same release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
 crate, and the adapters and CLI crates forward it. With the feature on, the build slice is 7 and the skipped slices are
 3b and 6, because no engine code or canvas control serves the keys of slice 6. If slice 6 ships first, the list holds 3b
-only, and 7a leaves it so. The stub reads `STUB_BUILD=7` in its test harness only, the name that slice 5 used. Tests, demos and CI jobs of 7a to 7j
+only, and 7a leaves it so. The stub reads `STUB_BUILD=7` in its test harness only. Tests, demos and CI jobs of 7a to 7j
 build with the feature, and the release-binary test asserts the released slice (5, or 6 if slice 6 ships first) until 7k.
 
 **Step size.** Each step changes one layer: the engine (the core and adapters crates and the `flow` commands), the
@@ -1608,7 +1608,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 | Step | Layer          | Rule group                                                                                    |
 | ---- | -------------- | --------------------------------------------------------------------------------------------- |
-| 7a   | engine         | Reuse keys, one file: stage kind, the keys a `uses` stage takes, `with` values, loop keys      |
+| 7a   | engine         | Reuse keys, one file: kind, keys, `with`, loop keys; the prompt listing, `flow show`, the refusals |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds, checks clean, cycles and depth |
 | 7a3  | engine         | Reuse keys, the used workflow: the child's params, the worst case, the reach of gates         |
 | 7b   | stub           | The rules of 7a to 7a3, in the stub                                                           |
@@ -1626,8 +1626,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | 7g   | contract       | Reuse canvas: the contract list                                                               |
 | 7g2  | stub           | Reuse canvas: the contract list, read side, served by the stub                                |
 | 7g3  | stub           | Reuse canvas: the contract list, runs and actions by a child run's id, served by the stub     |
-| 7h   | server         | Reuse canvas: the contract list, read side, served by the real server                         |
-| 7h2  | server         | Reuse canvas: the contract list, actions by a child run's id, served by the real server       |
+| 7h   | server         | Reuse canvas: the contract list, read side and the workflow routes, served by the real server |
+| 7h2  | server         | Reuse canvas: the contract list, `startRun` and actions by a child run's id, real server      |
 | 7i   | canvas         | Reuse canvas: the Designer and the graph                                                      |
 | 7j   | canvas         | Reuse canvas: the Execution tab                                                               |
 | 7k   | every layer    | The release                                                                                   |
@@ -1697,7 +1697,9 @@ for the number of rules or tests in its row.
   `USES_TOO_DEEP`, one `USES_` code for a stage. A bare `uses` value in a shipped workflow is `USES_TARGET_MISSING`. The
   corpus is `workflow-canvas/api/corpus-uses/`: a case is one `.yml` and one `.json`, and a case that needs several
   files is a folder `<case>/` with the checked file `root.yml`, the subfolders `project/`, `user/` and `library/` for
-  the files of each place, and one `.json`.
+  the files of each place, and its `.json` inside the folder. `workflow-engine/adapters/tests/corpus.rs` reads
+  `corpus-uses/` too, a folder case through a resolver over its place folders, and its every-code test counts the folder.
+  `workflow-engine/core/tests/codes.rs` lists the four codes in spec order, each raised through a resolver-backed check.
 - **Needs:** 7a.
 - **Tests:** unit, one for each rule and code of the spec, each with its position:
   - a workflow reached twice is read and checked once;
@@ -1710,7 +1712,7 @@ for the number of rules or tests in its row.
     (A to B to C to B), reported at the stage in the checked file that enters it, with no other `USES_` code beside it,
     and a cycle in a stage that also has a broken `with` value; the same name in two places is no cycle;
     `USES_TOO_DEEP` at A's stage for A to B to C to D to E and clean for A to B to C to D; one code for a stage that has
-    two causes, in the order of the spec; a missing target as the fifth level, which is no level
+    two causes, in the order of the spec; a missing target as the fifth workflow of the chain (A to B to C to D to a missing E), which is no level
     (`USES_TARGET_INVALID` at A's stage, no `USES_TOO_DEEP`).
 - **Demo:** `flow check` on a file whose `uses` names a missing workflow prints `USES_TARGET_MISSING`.
 
@@ -1742,8 +1744,8 @@ for the number of rules or tests in its row.
   `workflow-canvas/api/openapi.yaml` (the slice 7 row of its reserved-keys table stays the stage kind `stages[].uses`
   until 7g moves it, so the drift test counts each key once), and the four diagnostic codes, under a
   contract minor version, the skipped list of the stub (`3b`, and 6 when slice 6 has not shipped) when the
-  build parameter is 7, a resolver over the stub's project store, then its user store, then the
-  Library, which runs every case of `corpus-uses` against both loaders, the corpus check against the stub loader and the build parameter (read only by its test harness). `workflow-canvas/stub-api/core/keys.test.ts` gets the `with` row and the skip list.
+  build parameter is 7. It adds a resolver over the project store, then the user store, then the Library. The corpus
+  test runs every case of `corpus-uses` against the stub loader. The build parameter is read only by its test harness. `workflow-canvas/stub-api/core/keys.test.ts` gets the `with` row and the skip list.
 - **Needs:** 7a3.
 - **Tests:** the stub validator suite, the drift test, `npm run api:lint` and the shared conformance files against both
   loaders.
@@ -1932,7 +1934,7 @@ for the number of rules or tests in its row.
 
 ### 7h: The real server reads child runs
 
-- **Adds:** `scope` on a workflow document, the lift of 7a's refusal on `startRun` and the workflow routes, the `used`
+- **Adds:** `scope` on a workflow document, the lift of 7a's refusal on the workflow routes, the `used`
   view and `stage_fields` entry from the core, `parent` and `child_run` in `getRun` and `getRunEvents`, the 404
   `no_output` for a `uses` stage, a `listRuns` that does not list a child run, and the place of `checkWorkflow`.
 - **Needs:** 7f, 7g2.
@@ -1949,7 +1951,7 @@ for the number of rules or tests in its row.
 
 ### 7h2: The real server acts on child runs
 
-- **Adds:** a child run counted as started by the server that started the run at the top, `stopRun`, `answerStage` and
+- **Adds:** the lift of 7a's refusal on `startRun`, a child run counted as started by the server that started the run at the top, `stopRun`, `answerStage` and
   `sendStageInput` by a child run's id, the 409 `gate_unverified` and `answer_open` false of a waiting `uses` stage, and
   the 409 `cannot_resume` reason `child_run`.
 - **Needs:** 7g3, 7h.
