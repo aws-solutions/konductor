@@ -72,6 +72,9 @@ function stageWith(
   reported: RunStageState | undefined,
 ): FollowedStage {
   if (reported === undefined) return stage;
+  // A read taken before the events of a later pass tells nothing of that
+  // pass, so what the events gave stands.
+  if ((stage.iteration ?? 1) > (reported.iteration ?? 1)) return stage;
   // A read with no paths does not take away the ones the events gave.
   const outputs =
     reported.status === 'passed'

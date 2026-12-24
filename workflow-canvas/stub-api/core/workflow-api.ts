@@ -855,6 +855,15 @@ export class WorkflowApi {
         ...typedInput,
       };
     }
+    // An output left unwritten on a tail repeats on the real server, as `blocks` would.
+    const tail = view.stages.find(
+      (stage) => stage.name === unwrittenOutput?.stage,
+    )?.on_fail;
+    if (tail !== undefined && declares(view, unwrittenOutput)) {
+      throw new Error(
+        '`unwrittenOutput` may not name a loop tail; use `loopFails`.',
+      );
+    }
     return declares(view, unwrittenOutput)
       ? { unwritten: unwrittenOutput, checks, outputs, ...typedInput }
       : { checks, outputs, ...typedInput };
