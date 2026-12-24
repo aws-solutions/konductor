@@ -78,9 +78,10 @@ Claude native files. Those exports are slice 14.
 | 7g3  | The stub runs and acts on child runs                                               | Answer a gate of a child run by its id on the stub                                                      | 7g2                                  |
 | 7h   | The real server reads child runs                                                   | Read a child run from `flow view`                                                                       | 7f, 7g2                              |
 | 7h2  | The real server acts on child runs                                                 | Answer and stop a child run by its id from `flow view`                                                  | 7g3, 7h                              |
-| 7i   | Designer controls and the graph node                                               | Draw a stage that uses a workflow in the canvas                                                         | 7g, 7h                               |
+| 7i   | The Workflow stage in the Designer                                                 | Add a Workflow stage in the canvas                                                                      | 7g, 7h                               |
+| 7i2  | Loop choices, the graph node and Open                                              | Draw a loop over a Workflow stage and open its used workflow                                            | 7i                                   |
 | 7j   | The run view                                                                       | Follow a stage into its child run in the canvas                                                         | 7g, 7h2                              |
-| 7k   | Release                                                                            | Run one workflow from a stage of another                                                                | 7e6, 7i, 7j                          |
+| 7k   | Release                                                                            | Run one workflow from a stage of another                                                                | 7e6, 7i2, 7j                         |
 | 8    | Layers and patches                                                                 | Change a shipped workflow without copying it                                                            | 7k                                   |
 | 9    | Canvas patch editing                                                               | Edit a shipped workflow in the canvas                                                                   | 8                                    |
 | 10   | Customization in chat                                                              | Ask the agent to adapt a workflow                                                                       | 8                                    |
@@ -158,8 +159,9 @@ flowchart LR
     s7f & s7g2 --> s7h["7h"]
     s7g3 & s7h --> s7h2["7h2"]
     s7g & s7h --> s7i["7i"]
+    s7i --> s7i2["7i2"]
     s7g & s7h2 --> s7j["7j"]
-    s7e6 & s7i & s7j --> s7k["7k"]
+    s7e6 & s7i2 & s7j --> s7k["7k"]
     s7k --> s8["8"]
     s8 --> s9["9"]
     s8 --> s10["10"]
@@ -231,8 +233,9 @@ flowchart LR
 | 7h   | 7f, 7g2                              | The server serves the runs and the contract.                                                                                                                   |
 | 7h2  | 7g3, 7h                              | Actions by a child run's id need the server to read child runs and the stub cases of 7g3.                                                                      |
 | 7i   | 7g, 7h                               | The Designer reads the `used` view that the server gives.                                                                                                      |
+| 7i2  | 7i                                   | The loop choices and the node read the stage that 7i adds.                                                                                                     |
 | 7j   | 7g, 7h2                              | The run view reads a child run from the real server.                                                                                                           |
-| 7k   | 7e6, 7i, 7j                          | The constant moves once, when the engine and the canvas honor the keys (D13).                                                                                  |
+| 7k   | 7e6, 7i2, 7j                         | The constant moves once, when the engine and the canvas honor the keys (D13).                                                                                  |
 | 11a  | 2, 3a                                | The port uses params, outputs and checks.                                                                                                                  |
 | 14   | 2, 3a                                | An export states outputs and param defaults (slice 2) and renders the checks (3a).                                                                         |
 
@@ -1587,7 +1590,7 @@ the release-binary test asserts slice 4 until 5n.
 ## Slice 7: Reuse
 
 A stage can run another workflow as a child run. The rules are in the [spec](workflows-spec.md#reuse-slice-7). The
-slice has twenty-three steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
+slice has twenty-four steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
 and `with` report `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 7k raises the constant in the engine
 (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine key
 and the canvas control reach a user in the same release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
@@ -1611,7 +1614,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | 7a   | engine         | Reuse keys, one file: kind, keys, `with`, loop keys; the prompt listing, `flow show`, the refusals |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds, checks clean, cycles and depth |
 | 7a3  | engine         | Reuse keys, the used workflow: the child's params, the worst case, the reach of gates         |
-| 7b   | stub           | The rules of 7a to 7a3, in the stub                                                           |
+| 7b   | stub, contract | The rules of 7a to 7a3, in the stub, with the `with` key rows of the contract                 |
 | 7c   | engine         | State of a child run: the state of a run and of a `uses` stage, `child_run` on events         |
 | 7c2  | engine         | State of a child run: the lock, the folders kept                                              |
 | 7d   | engine         | Resume, verify and trust: trust                                                               |
@@ -1628,7 +1631,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | 7g3  | stub           | Reuse canvas: the contract list, runs and actions by a child run's id, served by the stub     |
 | 7h   | server         | Reuse canvas: the contract list, read side and the workflow routes, served by the real server |
 | 7h2  | server         | Reuse canvas: the contract list, `startRun` and actions by a child run's id, real server      |
-| 7i   | canvas         | Reuse canvas: the Designer and the graph                                                      |
+| 7i   | canvas         | Reuse canvas: the Designer                                                                    |
+| 7i2  | canvas         | Reuse canvas: the loop choices and the graph                                                  |
 | 7j   | canvas         | Reuse canvas: the Execution tab                                                               |
 | 7k   | every layer    | The release                                                                                   |
 
@@ -1661,9 +1665,9 @@ for the number of rules or tests in its row.
   output (`flow show` prints `uses` and `with` and does not expand the used workflow). `stage_prompt` lists a `uses`
   stage as `name (uses <target>)`, with golden cases for it in `<earlier>` and `<later>`. `flow run` of a file with a
   `uses` stage exits 64, `startRun` answers 422 `not_available` (the code of a planned Library row, reused for a `uses`
-  file until 7h lifts the refusal, checked after `invalid_workflow`), and the real server's workflow routes
-  (`getWorkflow`, `checkWorkflow` and `saveWorkflow`) refuse a `uses` file the same way, a preview-only answer outside
-  the contract, with the message "this build does not run used workflows here". This is one behavior, a
+  file until 7h2 lifts the refusal, checked after `invalid_workflow`), and the real server's workflow routes
+  (`getWorkflow`, `checkWorkflow` and `saveWorkflow`) refuse a `uses` file the same way until 7h lifts it, a preview-only
+  answer outside the contract, with the message "this build does not run used workflows here". This is one behavior, a
   `uses` file that checks and is refused at run, as 5a was for gates. The cases of
   `workflow-engine/core/tests/codes.rs` and `cli/konductor-rs/tests/flow_e2e.rs` that use `uses` as an unsupported key
   move to `run` for the stage-kind cases (a case that lists `run` beside `uses` drops `uses`) and to `runner_options`
@@ -1722,7 +1726,8 @@ for the number of rules or tests in its row.
   used workflows, and the `human_input` and `human_review` reach.
 - **Needs:** 7a2.
 - **Tests:** unit, each with its position:
-  - `with` keys: the key `goal` and an unknown key (`INVALID_VALUE` at the key), and no `with` key or param diagnostic
+  - `with` keys: the key `goal` and an unknown key (`INVALID_VALUE` at the key), a key that breaks the param name
+    pattern (`INVALID_NAME` at the key), and no `with` key or param diagnostic
     beside a stage with a `USES_` code;
   - params: a pass-through, an unset optional parent param that leaves the child's default in force, a `with` that wins,
     and a required param with no source, with a default and with a parent param;
@@ -1742,8 +1747,8 @@ for the number of rules or tests in its row.
   `workflow-canvas/stub-api/core/validator.test.ts` (the kind table row and the `STAGE_KIND_AMBIGUOUS` case) moved to
   `run`, the two `with` rows in `stub-api/core/keys.ts` and, for the drift test, in the key table of
   `workflow-canvas/api/openapi.yaml` (the slice 7 row of its reserved-keys table stays the stage kind `stages[].uses`
-  until 7g moves it, so the drift test counts each key once), and the four diagnostic codes, under a
-  contract minor version, the skipped list of the stub (`3b`, and 6 when slice 6 has not shipped) when the
+  until 7g moves it, so the drift test counts each key once), and the four diagnostic codes, under one
+  contract minor version, and the skipped list of the stub (`3b`, and 6 when slice 6 has not shipped) when the
   build parameter is 7. It adds a resolver over the project store, then the user store, then the Library. The corpus
   test runs every case of `corpus-uses` against the stub loader. The build parameter is read only by its test harness. `workflow-canvas/stub-api/core/keys.test.ts` gets the `with` row and the skip list.
 - **Needs:** 7a3.
@@ -1809,7 +1814,8 @@ for the number of rules or tests in its row.
 
 - **Adds:** the child run's reservation, its kept `workflow.yml` and `params.json` from the loaded bytes, `parent`,
   `child_run` in the state write and `running` event of the stage, the params and `with` values, the baseline of the
-  stage's outputs, a child run that passes, and the fake script keys of the form `<stage>/<child stage>`. The refusal of
+  stage's outputs, a child run that passes, and the fake script keys of the form `<stage>/<child stage>`. A child run
+  that halts is 7e2's, so the tests of 7e use passing children only. The refusal of
   7a stays on `flow run`, so the tests call the runner below it.
 - **Needs:** 7a3, 7c2, 7d2.
 - **Tests:** functional, on the fake harness: the `running` event of the `uses` stage carries the child's id; a child run
@@ -1879,7 +1885,7 @@ for the number of rules or tests in its row.
 - **Needs:** 7e5.
 - **Tests:** functional: the console names; a gate in a child answered at the terminal prompt of `flow run`, which names
   it `<stage>/<child stage>`, and the child going on; a run whose child halts, which exits 1; a `flow run` with no terminal and gates in two children, which
-  exits 64 with the path of the first in a depth-first walk, and the same on the fake harness, which does not.
+  exits 64 with the path of the first in a depth-first walk, and on the fake harness the same file runs with no exit 64.
 - **Demo:** in a build with `preview-slice-7`, `flow run ship-feature` runs the used workflow.
 
 ### 7f: Resume and verify
@@ -1911,11 +1917,12 @@ for the number of rules or tests in its row.
 
 ### 7g2: The stub reads child runs
 
-- **Adds:** in the stub, `scope` on a workflow document, the `used` view, the `stage_fields` entry of `uses` at build 7,
+- **Adds:** in the stub, the place rule of `checkWorkflow` (the root's place, the project-first lookup for another
+  `name`, a project file for a root with no file), `scope` on a workflow document, the `used` view, the `stage_fields` entry of `uses` at build 7,
   `parent` and `child_run` on fixture runs read through `getRun` and `getRunEvents`, a `listRuns` that leaves out child
   runs, and the 404 `no_output` of a `uses` stage.
 - **Needs:** 7g.
-- **Tests:** the stub suite, with one case for each: `scope` on a project and a user root, a `used` view with each field
+- **Tests:** the stub suite, with one case for each: each place rule of `checkWorkflow`, `scope` on a project and a user root, a `used` view with each field
   and one that is `null`, the `stage_fields` entry of `uses`, a fixture run whose `uses` stage has a `child_run` and the
   child run itself, a `listRuns` that leaves out a child run, and the 404 `no_output`. The cases for the real server are
   skipped against it, each skip naming 7h.
@@ -1961,22 +1968,31 @@ for the number of rules or tests in its row.
   that did not start the run at the top (403 `not_this_server`); a resume by a child run's id (409 `cannot_resume`).
 - **Demo:** `curl` answers a gate of a child run by its id on a run served by `flow view`.
 
-### 7i: Designer controls and the graph node
+### 7i: The Workflow stage in the Designer
 
 - **Adds:** the Workflow stage kind, the picker of reachable workflows, one `with` row for each param of the used
-  workflow, the pass-through note, the clearing of keys on a kind change, the `on_fail` choices that skip a body with a
-  Workflow stage that reaches a `human_input` stage, read from `asks_input`, `on_exhausted` with `halt` alone for one that
-  reaches a `human_review` stage, read from `asks_review`, the graph node with the mark, the outcome and the stage count, and
-  the Open action. The Designer keeps every other byte of the file when it writes the keys and writes no key for a
-  control the user leaves alone. The canvas cases that use `uses` as an unknown kind move to `run`
-  (`DesignView.test.tsx`, `edit-reducer.test.ts` and `build-graph.test.ts`).
+  workflow, the pass-through note, and the clearing of keys on a kind change. The Designer keeps every other byte of the
+  file when it writes the keys and writes no key for a control the user leaves alone. The canvas cases that use `uses`
+  as an unknown kind move to `run` (`DesignView.test.tsx`, `edit-reducer.test.ts` and `build-graph.test.ts`).
 - **Needs:** 7g, 7h.
-- **Tests:** Playwright: add a Workflow stage, pick a workflow, fill and clear a `with` row and read the saved file, change
-  the kind and see the keys clear, change it and answer no to the question and see the keys kept, open a Library entry and a project workflow from the node, the pass-through note, a user workflow that a project
-  file of the same name hides, which the picker does not offer for a user-place root, a planned Library row that the picker does not offer, the `<n> stages` of the node, a picker
-  that leaves out project entries and the root itself for a root in the user place, no row for `goal`, `halt` alone for `on_exhausted` on a Workflow stage that reaches a `human_review` stage, and an `on_fail` choice that skips a body holding a Workflow stage that reaches a `human_input` stage. Real screenshots of the
-  Designer and the node, light and dark, go in the pull request.
-- **Demo:** you can draw a Workflow stage in the canvas and read the YAML it writes.
+- **Tests:** Playwright: add a Workflow stage, pick a workflow, fill and clear a `with` row and read the saved file; the
+  pass-through note; no row for `goal`; change the kind and see the keys clear, and answer no to the question and see the
+  keys kept; a picker that leaves out project entries and the root itself for a root in the user place, a user workflow
+  that a project file of the same name hides, which it does not offer there, and a planned Library row that it does not
+  offer. Real screenshots of the Designer, light and dark, go in the pull request.
+- **Demo:** you can add a Workflow stage in the canvas and read the YAML it writes.
+
+### 7i2: Loop choices, the graph node and Open
+
+- **Adds:** the `on_fail` choices that skip a body with a Workflow stage that reaches a `human_input` stage, read from
+  `asks_input`, `on_exhausted` with `halt` alone for one that reaches a `human_review` stage, read from `asks_review`,
+  the graph node with the mark, the outcome and the stage count, and the Open action.
+- **Needs:** 7i.
+- **Tests:** Playwright: an `on_fail` choice that skips a body holding a Workflow stage that reaches a `human_input`
+  stage; `halt` alone for `on_exhausted` on a Workflow stage that reaches a `human_review` stage; the `<n> stages` of the
+  node; open a Library entry and a project workflow from the node. Real screenshots of the node, light and dark, go in the
+  pull request.
+- **Demo:** you can draw a loop over a Workflow stage and open the used workflow from its node.
 
 ### 7j: The run view
 
@@ -2004,7 +2020,7 @@ for the number of rules or tests in its row.
   the stub's `library.ts` are re-checked. The `waits` text of a row keeps only the capabilities the build lacks, such as the
   conditions and per-item stages of slice 12. A row turns ready only when its text checks clean. No shipped text holds a `uses` stage in slice 7, so the
   Library table never checks one row against another; a shipped text that uses another waits for slice 11b.
-- **Needs:** 7e6, 7i, 7j.
+- **Needs:** 7e6, 7i2, 7j.
 - **Checks:** the one-slice-per-key test passes. A run by hand on each real harness runs a used workflow.
 - **Demo:** you can run one workflow from a stage of another.
 

@@ -1346,7 +1346,7 @@ stages:
   this file run after the child run passes. `flow show` prints `uses` and `with` as written and does not expand the
   used workflow.
 - **`with`.** `with` sets params of the used workflow. A value that is not a mapping, and an entry whose value is not a
-  string, are `WRONG_TYPE`. Each key is a param name that the used workflow declares and that is not `goal`, or else
+  string, are `WRONG_TYPE`. A key that breaks the param name pattern is `INVALID_NAME` at the key. Each key is a param name that the used workflow declares and that is not `goal`, or else
   `INVALID_VALUE` at the key, so the child's goal is always this run's goal. A value is one line and holds at most 4096 characters and
   no character of Unicode category Cc or Cf (a longer text is a file that the child reads), or else `INVALID_VALUE`, at the value. A value is read as
   a template with the reference pattern and the escape of [Stage prompts](#stage-prompts), and is either text with no
@@ -1568,8 +1568,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
 - **A stage kind that starts a run, not stages copied in.** A copy would need other names for the stages, check ids and
   params of the used workflow, and the loops, gates and limits of each file would stop applying as written. A child run
   keeps each of them unchanged, and the file order of the parent stays the order of the run.
-- **A name never resolves nearer than its file.** A workflow from the user's home or the binary that ran a file of a
-  repository would run it with no trust. Reaching only the same place or farther keeps trust the same as for one file.
+- **A name never resolves nearer than its file.** A user or shipped workflow that reached a file of a repository would
+  run that file with no trust confirmation. Reaching only the same place or farther keeps trust the same as for one file.
 - **`with` carries text or a path.** A param reaches prompts of agents, so a value from a file that an agent wrote
   would let one stage steer another. A reference renders as a path or a param, and a stage that needs content reads the
   file.
