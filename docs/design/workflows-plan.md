@@ -1145,7 +1145,10 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
 A failed stage can send the run back to an earlier stage, with a limit. The rules are in the
 [spec](workflows-spec.md#loops-slice-4). The slice has six steps, each its own pull request. The pull requests are
 stacked, each based on the branch of the one before, and reach main in one merge with 4f, so no release holds the
-controls of 4e without the build slice of 4f. Stacked steps get no CI of their own: the workflow CI runs only on a pull
+controls of 4e without the build slice of 4f. The stack is a choice of the
+maintainers: each step stays its own PR to review, and no step's controls reach a release before the build slice of 4f
+(D13). To roll back, main reverts the one merge commit that brought the stack in, since the steps are a chain of `--no-ff`
+merges. Stacked steps get no CI of their own: the workflow CI runs only on a pull
 request into main or an `integration/`, `engine/` or `wc/` branch. Each step runs the commands that CI runs on its final
 head, with its preview feature where it has one, and records the real results in its PR body: in `workflow-engine/`,
 `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings` and `cargo test --locked`; in `cli/`, `make
