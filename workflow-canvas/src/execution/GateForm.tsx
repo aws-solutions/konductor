@@ -37,6 +37,40 @@ function statusText(send: GateSendState): string {
 }
 
 /**
+ * What a stage that waits says when the server could not check the workflow of its run: it waits for a person, and
+ * this page has no form for it. It is the one rendering of that state, whichever way the page learned it.
+ */
+export function GateUnverified({
+  stage,
+  nowMs,
+}: {
+  readonly stage: FollowedStage;
+  readonly nowMs: number;
+}) {
+  const timeLeft = gateTimeLeft(stage.waitEndsAt, nowMs);
+  return (
+    <section
+      className="wf-gate-form"
+      aria-label={`Stage ${stage.name}, waiting for a person`}
+    >
+      <p className="wf-gate-pill">waiting for a person</p>
+      <p
+        className="wf-stage-note"
+        role="status"
+        data-testid="run-gate-unverified"
+      >
+        {GATE_UNVERIFIED}
+      </p>
+      {timeLeft !== undefined && (
+        <p className="wf-stage-note" data-testid="run-gate-time">
+          {timeLeft}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/**
  * What a stage that waits for a person asks, and the controls that answer it. A review shows Approve and Reject,
  * with a note field when the stage declares a note path. An input shows one field for each question. The controls
  * are drawn only when the server says it can take the answer. What was typed stays after a refusal, and goes only
@@ -86,6 +120,9 @@ export function GateForm({
     taken || problem !== undefined
       ? { disabled: true, disabledReason: taken ? GATE_SENT : problem }
       : {};
+  if (gate?.kind === UNVERIFIED_KIND) {
+    return <GateUnverified stage={stage} nowMs={nowMs} />;
+  }
   return (
     <section
       ref={root}
@@ -97,10 +134,6 @@ export function GateForm({
       {gate === undefined ? (
         <p className="wf-stage-note" data-testid="run-gate-reading">
           {readFailure ?? 'Reading what this gate asks.'}
-        </p>
-      ) : gate.kind === UNVERIFIED_KIND ? (
-        <p className="wf-stage-note" data-testid="run-gate-unverified">
-          {GATE_UNVERIFIED}
         </p>
       ) : (
         <>

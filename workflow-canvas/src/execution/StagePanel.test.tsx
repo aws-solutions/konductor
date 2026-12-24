@@ -184,6 +184,11 @@ describe('StagePanel', () => {
     );
     expect(screen.queryByTestId('run-gate-form')).toBeNull();
     expect(gate.ports.readRunState).not.toHaveBeenCalled();
+    // The same pill and time as when the form learns it from its own read.
+    expect(screen.getByText('waiting for a person')).toBeTruthy();
+    expect(screen.getByTestId('run-gate-time').textContent).toMatch(
+      /^Time left /,
+    );
   });
 
   it('reads no output and draws no output box or pass choice for a gate the recipe declares', () => {

@@ -82,6 +82,8 @@ export function useGateAnswer({
   const known = stage.instruction !== undefined;
   const [read, setRead] = useState<Held<GateFields>>();
   const [failure, setFailure] = useState<Held<string>>();
+  // The server refused an answer because it cannot check the workflow of the run: the form is not available.
+  const [unverified, setUnverified] = useState<string>();
   const inFlight = useRef(new Set<string>());
 
   useEffect(() => {
@@ -134,6 +136,12 @@ export function useGateAnswer({
     ports.answer(runId, stage.name, answer, new AbortController().signal).then(
       () => settle({ kind: 'sent' }),
       (error: unknown) => {
+        if (error instanceof ApiError && error.code === 'gate_unverified') {
+          inFlight.current.delete(key);
+          setSend({ kind: 'idle' });
+          setUnverified(key);
+          return;
+        }
         // A post that gets no answer (status 0), or a gateway's 5xx, may come after the owner took it. The typed text
         // stays where it is.
         const unheard =
@@ -152,7 +160,14 @@ export function useGateAnswer({
 
   return {
     readFailure: known || failure?.key !== key ? undefined : failure.value,
-    gate: known ? stage : read?.key === key ? read.value : undefined,
+    gate:
+      unverified === key
+        ? { kind: UNVERIFIED_KIND, waiting: true, answerOpen: false }
+        : known
+          ? stage
+          : read?.key === key
+            ? read.value
+            : undefined,
     send,
     submit,
   };

@@ -264,6 +264,32 @@ describe('GateForm, a review', () => {
   });
 });
 
+describe('GateForm, a 409 for a gate the server cannot check', () => {
+  it('turns the form into the note that it is not available, with the time left, and sends nothing again', async () => {
+    const answer = vi.fn<GatePorts['answer']>(() =>
+      Promise.reject(
+        new ApiError('The workflow cannot be checked.', 409, 'gate_unverified'),
+      ),
+    );
+    const { ports } = portsOf({ answer });
+    drawn(stageOf(), ports);
+
+    fireEvent.click(screen.getByTestId('run-gate-approve'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-unverified').textContent).toBe(
+        GATE_UNVERIFIED,
+      ),
+    );
+    expect(screen.queryByTestId('run-gate-approve')).toBeNull();
+    expect(screen.queryByTestId('run-gate-reject')).toBeNull();
+    expect(screen.getByTestId('run-gate-time').textContent).toBe(
+      'Time left 59:12',
+    );
+    expect(answer).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('GateForm, what happens around an answer', () => {
   it('hands the keyboard on when it goes with the keyboard inside it, and not otherwise', () => {
     const onLeave = vi.fn();
