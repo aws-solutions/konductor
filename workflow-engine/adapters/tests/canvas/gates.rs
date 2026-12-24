@@ -947,3 +947,42 @@ fn the_log_of_a_gate_that_waited_needs_no_workflow_because_the_state_keeps_when_
     assert_eq!(statuses, ["waiting", "blocked"], "{of_gate:?}");
     assert!(text_of(&of_gate[0], "wait_ends_at").is_some_and(|at| at.ends_with('Z')));
 }
+
+#[test]
+fn a_kept_copy_that_does_not_hash_to_the_run_gives_no_gate_when_the_saved_file_is_gone_or_does_not_hash_either(
+) {
+    let _serial = one_at_a_time();
+    type Change = fn(&Fixture);
+    let rows: [(&str, Change); 2] = [
+        ("the saved file is gone", |f| {
+            fs::remove_file(saved_file(f)).unwrap();
+        }),
+        ("the saved file hashes to nothing the run has", |f| {
+            fs::write(saved_file(f), REVIEW.replace("Look at it.", "Another.")).unwrap();
+        }),
+    ];
+    for (label, change) in rows {
+        let f = signed_in();
+        let run_id = start_at_gate(&f, REVIEW);
+        fs::write(
+            kept_copy(&f, &run_id),
+            REVIEW.replace("Look at it.", "Something else."),
+        )
+        .unwrap();
+        change(&f);
+        let gate = stage_of(&run_of(&f, &run_id), "approve");
+        assert_eq!(
+            text_of(&gate, "kind").as_deref(),
+            Some("unknown"),
+            "{label}"
+        );
+        assert_eq!(gate.get("answer_open"), Some(&Json::Bool(false)), "{label}");
+        let refused = answer(&f, &run_id, "approve", "{\"decision\":\"approve\"}");
+        assert_eq!(
+            code_of(&refused),
+            (409, "gate_unverified".to_string()),
+            "{label}"
+        );
+        stop(&f, &run_id);
+    }
+}
