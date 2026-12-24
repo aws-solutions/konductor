@@ -3,6 +3,9 @@
 /** The kind of a stage that waits for a person: the key of the file that names it. */
 export type GateKind = 'human_review' | 'human_input';
 
+/** The passes a loop takes when the file sets no `max_iterations`, as the contract has it. */
+export const DEFAULT_PASSES = 3;
+
 /** Where one stage of a run is, as its card draws it. */
 export interface StageRunCard {
   /**

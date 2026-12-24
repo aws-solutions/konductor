@@ -899,15 +899,16 @@ export function removeParam(draft: Draft, id: string): Draft {
  */
 export function removeStage(draft: Draft, id: string): Draft {
   if (!canRemoveStage(draft)) return draft;
-  // A loop whose entry goes goes with it: `on_fail` would name no stage.
+  // A loop whose entry goes keeps the name it had, so the check reports
+  // that `on_fail` names no stage instead of the loop going without a word.
+  const gone = draft.stages.find((stage) => stage.id === id)?.name ?? '';
   const stages = draft.stages
     .filter((stage) => stage.id !== id)
-    .map((stage) => {
-      if (stage.loop?.entry !== id) return stage;
-      const left = { ...stage };
-      delete left.loop;
-      return left;
-    });
+    .map((stage) =>
+      stage.loop?.entry === id
+        ? { ...stage, loop: { ...stage.loop, entry: '', entryName: gone } }
+        : stage,
+    );
   return stages.length === draft.stages.length
     ? draft
     : followNames({ ...draft, stages });

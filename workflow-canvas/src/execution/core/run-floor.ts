@@ -66,7 +66,8 @@ export function shownStage(
   return (
     stages.find((stage) => stage.name === picked) ??
     stages.find((stage) => stage.status === 'running') ??
-    stages.find((stage) => stage.status === 'blocked') ??
+    // The last blocked stage halted the run, as the end line says.
+    stages.filter((stage) => stage.status === 'blocked').at(-1) ??
     stages.find((stage) => stageReported(run, stage.name)) ??
     stages[0]
   );
