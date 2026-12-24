@@ -88,7 +88,8 @@ Claude native files. Those exports are slice 14.
 | 7g4  | The stub serves reuse workflow documents                                           | Read the `used` map of a `uses` stage on the stub                                                       | 7g2                                  |
 | 7g5  | The stub reads child runs                                                          | Read a fixture child run on the stub                                                                    | 7g3, 7g4                             |
 | 7g6  | The stub runs and acts on child runs                                               | Answer a gate of a child run by its id on the stub                                                      | 7g5                                  |
-| 7h   | The real server's workflow routes                                                  | Read the `used` view of a `uses` stage from `flow view`                                                 | 7a6, 7g4                             |
+| 7g7  | The `used` map in the check answer                                                 | Read the `used` map in `flow check --json ship-feature`                                                 | 7a7, 7g4                             |
+| 7h   | The real server's workflow routes                                                  | Read the `used` view of a `uses` stage from `flow view`                                                 | 7a6, 7g4, 7g7                        |
 | 7h2  | The real server reads child runs                                                   | Read a child run from `flow view`                                                                       | 7e7, 7f, 7g5, 7h                     |
 | 7h3  | The real server starts and resumes reuse runs                                      | Start a run of a workflow that uses another from `flow view`                                            | 7h2                                  |
 | 7h4  | The real server acts on child runs                                                 | Answer and stop a child run by its id from `flow view`                                                  | 7g6, 7h3                             |
@@ -185,7 +186,8 @@ flowchart LR
     s7g2 --> s7g4["7g4"]
     s7g3 & s7g4 --> s7g5["7g5"]
     s7g5 --> s7g6["7g6"]
-    s7a6 & s7g4 --> s7h["7h"]
+    s7a7 & s7g4 --> s7g7["7g7"]
+    s7a6 & s7g4 & s7g7 --> s7h["7h"]
     s7e7 & s7f & s7g5 & s7h --> s7h2["7h2"]
     s7h2 --> s7h3["7h3"]
     s7g6 & s7h3 --> s7h4["7h4"]
@@ -276,7 +278,8 @@ flowchart LR
 | 7g4  | 7g2                                  | The stub serves the workflow-document fields that 7g defines.                                                                                                  |
 | 7g5  | 7g3, 7g4                             | The stub serves the child runs that 7g3 defines, beside the documents of 7g4.                                                                                  |
 | 7g6  | 7g5                                  | Runs and actions need the read side.                                                                                                                           |
-| 7h   | 7a6, 7g4                             | The workflow routes serve the `used` view that 7a7 builds and lift 7a6's refusal, as 7g4's stub cases show.                                                    |
+| 7g7  | 7a7, 7g4                             | The check answer carries the map that 7a7 builds, with the stub of 7g4 to compare.                                                                             |
+| 7h   | 7a6, 7g4, 7g7                        | The workflow routes serve the `used` view that 7a7 builds and lift 7a6's refusal, as 7g4's stub cases show.                                                    |
 | 7h2  | 7e7, 7f, 7g5, 7h                     | The server serves real child runs, which `flow run` starts from 7e7, and the runs that resume reads, with the stub cases of 7g5.                               |
 | 7h3  | 7h2                                  | Starting and resuming read the child runs that 7h2 serves.                                                                                                     |
 | 7h4  | 7g6, 7h3                             | Actions by a child run's id need the server to read child runs and the stub cases of 7g6.                                                                      |
@@ -1641,7 +1644,7 @@ the release-binary test asserts slice 4 until 5n.
 ## Slice 7: Reuse
 
 A stage can run another workflow as a child run. The rules are in the [spec](workflows-spec.md#reuse-slice-7). The
-slice has forty-one steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
+slice has forty-two steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
 and `with` report as the spec's [Keys](workflows-spec.md#keys) rule says until 7k raises the constant in the engine
 (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine key
 and the canvas control reach a user in the same release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
@@ -1699,7 +1702,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | 7g4  | stub           | Reuse canvas: the contract list, workflow documents, served by the stub                       | 4 / 110 / 100              |
 | 7g5  | stub           | Reuse canvas: the contract list, child runs read, served by the stub                          | 3 / 90 / 90                |
 | 7g6  | stub           | Reuse canvas: the contract list, runs and actions by a child run's id, served by the stub     | 3 / 100 / 140              |
-| 7h   | server         | Reuse canvas: the contract list, the workflow routes, served by the real server                  | 5 / 140 / 240              |
+| 7g7  | engine         | Reuse canvas: the `used` map in the check answer                                              | 3 / 60 / 120               |
+| 7h   | server         | Reuse canvas: the contract list, the workflow routes, served by the real server                  | 5 / 120 / 200              |
 | 7h2  | server         | Reuse canvas: the contract list, the read side of child runs, served by the real server          | 3 / 80 / 120               |
 | 7h3  | server         | Reuse canvas: the contract list, `startRun` and `resumeRun`, real server                      | 2 / 60 / 160               |
 | 7h4  | server         | Reuse canvas: the contract list, actions by a child run's id, real server                     | 3 / 90 / 170               |
@@ -1879,7 +1883,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 - **Adds:** the worst case that counts used workflows, and the `human_input` and `human_review` reach, with a `corpus-uses` case
   for each rule; and the `used` map in `workflow-engine/core/src/view.rs`, one entry for each `uses` stage, built from
-  the reach and present when the file has errors. Until 7h the check answer, and with it `flow check --json` and the
+  the reach and present when the file has errors. Until 7g7 the check answer, and with it `flow check --json` and the
   corpus `.json` files, leaves the map out.
 - **Needs:** 7a5.
 - **Tests:** unit, each with its position:
@@ -2035,7 +2039,9 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Adds:** the end of a halted child run mapped to the stage by the table, with its `detail` line, the outputs and
   `done_when` checks of the `uses` stage after a child that passed, and a child run that cannot be made.
 - **Needs:** 7e2.
-- **Tests:** functional, on the fake harness: each row of the mapping table (a missing result, a failed check that ran, a
+- **Tests:** functional, on the fake harness: one case for each reason the second row of the mapping table lists
+  (`RESULT_INVALID`, `RESULT_FAILURE`, `OUTPUT_MISSING`, `OUTPUT_UNCHANGED` and the rest) inside the child, each giving
+  `CHILD_FAILED` and its `detail`; each row of the mapping table (a missing result, a failed check that ran, a
   check that cannot start, a rejected review, an exhausted loop in the child, `SESSION_FAILED`, `NEEDS_PERSON`;
   `STOPPED` is in 7e6), and the `detail` line of each; a grandchild whose check cannot start, which halts the parent
   with no repeat; a child with an exhausted `continue` tail and a later stage blocked with `SESSION_FAILED`, which gives
@@ -2172,7 +2178,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `STUB_BUILD` 7, which `workflow-canvas/test-support/field-rules-contract.test.ts` and
   `workflow-canvas/test-support/workflow-extras-contract.test.ts` read as a kind the page does not draw before 7i, the
   place rule of `checkWorkflow` (the root's place, a project file for a root with no file), `scope` on a workflow
-  document, and the `used` map on the workflow routes, kept out of the stub's check answer until 7h.
+  document, and the `used` map on the workflow routes, kept out of the stub's check answer until 7g7.
 - **Needs:** 7g2.
 - **Tests:** the stub suite, with one case for each: each place rule of `checkWorkflow`, `scope` on a project root, a
   user root and a root with no file, a `used` view with each field and one that is `null` for `uses: a/b` and for a
@@ -2202,16 +2208,24 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `not_halted`. The cases for the real server are skipped against it, each skip naming 7h4.
 - **Demo:** `curl` on the stub answers a gate of a child run by its id.
 
+### 7g7: The `used` map in the check answer
+
+- **Adds:** the `used` map that 7a7 builds, in the check answer of the core, and with it in `flow check --json`, the
+  stub's check answer and the `.json` files of `corpus-uses`, which both loaders compare.
+- **Needs:** 7a7, 7g4.
+- **Tests:** `flow check --json` of `ship-feature`, which carries the `used` map; the corpus suites of both loaders with
+  the `used` map in each clean folder case; a file with no `uses` stage, whose answer has no map.
+- **Demo:** `flow check --json ship-feature` prints the `used` entry of `review-code`.
+
 ### 7h: The real server's workflow routes
 
 - **Adds:** the resolver passed by the workflow routes and the root of `flow view`, `scope` on a workflow document, the lift of 7a6's refusal on
   the workflow routes, the `used` view that 7a7
   builds, the `uses` entry of `stage_fields` served from `workflow-engine/core/src/view.rs` at build 7, with
   `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs` keeping the `uses` kind of the contract
-  example under `preview-slice-7`, and the place of `checkWorkflow`. It puts the `used` map into the check answer of the core, and
-  with it into `flow check --json`, the stub's check answer and the `.json` files of `corpus-uses`, which both loaders
-  compare (the map is a served entry that a test compares, so the core line crosses the layer).
-- **Needs:** 7a6, 7g4.
+  example under `preview-slice-7`, and the place of `checkWorkflow`, with the `used` map that 7g7 puts in the check
+  answer.
+- **Needs:** 7a6, 7g4, 7g7.
 - **Tests:** the `uses` entry of `stage_fields` served by the stub and the real server and equal to the contract
   example at build 7, and absent at the released build (5, or 6 if slice 6 ships first); the workflow-route cases of
   7g4 against the real server, with their skips removed; a `used` view that is `null` for `uses: a/b` and for a stage
@@ -2221,7 +2235,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   file, and a `name` that is not the root, which answers 403 `read_only_workflow` and checks nothing; `checkWorkflow` in a session with no project, where a `uses` value that names only a
   working-folder file is `USES_TARGET_MISSING`; the `used` entry of a file whose required child param has no source,
   present beside its `INVALID_VALUE`; the `used` map on the answers of `openWorkflow` and `createWorkflow` for a file
-  with a `uses` stage; `flow check --json` of `ship-feature`, which carries the `used` map.
+  with a `uses` stage.
 - **Demo:** `curl` to the server of `flow view` answers a workflow with a `uses` stage, its `used` view and its `scope`.
 
 ### 7h2: The real server reads child runs
