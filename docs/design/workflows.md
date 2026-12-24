@@ -1870,7 +1870,6 @@ stages:
   contract carry it, and `flow run` of a file with a gate needs a terminal on a real harness. `REJECTED` repeats only on `human_review`,
   which cannot carry `on_fail` before slice 5, so no released `on_fail` changes meaning (D20). A gate's `TIMEOUT` is the owner's own clock, because no harness runs, and D57 covers agent stages only. Reversible: a key for a
   longer wait, typed answers and an answer from a script on a real harness can be added without changing a released key.
-
 - **D144. A `uses` stage runs another workflow as a child run of its own, and `with` sets its params.** The stage kind
   `uses` names a workflow, and `with` maps its params to text or to one reference. Why: a review written once should run
   in many workflows, and the loops, gates, checks and limits of the used workflow should work as written. Rules:

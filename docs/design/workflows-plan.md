@@ -1673,10 +1673,10 @@ for the number of rules or tests in its row.
   `uses` file that checks and is refused at run, as 5a was for gates. The cases of
   `workflow-engine/core/tests/codes.rs` and `cli/konductor-rs/tests/flow_e2e.rs` that use `uses` as an unsupported key
   move to `run` for the stage-kind cases (a case that lists `run` beside `uses` drops `uses`) and to `runner_options`
-  (slice 12) for the plain-key cases. `workflow-engine/core/tests/keys.rs` gets the two `with` rows. The corpus file
+  (slice 12) for the plain-key cases. `workflow-engine/core/tests/keys.rs` gets the `with` and `with.<name>` rows. The corpus file
   `workflow-canvas/api/corpus/stage-kind-ambiguous.yml` and its `.json` move to `run` too.
 - **Needs:** 5n.
-- **Tests:** the one-slice-per-key test with the two `with` rows; a build at slice 7 that reports `intent.writes` and
+- **Tests:** the one-slice-per-key test with the `with` and `with.<name>` rows; a build at slice 7 that reports `intent.writes` and
   `stages[].run` as unsupported, and `stages[].parallel` too when slice 6 has not shipped; the moved cases pass; and
   unit, one for each rule, each with its position:
   - stage kind: `uses` with `agent` (`STAGE_KIND_AMBIGUOUS` only), a number (`WRONG_TYPE`), `a/b`, `Library/x` and a name
@@ -1688,6 +1688,8 @@ for the number of rules or tests in its row.
     later stage's output and one to this stage's own output (`INVALID_VALUE`), and a `\{` escape (clean);
   - loops: the three loop keys on a `uses` stage, and a `uses` stage as a tail and in a body (clean), and a loop key or a
     body stage that is none of agent, `human_review` and `uses` (`INVALID_VALUE`);
+  - `stage_prompt` golden cases: a `uses` stage listed as `name (uses <target>)` in `<earlier>` and in `<later>`, with
+    the target as written;
   - `flow show` of a file with a `uses` stage prints `uses` and `with` and no expansion;
   - the exit 64 of `flow run`, the 422 of `startRun`, and a workflow route of the real server that refuses a `uses` file
     with that message.
@@ -1747,12 +1749,12 @@ for the number of rules or tests in its row.
 
 - **Adds:** the rules of 7a, 7a2 and 7a3 in `workflow-canvas/stub-api/core`, both `uses` cases of
   `workflow-canvas/stub-api/core/validator.test.ts` (the kind table row and the `STAGE_KIND_AMBIGUOUS` case) moved to
-  `run`, the two `with` rows in `stub-api/core/keys.ts` and, for the drift test, in the key table of
+  `run`, the `with` and `with.<name>` rows in `stub-api/core/keys.ts` and, for the drift test, in the key table of
   `workflow-canvas/api/openapi.yaml` (the slice 7 row of its reserved-keys table stays the stage kind `stages[].uses`
   until 7g moves it, so the drift test counts each key once), and the four diagnostic codes, under one
   contract minor version, and the skipped list of the stub (`3b`, and 6 when slice 6 has not shipped) when
   `STUB_BUILD` is 7. It adds a resolver over the project store, then the user store, then the Library. The corpus
-  test runs every case of `corpus-uses` against the stub loader. `STUB_BUILD` is read only by its test harness. `workflow-canvas/stub-api/core/keys.test.ts` gets the `with` row and the skip list.
+  test runs every case of `corpus-uses` against the stub loader. `STUB_BUILD` is read only by its test harness. `workflow-canvas/stub-api/core/keys.test.ts` gets the `with` and `with.<name>` rows and the skip list.
 - **Needs:** 7a3.
 - **Tests:** the stub validator suite, the drift test, `npm run api:lint` and the shared conformance files against both
   loaders.
@@ -1927,7 +1929,7 @@ for the number of rules or tests in its row.
   `parent` and `child_run` on fixture runs read through `getRun` and `getRunEvents`, a `listRuns` that leaves out child
   runs, and the 404 `no_output` of a `uses` stage.
 - **Needs:** 7g.
-- **Tests:** the drift test and the stub suite, with one case for each: each place rule of `checkWorkflow`, `scope` on a project and a user root, a `used` view with each field
+- **Tests:** the drift test and the stub suite, with one case for each: each place rule of `checkWorkflow`, `scope` on a project root, a user root and a root with no file, a `used` view with each field
   and one that is `null`, the `stage_fields` entry of `uses`, a fixture run whose `uses` stage has a `child_run` and the
   child run itself, a `listRuns` that leaves out a child run, and the 404 `no_output`. The cases for the real server are
   skipped against it, each skip naming 7h.
@@ -1953,7 +1955,7 @@ for the number of rules or tests in its row.
 - **Tests:** the cases of 7g2 against the real server, with their skips removed; the 404
   `no_output` of a `uses` stage; a `listRuns` that leaves out a child run; a `used` view that is `null` for a target the
   server cannot read, and one with each field for a used workflow that holds a gate at depth 3 (`asks_input` and `asks_review` true,
-  `params` without `goal`); `scope` on a project root and on a user root; `checkWorkflow` of an unsaved text, where a
+  `params` without `goal`); `scope` on a project root, a user root and a root with no file; `checkWorkflow` of an unsaved text, where a
   user-place root reaches user and shipped workflows and not a project one, a text whose `name` is not the root, checked
   at the place the project-first lookup finds, and a root with no file and a text under a name found nowhere, each
   checked as a project file; `getRun` of a child run after the parent ends, and of a `child_run` whose folder was

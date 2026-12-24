@@ -85,8 +85,8 @@ defaults to the file name without `.yml` and must equal it when present (`NAME_M
 | `stages[].done_when`   | list of check id                      | no                     | `[]`          | 3a    |
 | `stages[].typed_input` | boolean                               | no                     | `false`       | 3a    |
 
-Keys of later slices are reserved (D3). A build that does not know a key or check kind reports
-`NOT_SUPPORTED_BY_THIS_BUILD` and names the slice. [Reserved keys](#reserved-keys) lists them, and
+Keys of later slices are reserved (D3). A build whose key table lists a key or check kind that it does not read
+reports `NOT_SUPPORTED_BY_THIS_BUILD` and names the slice, and a key its table does not list is `UNKNOWN_KEY`. [Reserved keys](#reserved-keys) lists them, and
 [Planned keys](#planned-keys-slice-13) describes the slice 13 keys. A released key never changes meaning (D20). Every
 key belongs to exactly one slice, and a test checks it ([plan](workflows-plan.md#rules-for-every-slice)). A slice
 that ships in lettered steps tags a key with the step (`3a`).
@@ -1284,17 +1284,18 @@ run exits 1.
 
 A `uses` stage runs another workflow as one stage. The workflow it names is the **used workflow**, and its run is a
 **child run** of the run that holds the stage. A team writes a review once and calls it from each workflow that needs
-it (D144). A build that does not read slice 7 reports each key below that its key table lists as
-`NOT_SUPPORTED_BY_THIS_BUILD`, and a key its table does not list as `UNKNOWN_KEY`. A key only adds (D20),
-and the canvas edits each key with a control in the same slice (D13). Both keys carry the tag `7`, because they ship
+it (D144). A build that does not read slice 7 reports `NOT_SUPPORTED_BY_THIS_BUILD` for each key below, as
+[Reserved keys](#reserved-keys) says. A key only adds (D20),
+and the canvas edits each key with a control in the same slice (D13). The keys carry the tag `7`, because they ship
 together.
 
 ### Reuse keys
 
-| Key             | Type                                                      | Required           | Default | Slice |
-| --------------- | --------------------------------------------------------- | ------------------ | ------- | ----- |
-| `stages[].uses` | workflow name, or `library/` and a workflow name          | one stage-kind key | absent  | 7     |
-| `stages[].with` | map of param name to string, each at most 4096 characters | no                 | `{}`    | 7     |
+| Key                    | Type                                                      | Required           | Default | Slice |
+| ---------------------- | --------------------------------------------------------- | ------------------ | ------- | ----- |
+| `stages[].uses`        | workflow name, or `library/` and a workflow name          | one stage-kind key | absent  | 7     |
+| `stages[].with`        | map of param name to string, each at most 4096 characters | no                 | `{}`    | 7     |
+| `stages[].with.<name>` | string, at most 4096 characters                           | no                 |         | 7     |
 
 ```yaml
 # .konductor/workflows/review-code.yml
@@ -1389,8 +1390,8 @@ stages:
 - **One `USES_` code for a stage.** A stage reports `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else
   `USES_TARGET_INVALID`. A stage with a `USES_` code counts 1 in the worst case, and the `with` key rule (a param of the used workflow, not
   `goal`), the param rule above and the `human_input` and `human_review` reach rules are not checked for it. The shape, value and reference rules of `with` are checked. A chain A to B to C to D is clean, and A to B to C to D to E is `USES_TOO_DEEP` at the `uses` value of A's stage.
-- **Cycles and depth.** A `uses` stage whose used workflow reaches, through `uses`, a workflow already on the chain from
-  the file that is checked (that file and the used workflow included) is `USES_CYCLE`, at its `uses` value, and reports no other `USES_` code. The
+- **Cycles and depth.** A `uses` stage whose used workflow reaches, through `uses`, a workflow on the chain that starts at
+  the checked file (the checked file and the used workflow included) is `USES_CYCLE`, at its `uses` value, and reports no other `USES_` code. The
   used workflow is not checked further, and the stage counts 1 in the worst case. A workflow is told apart by its place
   and name. A chain of `uses` has at most 3 levels below the checked file, so a stage whose used workflow
   already has a chain of 3 or more levels below it is `USES_TOO_DEEP`, at its `uses` value. A level counts only a target that resolves.
@@ -1477,7 +1478,7 @@ child. Its `workflow_hash` and `scope` are those of its own file.
   with `SESSION_FAILED`, as any stage is, and the sweep ends the session groups that the child runs recorded.
 - **Stop.** A stop request for a child run is written to the run at the top, so `flow stop <child-id>` writes the
   `stop` file into the folder of the run at the top and exits as it does for that run, and every run of the tree reads the request
-  of the run at the top. The stage of the child that was running is `blocked` with `STOPPED`, the child run is `halted`,
+  of the run at the top. The stage of the child that was running or waiting is `blocked` with `STOPPED`, the child run is `halted`,
   the `uses` stage is `blocked` with `STOPPED`, and the run halts as for any stop.
 - **Folders kept.** The rule that keeps `stages/` for the newest 20 runs counts a run at the top and its child runs as one
   entry, and removes a tree whole. The start of a child run removes nothing.
@@ -1549,7 +1550,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     events;
   - the reason `CHILD_FAILED`, the reason `child_run` of the `cannot_resume` answer and the four diagnostic codes;
   - the 404 `no_output` of `getStageOutput` for a `uses` stage, as for a gate;
-  - `scope` (`project` or `user`) on a workflow document, the place where the server found the root, which the
+  - `scope` (`project` or `user`) on a workflow document, the place where the server found the root, and `project`
+    for a root with no file, the place `checkWorkflow` checks it as, which the
     Designer's picker reads;
   - `answerStage`, `sendStageInput` and `stopRun` taking a child run's id, and a child run counting as started by the
     server that started the run at the top;
