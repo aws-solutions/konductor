@@ -191,6 +191,20 @@ describe('StagePanel', () => {
     );
   });
 
+  it('says no time left for a wait it has no clock for', () => {
+    renderPanel({
+      stage: stageOf({
+        waiting: true,
+        kind: 'unknown',
+        answerOpen: false,
+        waitEndsAt: 100_000,
+      }),
+    });
+
+    expect(screen.getByTestId('run-gate-unverified')).toBeTruthy();
+    expect(screen.queryByTestId('run-gate-time')).toBeNull();
+  });
+
   it('reads no output and draws no output box or pass choice for a gate the recipe declares', () => {
     const readStageOutput = vi.fn();
     const gateView: WorkflowView = {

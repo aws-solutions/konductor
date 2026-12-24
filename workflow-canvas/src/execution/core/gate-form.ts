@@ -8,6 +8,8 @@ export type GateSendState =
   | { readonly kind: 'idle' }
   | { readonly kind: 'sending' }
   | { readonly kind: 'sent' }
+  // The server refused the answer because it cannot check the workflow of the run: the form is not available.
+  | { readonly kind: 'unverified' }
   | { readonly kind: 'refused'; readonly message: string };
 
 /** What the form keeps for a stage and pass, above the panel so that it outlives a pick of another stage. */

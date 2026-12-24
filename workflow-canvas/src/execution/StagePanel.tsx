@@ -174,7 +174,7 @@ function AgentTab({
   if (stage.waiting === true && stage.kind === UNVERIFIED_KIND) {
     return (
       <div className="wf-stage-agent">
-        <GateUnverified stage={stage} nowMs={gate?.nowMs ?? 0} />
+        <GateUnverified stage={stage} nowMs={gate?.nowMs} />
       </div>
     );
   }

@@ -118,6 +118,40 @@ function Held({
   );
 }
 
+/** The form over a floor that outlives it, with a button that takes the form away and brings it back. */
+function Remountable({
+  ports,
+  stage,
+}: {
+  ports: GatePorts;
+  stage: FollowedStage;
+}) {
+  const [held, setHeld] = useState<Readonly<Record<string, GateHeld>>>({});
+  const [shown, setShown] = useState(true);
+  return (
+    <>
+      <button data-testid="toggle" onClick={() => setShown((now) => !now)} />
+      {shown && (
+        <GateForm
+          ports={{
+            ...ports,
+            onLeave: () => undefined,
+            held,
+            hold: (key, patch) =>
+              setHeld((before) => ({
+                ...before,
+                [key]: { ...(before[key] ?? NOTHING_HELD), ...patch },
+              })),
+          }}
+          runId={RUN_ID}
+          stage={stage}
+          nowMs={AT}
+        />
+      )}
+    </>
+  );
+}
+
 function drawn(
   stage: FollowedStage,
   ports: GatePorts,
@@ -286,6 +320,30 @@ describe('GateForm, a 409 for a gate the server cannot check', () => {
     expect(screen.getByTestId('run-gate-time').textContent).toBe(
       'Time left 59:12',
     );
+    expect(answer).toHaveBeenCalledTimes(1);
+    // The keyboard goes to the note that says why, not to the page.
+    expect(document.activeElement).toBe(
+      screen.getByTestId('run-gate-unverified'),
+    );
+  });
+
+  it('keeps the note when the form goes and comes back, with no second refusal', async () => {
+    const answer = vi.fn<GatePorts['answer']>(() =>
+      Promise.reject(
+        new ApiError('The workflow cannot be checked.', 409, 'gate_unverified'),
+      ),
+    );
+    const { ports } = portsOf({ answer });
+    render(<Remountable ports={ports} stage={stageOf()} />);
+    fireEvent.click(screen.getByTestId('run-gate-approve'));
+    await waitFor(() => screen.getByTestId('run-gate-unverified'));
+
+    fireEvent.click(screen.getByTestId('toggle'));
+    expect(screen.queryByTestId('run-gate-form')).toBeNull();
+    fireEvent.click(screen.getByTestId('toggle'));
+
+    expect(screen.getByTestId('run-gate-unverified')).toBeTruthy();
+    expect(screen.queryByTestId('run-gate-approve')).toBeNull();
     expect(answer).toHaveBeenCalledTimes(1);
   });
 });
