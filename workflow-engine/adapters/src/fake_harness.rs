@@ -52,7 +52,8 @@ use workflow_core::events::ConsoleTaps;
 use workflow_core::json::{self, Json};
 use workflow_core::model::GateKind;
 use workflow_core::ports::{
-    GateAnswer, GateAnswers, GateAsk, GateOpen, Harness, Session, SessionEnd, SessionOutcome,
+    GateAnswer, GateAnswers, GateAsk, GateOpen, GatePoll, Harness, Session, SessionEnd,
+    SessionOutcome,
 };
 use workflow_core::rules::path_problem;
 
@@ -118,8 +119,10 @@ pub enum GateEntry {
     /// The gate waits for a person, where the run was started.
     Defer,
     /// An entry that the rules of the route refuse: a decision or note that is not a string, no decision, a key that the
-    /// route does not take, both a `defer` and another key, or `answers`, which step 5e reads.
+    /// route does not take, both a `defer` and another key, or `answers` with another key or a text that is not a string.
     Refused,
+    /// The texts of a `human_input` gate, by the name of its output.
+    Input { answers: BTreeMap<String, String> },
     /// `decision` as written, and the note if there is one. The rules of the route judge them when the gate asks.
     Review {
         decision: String,
@@ -197,14 +200,24 @@ fn parse_gate_entry(value: &Json) -> Option<GateEntry> {
             GateEntry::Refused
         });
     }
-    // shortcut: `answers` is the body of a `human_input` gate, which step 5e reads. Until then it is refused.
+    if let Some(answers) = value.get("answers") {
+        // The body of a `human_input` gate has `answers` and nothing else, and a text for each question.
+        let texts = match answers {
+            Json::Object(texts) if map.len() == 1 => texts
+                .iter()
+                .map(|(name, text)| text.as_str().map(|text| (name.clone(), text.to_string())))
+                .collect::<Option<BTreeMap<_, _>>>(),
+            _ => None,
+        };
+        return Some(texts.map_or(GateEntry::Refused, |answers| GateEntry::Input { answers }));
+    }
     let decision = value.get("decision").and_then(Json::as_str);
     let note = match value.get("note") {
         None => Some(None),
         Some(text) => text.as_str().map(|text| Some(text.to_string())),
     };
-    Some(match (decision, note, map.contains_key("answers")) {
-        (Some(decision), Some(note), false) => GateEntry::Review {
+    Some(match (decision, note) {
+        (Some(decision), Some(note)) => GateEntry::Review {
             decision: decision.to_string(),
             note,
         },
@@ -231,24 +244,29 @@ impl GateAnswers for ScriptAnswers {
     // shortcut: a `defer` entry is blocked as one with nobody to ask. Step 5g (the terminal) and 5j (the canvas route)
     // give it a person to wait for.
     fn open(&mut self, ask: &GateAsk<'_>) -> GateOpen {
-        // A deferred entry and a refused one have nobody to ask and no usable answer.
-        let Some(GateEntry::Review { decision, note }) = self.gates.get(ask.stage) else {
-            return GateOpen::Unusable;
-        };
-        if ask.gate.kind != GateKind::Review {
-            return GateOpen::Unusable;
-        }
-        match decision.as_str() {
-            "approve" | "reject" => GateOpen::Answered(GateAnswer::Review {
-                approve: decision == "approve",
-                note: note.clone(),
-            }),
+        // The checks of the body of the route are the runner's: a refused answer is not usable there.
+        match (ask.gate.kind, self.gates.get(ask.stage)) {
+            (GateKind::Review, Some(GateEntry::Review { decision, note })) => {
+                match decision.as_str() {
+                    "approve" | "reject" => GateOpen::Answered(GateAnswer::Review {
+                        approve: decision == "approve",
+                        note: note.clone(),
+                    }),
+                    _ => GateOpen::Unusable,
+                }
+            }
+            (GateKind::Input, Some(GateEntry::Input { answers })) => {
+                GateOpen::Answered(GateAnswer::Input {
+                    answers: answers.clone(),
+                })
+            }
+            // A deferred entry, a refused one, one of the other kind, and none at all have no usable answer.
             _ => GateOpen::Unusable,
         }
     }
 
-    fn poll(&mut self, _: &GateAsk<'_>) -> Option<GateAnswer> {
-        None
+    fn poll(&mut self, _: &GateAsk<'_>) -> GatePoll {
+        GatePoll::Closed
     }
 }
 

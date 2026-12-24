@@ -23,7 +23,9 @@ use workflow_core::checks::Project;
 use workflow_core::events::EventBody;
 use workflow_core::limits::GATE_WAIT_MS;
 use workflow_core::model::{Check, CheckKind, Gate, GateKind, Intent, Param, Stage, Workflow};
-use workflow_core::ports::{Clock, GateAnswer, GateAnswers, GateAsk, GateOpen, RunLock, RunStore};
+use workflow_core::ports::{
+    Clock, GateAnswer, GateAnswers, GateAsk, GateOpen, GatePoll, RunLock, RunStore,
+};
 use workflow_core::run::{Run, RunStatus, StageStatus};
 use workflow_core::runner::{execute_with_answers, prepare, recover, start};
 use workflow_core::Reason;
@@ -155,22 +157,25 @@ impl GateAnswers for Person {
         GateOpen::Wait
     }
 
-    fn poll(&mut self, _: &GateAsk<'_>) -> Option<GateAnswer> {
+    fn poll(&mut self, _: &GateAsk<'_>) -> GatePoll {
         self.looks += 1;
         if let Some(run) = self.read_state() {
             self.seen.borrow_mut().push(run);
         }
         (self.on_look)(self.looks);
         if self.bad_first && self.looks == 1 {
-            return Some(GateAnswer::Review {
+            return GatePoll::Answer(GateAnswer::Review {
                 approve: true,
                 note: Some("no note path".to_string()),
             });
         }
-        (Some(self.looks) == self.answers_at).then_some(GateAnswer::Review {
-            approve: self.approve,
-            note: None,
-        })
+        if Some(self.looks) == self.answers_at {
+            return GatePoll::Answer(GateAnswer::Review {
+                approve: self.approve,
+                note: None,
+            });
+        }
+        GatePoll::Pending
     }
 }
 
@@ -346,11 +351,6 @@ fn a_gate_with_no_usable_entry_is_blocked_with_needs_person() {
         decision: "approve".to_string(),
         note: Some("fine".to_string()),
     };
-    let with_outputs = {
-        let mut review = gate("approve", GateKind::Review);
-        review.outputs = vec![("note".to_string(), "NOTE.md".to_string())];
-        workflow(review, Vec::new())
-    };
     let cases = [
         ("none", None, plain()),
         ("defer", Some(GateEntry::Defer), plain()),
@@ -363,7 +363,6 @@ fn a_gate_with_no_usable_entry_is_blocked_with_needs_person() {
             Some(decision("approve")),
             workflow(gate("approve", GateKind::Input), Vec::new()),
         ),
-        ("outputs", Some(decision("approve")), with_outputs),
     ];
     for (label, entry, workflow) in cases {
         let project = TempDir::new("gate-needs-person");
@@ -422,7 +421,8 @@ fn an_entry_the_rules_of_the_route_refuse_loads_and_blocks_its_stage_with_needs_
         r#"{"decision": "approve", "note": 5}"#,
         r#"{"defer": false}"#,
         r#"{"defer": true, "decision": "approve"}"#,
-        r#"{"answers": {"area": "x"}}"#,
+        r#"{"answers": {"area": 5}}"#,
+        r#"{"answers": {}, "note": "x"}"#,
         r#"{"decision": "approve", "answers": {}}"#,
         r#"{"decision": "approve", "foo": 1}"#,
         r#"{"decision": "approve", "reply": "x"}"#,

@@ -54,8 +54,9 @@ pub struct GateAsk<'a> {
     pub gate: &'a crate::model::Gate,
     /// The `outcome` of the stage, if it has one.
     pub outcome: Option<&'a str>,
-    /// Whether the stage declares an output: for a review, the note file.
-    pub has_outputs: bool,
+    /// The outputs the stage declares, in file order, as names and paths: the questions of a `human_input` stage, or the
+    /// note file of a review.
+    pub outputs: &'a [(String, String)],
 }
 
 /// A person's answer to a gate. Typed text is data: it goes to a declared file and nowhere else.
@@ -63,6 +64,19 @@ pub struct GateAsk<'a> {
 pub enum GateAnswer {
     /// The answer to a `human_review`: `approve` or `reject`, and the note when the stage declares a note path.
     Review { approve: bool, note: Option<String> },
+    /// The answers to a `human_input`: one text for each question, by the name of its output.
+    Input { answers: BTreeMap<String, String> },
+}
+
+/// What a look at a waiting gate finds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GatePoll {
+    /// No answer has come.
+    Pending,
+    /// An answer, whole. The runner writes no file until it has every answer.
+    Answer(GateAnswer),
+    /// The source of answers has closed, as input does at the end of a terminal's lines: nobody will answer.
+    Closed,
 }
 
 /// What a source of answers does when a gate starts.
@@ -84,7 +98,7 @@ pub trait GateAnswers {
 
     /// Called every [`crate::limits::GATE_LOOK_MS`] while a gate waits: the answer, once there is one. The first good
     /// answer wins.
-    fn poll(&mut self, ask: &GateAsk<'_>) -> Option<GateAnswer>;
+    fn poll(&mut self, ask: &GateAsk<'_>) -> GatePoll;
 }
 
 /// No source of answers: every gate is blocked with `NEEDS_PERSON`.
@@ -96,8 +110,8 @@ impl GateAnswers for NoAnswers {
         GateOpen::Unusable
     }
 
-    fn poll(&mut self, _: &GateAsk<'_>) -> Option<GateAnswer> {
-        None
+    fn poll(&mut self, _: &GateAsk<'_>) -> GatePoll {
+        GatePoll::Closed
     }
 }
 
@@ -286,6 +300,21 @@ pub trait ProjectFiles {
     /// link, and a pipe is never opened. The hash is computed only when the file is at most `max_hash_bytes` long, so a
     /// caller that wants no hash passes 0.
     fn probe(&mut self, path: &str, max_hash_bytes: u64) -> Probe;
+
+    /// Whether a gate may write the file at `path`: the folder that holds it is there and can be written, no folder on
+    /// the path is a link, and the file, if it is there, is no link and no folder. A file that is not there is fine,
+    /// and a folder that is not there is not, because a gate makes none. `Err` says why not, in a sentence that holds
+    /// no text of a person. The default is a project that takes no such file.
+    fn check_gate_file(&mut self, _path: &str) -> Result<(), String> {
+        Err("this project takes no file from a gate".to_string())
+    }
+
+    /// Writes `text` to the file at `path`, over the file that is there, under the rules of
+    /// [`ProjectFiles::check_gate_file`] and never through a link. `Err` says why not, in a sentence that holds no text
+    /// of a person.
+    fn write_gate_file(&mut self, _path: &str, _text: &str) -> Result<(), String> {
+        Err("this project takes no file from a gate".to_string())
+    }
 }
 
 /// A program to start, and how long it may run.

@@ -18,6 +18,7 @@ pub mod claude_harness;
 pub mod clock;
 pub mod fake_harness;
 pub mod file_source;
+mod gate_file;
 pub mod harness_choice;
 pub mod kiro_harness;
 pub mod launcher;
