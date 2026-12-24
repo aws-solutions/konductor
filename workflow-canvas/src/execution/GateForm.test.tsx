@@ -569,6 +569,37 @@ describe('GateForm, a stage the events gave with no fields', () => {
     expect(screen.getByTestId('run-gate-approve')).toBeTruthy();
   });
 
+  it('says the answer may have been taken for a 5xx of a gateway', async () => {
+    const answer = vi.fn<GatePorts['answer']>(() =>
+      Promise.reject(new ApiError('Bad gateway.', 502)),
+    );
+    const { ports } = portsOf({ answer });
+    drawn(stageOf(), ports);
+
+    fireEvent.click(screen.getByTestId('run-gate-approve'));
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(GATE_MAYBE_SENT),
+    );
+  });
+
+  it('shows only the pressed button as busy, and keeps it focusable', () => {
+    const answer = vi.fn<GatePorts['answer']>(
+      () => new Promise(() => undefined),
+    );
+    const { ports } = portsOf({ answer });
+    drawn(stageOf(), ports);
+
+    fireEvent.click(screen.getByTestId('run-gate-reject'));
+
+    const reject = screen.getByTestId('run-gate-reject');
+    expect(reject.getAttribute('aria-disabled')).toBe('true');
+    expect(reject.hasAttribute('disabled')).toBe(false);
+    expect(
+      screen.getByTestId('run-gate-approve').getAttribute('aria-disabled'),
+    ).toBeNull();
+  });
+
   it('says a text is too long before it is sent, and sends it again once it is short', async () => {
     const { ports, answer } = portsOf();
     drawn(stageOf(), ports);

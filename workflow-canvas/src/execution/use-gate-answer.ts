@@ -133,8 +133,12 @@ export function useGateAnswer({
     ports.answer(runId, stage.name, answer, new AbortController().signal).then(
       () => settle({ kind: 'sent' }),
       (error: unknown) => {
-        // A post that gets no answer (status 0) may come after the owner took it. The typed text stays where it is.
-        const unheard = !(error instanceof ApiError) || error.status === 0;
+        // A post that gets no answer (status 0), or a gateway's 5xx, may come after the owner took it. The typed text
+        // stays where it is.
+        const unheard =
+          !(error instanceof ApiError) ||
+          error.status === 0 ||
+          error.status >= 500;
         settle({
           kind: 'refused',
           message: unheard

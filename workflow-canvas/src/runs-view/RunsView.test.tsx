@@ -729,6 +729,9 @@ describe('RunsView, the stage time of a run that is opened', () => {
 
     expect(screen.queryByTestId('run-gate-form')).toBeNull();
     expect(screen.queryByTestId('attention-notice')).toBeNull();
+    expect(screen.getByTestId('run-gate-not-answerable').textContent).toContain(
+      'not following this run',
+    );
   });
 
   it('offers no form for a gate when the page has no answer call', async () => {

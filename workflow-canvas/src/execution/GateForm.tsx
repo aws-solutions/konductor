@@ -2,7 +2,7 @@
 import Button from '@cloudscape-design/components/button';
 import FormField from '@cloudscape-design/components/form-field';
 import Textarea from '@cloudscape-design/components/textarea';
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import {
   answerOf,
   hasQuestions,
@@ -68,6 +68,8 @@ export function GateForm({
   const text = statusText(send);
   // No button is turned off by an answer, so the keyboard stays where it was; `submit` sends nothing a second time.
   // A form that goes with the keyboard inside it (its answer was taken, or the wait ended) hands the keyboard on.
+  // Which button was pressed, so only that one shows it is busy.
+  const [pressed, setPressed] = useState<'approve' | 'reject' | 'send'>();
   const root = useRef<HTMLElement>(null);
   const leave = useRef(ports.onLeave);
   leave.current = ports.onLeave;
@@ -128,17 +130,23 @@ export function GateForm({
                 <Button
                   variant="primary"
                   data-testid="run-gate-approve"
-                  loading={sending}
+                  loading={sending && pressed === 'approve'}
                   disabled={tooLong(note)}
-                  onClick={() => submit(reviewAnswer(gate, 'approve', note))}
+                  onClick={() => {
+                    setPressed('approve');
+                    submit(reviewAnswer(gate, 'approve', note));
+                  }}
                 >
                   Approve
                 </Button>
                 <Button
                   data-testid="run-gate-reject"
-                  loading={sending}
+                  loading={sending && pressed === 'reject'}
                   disabled={tooLong(note)}
-                  onClick={() => submit(reviewAnswer(gate, 'reject', note))}
+                  onClick={() => {
+                    setPressed('reject');
+                    submit(reviewAnswer(gate, 'reject', note));
+                  }}
                 >
                   Reject
                 </Button>
@@ -174,14 +182,17 @@ export function GateForm({
                 <Button
                   variant="primary"
                   data-testid="run-gate-send"
-                  loading={sending}
+                  loading={sending && pressed === 'send'}
                   disabled={
                     !hasQuestions(gate) ||
                     (gate.questions ?? []).some((question) =>
                       tooLong(answerOf(answers, question.name)),
                     )
                   }
-                  onClick={() => submit(inputAnswer(gate, answers))}
+                  onClick={() => {
+                    setPressed('send');
+                    submit(inputAnswer(gate, answers));
+                  }}
                 >
                   Send
                 </Button>
