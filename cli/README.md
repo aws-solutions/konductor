@@ -1416,11 +1416,8 @@ directory or anything bigger is treated as not there, and a link is never follow
   When a stage passes, the state keeps the SHA-256 of each output it declares in `output_hashes`
   (none for a file over 16 MiB, or past 64 MiB for the stage), and a run that `flow view` resumed names the old run in
   `resumed_from`. A resume refuses when one of those outputs of a stage it carries is gone or has other bytes.
-  A gate (a `human_review` or `human_input` stage) before the start of a resume is kept with its files and is not
-  asked again. A gate at or after the start is asked again with a new 60 minutes, including one that was waiting when
-  its owner died. While a
-  session runs the state also holds `session_group`, its process group and the start time of that group's leader, and
-  the next state write after the session ends removes it. `flow run` makes
+  While a session runs the state also holds `session_group`, its process group and the start time of that group's
+  leader, and the next state write after the session ends removes it. `flow run` makes
   sure `.konductor/.gitignore` has the line `runs/` (as `init` writes it) and adds it if it is missing,
   keeping every other line. Only one run is active in a workspace: the run holds an OS file lock on
   `.konductor/runs/lock`, which records the PID of the process that owns it, its start time (UTC, to the second) and the
