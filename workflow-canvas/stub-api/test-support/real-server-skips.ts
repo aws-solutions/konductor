@@ -149,10 +149,6 @@ const SKIPS: Skip[] = [
     test: /^a run blocked for (REJECTED|NEEDS_PERSON) > /,
     why: 'a fake reply ends one pass of an agent stage, and these reasons come from a gate, which the real server serves in step 5j of the slice 5 plan, and that step removes this skip',
   },
-  {
-    test: /^a run blocked for LOOP_EXHAUSTED > /,
-    why: 'a fake reply ends one pass of a stage, and LOOP_EXHAUSTED needs a loop, which loops.test.ts runs against the real server',
-  },
 ];
 
 function fullName(task: Task): string {
