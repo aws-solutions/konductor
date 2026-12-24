@@ -952,12 +952,14 @@ The last pass ended at stage <tail> with <reason>. Failed checks: <ids>.
 
 ### State and events
 
-A stage of a body keeps its current pass in its existing fields, and has two more. A stage outside a body has neither,
-and a reader takes `iteration` as 1 and `passes` as `[]`.
+A stage of a body keeps its current pass in its existing fields, and has two more from its second pass on. A stage
+outside a body, and a stage of a body on its first pass, has neither, and a reader takes `iteration` as 1 and `passes`
+as `[]`.
 
 - `iteration`: the number of the current or last pass, from 1.
 - `passes`: the earlier passes of that stage, oldest first, each `{ iteration, status, reason, detail }`. `reason` and
-  `detail` are `null` for a pass that passed. A stage with no earlier pass has `[]`. The list holds at most 19 entries.
+  `detail` are `null` for a pass that passed. A stage with no earlier pass leaves the list out.
+  The list holds at most 19 entries.
 
 A check keeps the states of [Run, stage and check states](#run-stage-and-check-states), and changes state only when it
 runs. A check state is that of the last time the check ran, which may be an earlier pass: a failed run makes it
@@ -1647,7 +1649,7 @@ needs the changes below.
   `project_root` to the session. They are not a step of the plan: the server and the page ship them on the integration
   branch (#622, #623). `openWorkflow` makes a bare name from the project or user folder the session root and writes
   nothing; a shipped workflow is not found by it, and a Library copy opens it.
-- **Later versions.** The contract is at 1.40.0. Contract 1.28.0 (#296) adds `kiro-cli-acp` and `claude-acp` to
+- **Later versions.** The contract is at 1.40.1. Contract 1.28.0 (#296) adds `kiro-cli-acp` and `claude-acp` to
   `Harness`, the names `flow run` records for a run through an ACP adapter. No request takes them, because `flow view`
   takes no ACP harness. Contract 1.29.0 (#640) adds the wait of `POST /api/run` while a person answers in the terminal
   of `flow view` (up to 12 seconds, and a client allows at least 15) and the codes `trust_pending` and `trust_declined`.
@@ -1675,7 +1677,8 @@ needs the changes below.
   adds an optional `reason` to `trust_required` and `trust_declined` (`timed_out`, `cooldown`, `capped`, `declined`,
   `ended`, `stopping`, `cannot_ask` or `locked`), gives `trust_declined` a `fix` that names the command, and lets a
   question about the same reference and trust hash be asked again at once after one that timed out (D141).
-  Contract 1.40.0 adds the loops of slice 4, as [Loop canvas](#loop-canvas) lists them.
+  Contract 1.40.0 adds the loops of slice 4, as [Loop canvas](#loop-canvas) lists them. Contract 1.40.1 changes
+  descriptions only: every build of it reads the loop keys.
 - **Stub and tests.** The stub validator, its fixtures and the example texts in the contract change in the same change
   as the contract, so the stub never accepts or refuses a file that the contract does not.
 - **Unchanged.** The base contract matches this design on these points:
