@@ -58,9 +58,10 @@ Claude native files. Those exports are slice 14.
 | 5m   | End to end on the real server                                                      | Run a workflow with gates from the canvas                                                               | 5h, 5j, 5k2, 5l3                |
 | 5n   | The slice 5 release                                                                | Pause for approval or an answer                                                                         | 5g, 5m                                   |
 | 6    | Parallel stages                                                                    | Run review passes at the same time                                                                      | 1g                                   |
-| 7a   | The keys, the rules of one file and the refusals                                   | Run `flow check` on a file with a `uses` stage, and read the `flow run` refusal                         | 5n                                   |
+| 7a   | The keys, the rules of one file and the `flow run` refusal                         | Run `flow check` on a file with a `uses` stage, and read the `flow run` refusal                         | 5n                                   |
 | 7a2  | Reaching other workflows                                                           | Run `flow check` on a file whose `uses` names a missing workflow                                        | 7a                                   |
 | 7a3  | Rules that read the used workflow                                                  | Run `flow check` on a file that uses another workflow                                                   | 7a2                                  |
+| 7a4  | The refusals on the real server                                                    | Read the 422 `not_available` of `startRun` on a file with a `uses` stage                                | 7a                                   |
 | 7b   | The stub validator                                                                 | See the stub and `flow check` agree on reuse files                                                      | 7a3                                  |
 | 7c   | Run state, events and the reason                                                   | Read a parent and its child run from run states                                                         | 7a                                   |
 | 7c2  | The lock and the folders of a tree                                                 | Read a child run as live under its parent's lock                                                        | 7c                                   |
@@ -76,7 +77,7 @@ Claude native files. Those exports are slice 14.
 | 7g   | The contract                                                                       | Validate a fixture child run against the contract                                                       | 7b, 7c                               |
 | 7g2  | The stub reads child runs                                                          | Read a fixture child run on the stub                                                                    | 7g                                   |
 | 7g3  | The stub runs and acts on child runs                                               | Answer a gate of a child run by its id on the stub                                                      | 7g2                                  |
-| 7h   | The real server reads child runs                                                   | Read a child run from `flow view`                                                                       | 7e6, 7f, 7g2                         |
+| 7h   | The real server reads child runs                                                   | Read a child run from `flow view`                                                                       | 7a4, 7e6, 7f, 7g2                    |
 | 7h2  | The real server acts on child runs                                                 | Answer and stop a child run by its id from `flow view`                                                  | 7g3, 7h                              |
 | 7i   | The Workflow stage in the Designer                                                 | Add a Workflow stage in the canvas                                                                      | 7g, 7h                               |
 | 7i2  | Loop choices, the graph node and Open                                              | Draw a loop over a Workflow stage and open its used workflow                                            | 7i                                   |
@@ -141,6 +142,7 @@ flowchart LR
     s5n --> s7a["7a"]
     s7a --> s7a2["7a2"]
     s7a2 --> s7a3["7a3"]
+    s7a --> s7a4["7a4"]
     s7a3 --> s7b["7b"]
     s7a --> s7c["7c"]
     s7a2 --> s7d["7d"]
@@ -156,7 +158,7 @@ flowchart LR
     s7b & s7c --> s7g["7g"]
     s7g --> s7g2["7g2"]
     s7g2 --> s7g3["7g3"]
-    s7e6 & s7f & s7g2 --> s7h["7h"]
+    s7a4 & s7e6 & s7f & s7g2 --> s7h["7h"]
     s7g3 & s7h --> s7h2["7h2"]
     s7g & s7h --> s7i["7i"]
     s7i --> s7i2["7i2"]
@@ -212,9 +214,10 @@ flowchart LR
 | 5l3  | 5l2                                  | The sentences replace the ones the form's stage shows when it ends.                                                                                        |
 | 5m   | 5h, 5j, 5k2, 5l3                     | It runs the whole slice through the real server.                                                                               |
 | 5n   | 5g, 5m                               | The constant moves once, when the engine, the terminal and the canvas all honor the keys (D13).                                                            |
-| 7a   | 5n                                   | The keys, their rules and the refusals come first, as a gate's did in 5a.                                                                                      |
+| 7a   | 5n                                   | The keys, their rules and the `flow run` refusal come first, as a gate's did in 5a.                                                                            |
 | 7a2  | 7a                                   | Cross-file reading is a step of its own, after the rules of one file.                                                                                          |
 | 7a3  | 7a2                                  | The `with` keys, params and worst case read the used workflow that 7a2 finds.                                                                                  |
+| 7a4  | 7a                                   | The server refuses the `uses` files that 7a's rules read, as 5a's server refused gate files.                                                                   |
 | 7b   | 7a3                                  | The stub checks the files that the engine checks.                                                                                                              |
 | 7c   | 7a                                   | The state fields read the stage kind that 7a adds.                                                                                                             |
 | 7c2  | 7c                                   | The lock and the folders read the `parent` that 7c adds.                                                                                                       |
@@ -230,7 +233,7 @@ flowchart LR
 | 7g   | 7b, 7c                               | The contract and the stub carry what the checks and the state add.                                                                                             |
 | 7g2  | 7g                                   | The stub serves the fields that the contract defines.                                                                                                          |
 | 7g3  | 7g2                                  | Runs and actions need the read side.                                                                                                                           |
-| 7h   | 7e6, 7f, 7g2                         | The server serves real child runs, which `flow run` starts from 7e6, the runs that resume reads, and 7g2's stub cases.                                         |
+| 7h   | 7a4, 7e6, 7f, 7g2                    | The server serves real child runs, which `flow run` starts from 7e6, the runs that resume reads, and 7g2's stub cases, and lifts 7a4's refusal on its routes.  |
 | 7h2  | 7g3, 7h                              | Actions by a child run's id need the server to read child runs and the stub cases of 7g3.                                                                      |
 | 7i   | 7g, 7h                               | The Designer reads the `used` view that the server gives.                                                                                                      |
 | 7i2  | 7i                                   | The loop choices and the node read the stage that 7i adds.                                                                                                     |
@@ -1590,7 +1593,7 @@ the release-binary test asserts slice 4 until 5n.
 ## Slice 7: Reuse
 
 A stage can run another workflow as a child run. The rules are in the [spec](workflows-spec.md#reuse-slice-7). The
-slice has twenty-four steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
+slice has twenty-five steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
 and `with` report as the spec's [Keys](workflows-spec.md#keys) rule says until 7k raises the constant in the engine
 (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine key
 and the canvas control reach a user in the same release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
@@ -1615,9 +1618,10 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 | Step | Layer          | Rule group                                                                                    |
 | ---- | -------------- | --------------------------------------------------------------------------------------------- |
-| 7a   | engine         | Reuse keys, one file: kind, keys, `with`, loop keys; the prompt listing, `flow show`, the refusals |
+| 7a   | engine         | Reuse keys, one file: kind, keys, `with`, loop keys; the prompt listing, `flow show`, the `flow run` refusal |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds, checks clean, cycles and depth |
 | 7a3  | engine         | Reuse keys, the used workflow: params, worst case, reach of gates, and the `used` view it yields |
+| 7a4  | server         | Reuse keys, one file: the real server's refusals of a `uses` file                                |
 | 7b   | stub, contract | The rules of 7a to 7a3, in the stub, with the `with` key rows of the contract                 |
 | 7c   | engine         | State of a child run: the state of a run and of a `uses` stage, `child_run` on events         |
 | 7c2  | engine         | State of a child run: the lock, the folders kept                                              |
@@ -1658,7 +1662,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   port decides what the call passes (slice 11b); outputs of a used workflow named by the parent in a reference (the parent declares the `outputs` it needs);
   editing a used workflow in place from the parent's canvas; a resume that continues a child run.
 
-### 7a: The keys, the rules of one file and the refusals
+### 7a: The keys, the rules of one file and the `flow run` refusal
 
 - **Adds:** the `preview-slice-7` feature and its skipped-slice list; the keys `stages[].with` and `stages[].with.<name>`
   in the key table and in `keys::find` (tag 7, a sub-key takes its parent's tag, as `outputs.<name>` does); the rules
@@ -1666,13 +1670,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   rules for the kind (a `uses` stage as a tail and in a body), in the core types and in `flow check` and `flow show`
   output (`flow show` prints `uses` and `with` and does not expand the used workflow). `stage_prompt` lists a `uses`
   stage as `name (uses <target>)`, with golden cases for it in `<earlier>` and `<later>`. `flow run` of a file with a
-  `uses` stage exits 64, `startRun` answers 422 `not_available` (the code of a planned Library row, reused for a `uses`
-  file until 7h2 lifts the refusal, checked after `invalid_workflow`), and the real server's workflow routes
-  (`checkWorkflow`, `saveWorkflow`, `openWorkflow` and `createWorkflow`, as 5a refused a gate file there) refuse a
-  `uses` file with no diagnostic the same way, 422 `not_available`, until 7h lifts it, and `resumeRun` refuses it until
-  7h2, a preview-only
-  answer outside the contract, with the message "this build does not run used workflows here". This is one behavior, a
-  `uses` file that checks and is refused at run, as 5a was for gates. The cases of
+  `uses` stage exits 64 with the message "this build does not run used workflows here" until 7e6 lifts it. This is one
+  behavior, a `uses` file that checks and is refused at run, as 5a was for gates. The cases of
   `workflow-engine/core/tests/codes.rs` and `cli/konductor-rs/tests/flow_e2e.rs` that use `uses` as an unsupported key
   move to `run` for the stage-kind cases (a case that lists `run` beside `uses` drops `uses`) and to `runner_options`
   (slice 12) for the plain-key cases. `workflow-engine/core/tests/keys.rs` gets the `with` and `with.<name>` rows.
@@ -1696,8 +1695,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   - `stage_prompt` golden cases: a `uses` stage listed as `name (uses <target>)` in `<earlier>` and in `<later>`, with
     the target as written;
   - `flow show` of a file with a `uses` stage prints `uses` and `with` and no expansion;
-  - the exit 64 of `flow run`, the 422 of `startRun`, and a workflow route of the real server that refuses a `uses` file
-    with that message.
+  - the exit 64 of `flow run` of a `uses` file, with that message.
 - **Demo:** in a build with `preview-slice-7`, `flow check` says ok on a file with a `uses` stage whose target it does
   not read, prints a code on each broken file, and `flow run` of it prints the refusal.
 
@@ -1752,6 +1750,18 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
     `INVALID_VALUE` beside the code).
   - the view: `used` with each field for a used workflow with a gate at depth 3.
 - **Demo:** `flow check` on `ship-feature` says ok, and on each broken file prints its code.
+
+### 7a4: The refusals on the real server
+
+- **Adds:** in the real server, `startRun` answers 422 `not_available` for a file with a `uses` stage (the code of a
+  planned Library row, reused for a `uses` file, checked after `invalid_workflow`) until 7h2 lifts it; the workflow
+  routes (`checkWorkflow`, `saveWorkflow`, `openWorkflow` and `createWorkflow`, as 5a refused a gate file there) refuse
+  a `uses` file that checks clean the same way until 7h lifts it; and `resumeRun` refuses it until 7h2. Each is a
+  preview-only answer outside the contract, with the message of 7a.
+- **Needs:** 7a.
+- **Tests:** the 422 `not_available` of `startRun`, `resumeRun` and each workflow route on a `uses` file that checks
+  clean, each with that message; `getWorkflow` of the same file, which is not refused.
+- **Demo:** in a build with `preview-slice-7`, `startRun` of a file with a `uses` stage answers 422 `not_available`.
 
 ### 7b: The stub validator
 
@@ -1980,13 +1990,13 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 ### 7h: The real server reads child runs
 
-- **Adds:** `scope` on a workflow document, the lift of 7a's refusal on the workflow routes, the `used` view that 7a3
+- **Adds:** `scope` on a workflow document, the lift of 7a4's refusal on the workflow routes, the `used` view that 7a3
   builds, the `uses` entry of `stage_fields` served from `workflow-engine/core/src/view.rs` at build 7, with
   `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs` keeping the `uses` kind of the contract
   example under `preview-slice-7`, `parent` and `child_run` in `getRun` and `getRunEvents`, the 404
   `no_output` for a `uses` stage, a `listRuns` that does not list a child run, the place of `checkWorkflow`, and `GET /api/runs/{id}/workflow` of a child
   run.
-- **Needs:** 7e6, 7f, 7g2.
+- **Needs:** 7a4, 7e6, 7f, 7g2.
 - **Tests:** the `uses` entry of `stage_fields` served by the stub and the real server and equal to the contract
   example at build 7, and absent at the released build (5, or 6 if slice 6 ships first); the cases of 7g2 against the real server, with their skips removed; the 404
   `no_output` of a `uses` stage; a `listRuns` that leaves out a child run; a `used` view that is `null` for a target the
@@ -2002,7 +2012,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 ### 7h2: The real server acts on child runs
 
-- **Adds:** the lift of 7a's refusal on `startRun` and `resumeRun`, a child run counted as started by the server that started the run at the top, `stopRun`, `answerStage` and
+- **Adds:** the lift of 7a4's refusal on `startRun` and `resumeRun`, a child run counted as started by the server that started the run at the top, `stopRun`, `answerStage` and
   `sendStageInput` by a child run's id, the 409 `gate_unverified` and `answer_open` false of a waiting `uses` stage, and
   the 409 `cannot_resume` reason `child_run`.
 - **Needs:** 7g3, 7h.

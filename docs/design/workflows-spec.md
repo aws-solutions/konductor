@@ -1299,8 +1299,8 @@ together.
 | Key                    | Type                                                      | Required           | Default | Slice |
 | ---------------------- | --------------------------------------------------------- | ------------------ | ------- | ----- |
 | `stages[].uses`        | workflow name, or `library/` and a workflow name          | one stage-kind key | absent  | 7     |
-| `stages[].with`        | map of param name to string, each at most 4096 characters | no                 | `{}`    | 7     |
-| `stages[].with.<name>` | string, at most 4096 characters                           | no                 |         | 7     |
+| `stages[].with`        | map of param name to string, as `with.<name>`             | no                 | `{}`    | 7     |
+| `stages[].with.<name>` | string, one line of at most 4096 characters, no Cc or Cf  | no                 |         | 7     |
 
 ```yaml
 # .konductor/workflows/review-code.yml
@@ -1556,8 +1556,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   place of the sentence for an agent stage, as a gate does.
 - The canvas API contract takes two minor versions, the first for the `with` key rows and the four codes, and the second for
   the rest, the move of `stages[].uses` from the reserved-keys table to the key table included. It carries:
-  - the keys `uses` and `with` on the stage, and the stage kind `uses` in `StageKind`;
-  - in the first version, the `LOOP_TOO_LONG` row of the diagnostics table (the used workflow's worst case in the sum,
+  - the key `uses` on the stage, and the stage kind `uses` in `StageKind`;
+  - in the first version, the key `with` on the stage, the four diagnostic codes, the `LOOP_TOO_LONG` row of the diagnostics table (the used workflow's worst case in the sum,
     the position at the `uses` value) and the `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses` and
     `with` cases;
   - the `stage_fields` entry of `uses`, with `name` as for the other kinds, `uses` of type `name`, required, with the pattern `^(library/)?[a-z0-9][a-z0-9-]{0,63}$` and `max_length` 72, and `outcome`, and `with`
@@ -1569,7 +1569,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     reaches a `human_review` stage at any depth, which the Designer's `on_exhausted` choice reads;
   - `parent` on a run, `{ run_id, stage }`, and `child_run` on a run stage, on its `passes` entries and on `stage_state`
     events;
-  - the reason `CHILD_FAILED`, the reason `child_run` of the `cannot_resume` answer and the four diagnostic codes;
+  - the reason `CHILD_FAILED` and the reason `child_run` of the `cannot_resume` answer;
   - the 404 `no_output` of `getStageOutput` for a `uses` stage, as for a gate;
   - `scope` (`project` or `user`) on a workflow document, the place where the server found the root, and `project`
     for a root with no file, which the Designer's picker reads;
