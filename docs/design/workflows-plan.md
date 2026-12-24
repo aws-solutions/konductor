@@ -1784,8 +1784,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   its position:
   - keys: `with` on an agent stage, a `human_review` stage and a `human_input` stage (`INVALID_VALUE`), and the loop keys
     on a `uses` stage (clean);
-  - `with`: a list, a number value (`WRONG_TYPE`), a value of 4096 and of 4097 characters, a value with a line feed or a
-    zero-width space, a lone reference (clean), a reference with text around it, an unknown reference, a reference to a
+  - `with`: a list, a number value (`WRONG_TYPE`), a value of 4096 characters and a lone reference (clean); a value of 4097
+    characters, a value with a line feed or a zero-width space (`INVALID_VALUE` at the value); a reference with text around it, an unknown reference, a reference to a
     later stage's output and one to this stage's own output (`INVALID_VALUE`), a key that breaks the param name pattern
     (`INVALID_NAME` at the key), and a `\{` escape (clean);
   - loops: the three loop keys on a `uses` stage, and a `uses` stage as a tail and in a body (clean), a `uses` stage
@@ -1817,7 +1817,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 ### 7a3: Missing and broken targets
 
-- **Adds:** the codes `USES_TARGET_MISSING` and `USES_TARGET_INVALID` through the resolver of 7a2. A bare `uses`
+- **Adds:** the codes `USES_TARGET_MISSING` and `USES_TARGET_INVALID` through the resolver of 7a2, which
+  `workflow-engine/core/tests/codes.rs` lists in spec order, each raised through a resolver-backed check. A bare `uses`
   value in a shipped workflow is `USES_TARGET_MISSING`. 7a3 adds the corpus `workflow-canvas/api/corpus-uses/`, as
   7a2 describes it, with a case for each rule of 7a, 7a1, 7a2 and 7a3 except a skipped file (a link, a file over its size limit, a name
   that is not UTF-8), whose cases are engine unit tests only because the stub's store holds no files to skip, and `workflow-engine/adapters/tests/corpus.rs` reads
@@ -1841,8 +1842,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 - **Adds:** the codes `USES_CYCLE` and `USES_TOO_DEEP`, and one `USES_` code for a stage, in the order of the spec.
   A cycle back to the root of a folder case is `USES_CYCLE` in both loaders. `workflow-engine/core/tests/codes.rs`
-  lists the four codes in spec order, each raised through a resolver-backed check, and the corpus gains a case for
-  each rule.
+  lists `USES_CYCLE` and `USES_TOO_DEEP` after the codes of 7a3, in spec order, each raised through a resolver-backed
+  check, and the corpus gains a case for each rule.
 - **Needs:** 7a3.
 - **Tests:** unit, each with its position:
   - `USES_CYCLE` for a self use, a two-file cycle, a three-file cycle and a chain that enters a cycle without being on it
@@ -1901,7 +1902,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
     only, with a `corpus-uses` case), and a target with a `USES_` code (no `INVALID_VALUE` beside the code);
   - the `used` map: each field for a used workflow with a gate at depth 3; `params` in the order of the used
     workflow's file, with two params declared out of name order; no map for a file with no `uses` stage;
-    one entry for two `uses` stages of one name; no entry for a stage with no `name` or with `uses` and `agent`.
+    one entry for two `uses` stages of one name; no entry for a stage with no `name` or with `uses` and `agent`; an
+    entry that is `null` for `uses: a/b` and for a stage with `USES_TARGET_MISSING`.
 - **Demo:** `flow check` on `ship-feature` says ok, and on each broken file prints its code.
 
 ### 7b: The stub build and the rest of the first contract version
