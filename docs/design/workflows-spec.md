@@ -1553,8 +1553,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
 - The Execution tab shows a `uses` stage with a link to its child run. The link opens the child run's Execution view with
   a line that names the parent run and stage and a way back. While the child run waits, the `uses` stage reads
   `waiting` and says that the answer is asked at the child run, and the link goes there. A `uses` stage blocked with
-  `CHILD_FAILED` shows one plain sentence and its `detail`, and one blocked with any other reason shows its `detail` in
-  place of the sentence for an agent stage, as a gate does.
+  `CHILD_FAILED` shows one plain sentence and its `detail`, and one blocked with any other reason shows its `detail` when it has one, else one
+  plain sentence, in place of the sentence for an agent stage, as a gate does.
 - The canvas API contract takes two minor versions, the first for the `with` key rows and the four codes, and the second for
   the rest, the move of `stages[].uses` from the reserved-keys table to the key table included. It carries:
   - the key `uses` on the stage, and the stage kind `uses` in `StageKind`;
@@ -2194,7 +2194,7 @@ written as its key path:
 | 4     | `stages[].on_fail`, `stages[].max_iterations`, `stages[].on_exhausted`                                                                                     |
 | 5     | the stage kinds `stages[].human_review` and `stages[].human_input`                                                                                         |
 | 6     | `stages[].parallel`                                                                                                                                        |
-| 7     | the stage kind `stages[].uses`, and the keys `stages[].with` and `stages[].with.<name>`                                                                    |
+| 7     | the stage kind `stages[].uses`                                                                                                                             |
 | 8     | `stages[].renamed_from`, `stages[].required`                                                                                                               |
 | 11b   | `fallback_sop`                                                                                                                                             |
 | 12    | `runner_options`                                                                                                                                           |

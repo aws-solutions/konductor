@@ -84,7 +84,7 @@ Claude native files. Those exports are slice 14.
 | 7h3  | The real server acts on child runs                                                 | Answer and stop a child run by its id from `flow view`                                                  | 7g3, 7h2                             |
 | 7i   | The Workflow stage in the Designer                                                 | Add a Workflow stage in the canvas                                                                      | 7g, 7h                               |
 | 7i2  | Loop choices, the graph node and Open                                              | Draw a loop over a Workflow stage and open its used workflow                                            | 7i                                   |
-| 7j   | The run view                                                                       | Follow a stage into its child run in the canvas                                                         | 7g, 7h3                              |
+| 7j   | The run view                                                                       | Follow a stage into its child run in the canvas                                                         | 7g, 7h3, 7i                          |
 | 7k   | Release                                                                            | Run one workflow from a stage of another                                                                | 7e6, 7i2, 7j                         |
 | 8    | Layers and patches                                                                 | Change a shipped workflow without copying it                                                            | 7k                                   |
 | 9    | Canvas patch editing                                                               | Edit a shipped workflow in the canvas                                                                   | 8                                    |
@@ -168,7 +168,7 @@ flowchart LR
     s7g3 & s7h2 --> s7h3["7h3"]
     s7g & s7h --> s7i["7i"]
     s7i --> s7i2["7i2"]
-    s7g & s7h3 --> s7j["7j"]
+    s7g & s7h3 & s7i --> s7j["7j"]
     s7e6 & s7i2 & s7j --> s7k["7k"]
     s7k --> s8["8"]
     s8 --> s9["9"]
@@ -246,7 +246,7 @@ flowchart LR
 | 7h3  | 7g3, 7h2                             | Actions by a child run's id need the server to read child runs and the stub cases of 7g3.                                                                      |
 | 7i   | 7g, 7h                               | The Designer reads the `used` view that the server gives.                                                                                                      |
 | 7i2  | 7i                                   | The loop choices and the node read the stage that 7i adds.                                                                                                     |
-| 7j   | 7g, 7h3                              | The run view reads a child run from the real server.                                                                                                           |
+| 7j   | 7g, 7h3, 7i                          | The run view reads a child run from the real server and draws the node that 7i adds.                                                                           |
 | 7k   | 7e6, 7i2, 7j                         | The constant moves once, when the engine and the canvas honor the keys (D13).                                                                                  |
 | 11a  | 2, 3a                                | The port uses params, outputs and checks.                                                                                                                  |
 | 14   | 2, 3a                                | An export states outputs and param defaults (slice 2) and renders the checks (3a).                                                                         |
@@ -312,7 +312,7 @@ later parts are not in the first release. Slice 14 is cut into 14a Kiro, 14b Cla
 - **No sleeps in tests.** Time comes from a clock port, and tests use a fake clock. The stub's `Clock` and
   `fake-clock.ts` are the model.
 - **The canvas shows only what the engine honors.** A control ships in the same step as the engine feature behind it
-  (D13). Until then the canvas reports the key as `NOT_SUPPORTED_BY_THIS_BUILD`.
+  (D13). Until then the canvas reports the key as the spec's [Keys](workflows-spec.md#keys) rule says.
 - **The subset rule.** A build at slice N validates the keys of slices 1 to N, except a slice in the list of skipped
   slices (3b, from 4a). A key of a later slice reports as the spec's
   [Keys](workflows-spec.md#keys) rule says (D3). The build slice is one constant. A test lists every
@@ -1726,6 +1726,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   the files of each place, and its `.json` inside the folder. `workflow-engine/adapters/tests/corpus.rs` reads
   `corpus-uses/` too, a folder case through a resolver over its place folders, and its every-code test counts the folder.
   `workflow-engine/core/tests/codes.rs` lists the four codes in spec order, each raised through a resolver-backed check.
+  The resolver is optional: a caller that passes none (the server's routes until 7h, the runner's load until 7e) gets
+  the check of 7a, which does not read the target, so a `uses` file that checks clean in 7a stays clean there.
 - **Needs:** 7a.
 - **Tests:** unit, one for each rule and code of the spec, each with its position:
   - a workflow reached twice is read and checked once;
@@ -2069,7 +2071,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 ### 7i: The Workflow stage in the Designer
 
 - **Adds:** the Workflow stage kind, the picker of reachable workflows, one `with` row for each param of the used
-  workflow, the pass-through note, and the clearing of keys on a kind change. The Designer keeps every other byte of the
+  workflow, the pass-through note, the clearing of keys on a kind change, and a graph node for the stage that names
+  its `uses` value, which 7i2 gives its mark, outcome and stage count. The Designer keeps every other byte of the
   file when it writes the keys and writes no key for a control the user leaves alone. The canvas cases that use `uses`
   as an unknown kind move to `run` (`DesignView.test.tsx`, `edit-reducer.test.ts` and `build-graph.test.ts`).
 - **Needs:** 7g, 7h.
@@ -2079,14 +2082,15 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   keys kept; a picker that leaves out the root itself for a project root, and project entries and the root itself for a root in
   the user place, a user workflow
   that a project file of the same name hides, which it does not offer there, and a planned Library row that it does not
-  offer. Real screenshots of the Designer, light and dark, go in the pull request.
+  offer; the graph node, which names the `uses` value. Real screenshots of the Designer, light and dark, go in the pull
+  request.
 - **Demo:** you can add a Workflow stage in the canvas and read the YAML it writes.
 
 ### 7i2: Loop choices, the graph node and Open
 
 - **Adds:** the `on_fail` choices that skip a body with a Workflow stage that reaches a `human_input` stage, read from
   `asks_input`, `on_exhausted` with `halt` alone for one that reaches a `human_review` stage, read from `asks_review`,
-  the graph node with the mark, the outcome and the stage count, and the Open action.
+  the mark, the outcome and the stage count on the graph node, and the Open action.
 - **Needs:** 7i.
 - **Tests:** Playwright: an `on_fail` choice that skips a body holding a Workflow stage that reaches a `human_input`
   stage; `halt` alone for `on_exhausted` on a Workflow stage that reaches a `human_review` stage; the `<n> stages` of the
@@ -2100,13 +2104,14 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Adds:** the link from a `uses` stage to its child run, the line on a child run that names its parent with a way back,
   the `waiting` text that sends a person to the child run, one plain sentence for `CHILD_FAILED`, the `detail` in place of the agent sentence for any other reason, and the end to end
   cases on the real server.
-- **Needs:** 7g, 7h3.
+- **Needs:** 7g, 7h3, 7i.
 - **Tests:** Playwright against the real server and the fake harness: run `ship-feature` and follow the link to the child
   run and back; a child that waits for an answer, answered in the child run; a child that fails and the parent's
   repeat; a `uses` stage with no loop blocked with `CHILD_FAILED`, which shows its sentence and its `detail`; a
   `uses` tail exhausted at its last pass, which shows `LOOP_EXHAUSTED` with the `detail` `Last pass ended with
   CHILD_FAILED.` and no `CHILD_FAILED` sentence; a `uses` stage blocked with `SESSION_FAILED` from its child, which shows the `detail` and no `CHILD_FAILED`
-  sentence; stop from the child run. The fake harness cannot make a reserve fail, so two cases are served from
+  sentence; a `uses` stage settled by the dead-owner sweep, which has no `detail` and shows the plain sentence; stop
+  from the child run. The fake harness cannot make a reserve fail, so two cases are served from
   `workflow-canvas/e2e/support/run-routes.ts` fixtures: a child run that could not be started, which shows
   `Child <name> could not be started: <cause>.` and no link to a child run, and a failed reserve on a second pass, which labels
   the link as the last child run that started. Real screenshots of the Execution tab, light and dark, go in the pull request.
