@@ -87,8 +87,6 @@ describe('the wire types of the page read GET /api/workflow', () => {
         ],
       },
       diagnostics: [],
-      // The page reads every kind the server sends: the `agent` kind alone below slice 5, and the two gate kinds too
-      // from a build that reads their keys.
       stageFields: STAGE_FIELDS,
     });
   });

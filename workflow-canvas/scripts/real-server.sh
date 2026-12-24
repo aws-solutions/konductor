@@ -49,9 +49,8 @@ SCRIPT
   chmod +x "$work/fake-bin/kiro-cli"
   (cd "$work/project" && env HOME="$work/home" PATH="$work/fake-bin:$PATH" KONDUCTOR_CANVAS_DIR="$here/dist" \
     "$bin" flow trust hello --yes) >/dev/null
-  # The gates workflow of the end-to-end cases that run a person through a gate. A build that does not read the gate keys
-  # (a release build) refuses the file, so the workflow is trusted, and the cases are switched on, only when `flow check`
-  # takes it.
+  # The gates workflow of the end-to-end cases that run a person through a gate. A binary of an older version refuses the
+  # file, so the workflow is trusted, and the cases are switched on, only when `flow check` takes it.
   cp "$here/e2e/real/gates.yml" "$work/project/.konductor/workflows/gates.yml"
   gates_ready=0
   # What the check says is kept in `gates-check.log`, so a job that expects the cases can show why they are off.

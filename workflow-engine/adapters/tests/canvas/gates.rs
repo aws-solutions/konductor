@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A build with the gate keys runs a gate in a run that `flow view` started: the run waits, the answer route takes the
+//! A gate runs in a run that `flow view` started: the run waits, the answer route takes the
 //! answer of a person, and the gate writes the files that it declares and goes on.
 
 use std::fs;

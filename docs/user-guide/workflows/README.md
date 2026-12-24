@@ -199,13 +199,13 @@ to cover, has an agent write about it, and asks you to approve the result:
   A `human_review` stage may declare one output, which holds your note.
 - Reject blocks a `human_review` stage with `REJECTED`, which halts the run. Add `on_fail` and the run goes back to the
   stage it names, up to `max_iterations` passes, and asks again on each pass. `human_input` takes no loop keys.
-- A gate takes only `name`, its kind key, `outcome`, `outputs` and, for `human_review`, the loop keys. A gate has no
+- A gate takes only `name`, its kind key, `outcome`, `outputs` and, for `human_review`, the loop keys. A review's `on_exhausted` must be `halt`. A gate has no
   prompt and no agent.
 - `flow run` asks at the terminal, one question at a time, on standard error. An answer is one line of at most 2048
   characters. A run that `flow view` started takes its answers in the canvas, and there an answer can have several
   lines. With no terminal to ask at, `flow run` exits `64` and names the first gate.
 - A gate waits at most 60 minutes. After that its stage is blocked with `TIMEOUT` and the run halts. `flow stop` ends
-  the wait at once, and Ctrl-D at a question blocks the stage with `NEEDS_PERSON`.
+  the wait at once, and ending input (Ctrl-D) at a question blocks the stage with `NEEDS_PERSON`.
 - What you type goes to the files and nowhere else. It is not put in a prompt or a log.
 
 To watch a gate with no AI and no typing, copy `hello-gate.yml` into `.konductor/workflows/` of a new, empty git

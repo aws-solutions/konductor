@@ -150,7 +150,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
     summary: 'Review a finished set of design artifacts across ten dimensions.',
     status: 'planned',
     waits:
-      'The recipe needs a text, with a human_review stage that confirms which artifacts it reviews.',
+      'The recipe needs to be written, with a human_review stage that confirms which artifacts it reviews.',
   },
   {
     name: 'library/k-full-sdlc',

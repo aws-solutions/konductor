@@ -185,7 +185,7 @@ When a stage has passed or is blocked, **Kept output** shows what its session ga
 
 ![A run waiting for a review](../../../workflow-canvas/e2e/screenshots/next-run-gate-review.png)
 
-A run that reaches a gate reads **waiting**, and the stage shows the instruction and the time left of the 60 minutes.
+A run that reaches a gate shows a notice that says the run is waiting for a person, with an **Open the gate** button. The stage reads **waiting for you**, and shows the instruction and the time left of the 60 minutes.
 For a review, press **Approve** or **Reject**, and type a note if the stage has a note file. For an input, fill in
 one box for each question and press **Send**. An answer can have several lines. A refused answer, such as one with a
 control character, says why and leaves the gate waiting.

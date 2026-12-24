@@ -100,7 +100,7 @@ export const FIXTURES: Readonly<Record<string, Fixture>> = {
 };
 
 /**
- * A workflow with a gate, (`STUB_WORKFLOW=gated`): a run
+ * A workflow with a gate (`STUB_WORKFLOW=gated`): a run
  * writes a draft, waits for a person to review it, and then wraps up.
  */
 export const GATED_WORKFLOW = `format: konductor/1
