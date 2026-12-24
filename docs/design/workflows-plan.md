@@ -1788,7 +1788,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   its position:
   - keys: `with` on an agent stage, a `human_review` stage and a `human_input` stage (`INVALID_VALUE`), and the loop keys
     on a `uses` stage (clean);
-  - `with`: a list, a number value (`WRONG_TYPE`), `with: { Bad: 5 }` (`WRONG_TYPE` only, with a `corpus-uses` case), a value of 4096 characters and a lone reference (clean); a value of 4097
+  - `with`: a list, a number value (`WRONG_TYPE`), `with: { Bad: 5 }` (`WRONG_TYPE` only), a value of 4096 characters and a lone reference (clean); a value of 4097
     characters, a value with a line feed or a zero-width space (`INVALID_VALUE` at the value); a reference with text around it, an unknown reference, a reference to a
     later stage's output and one to this stage's own output (`INVALID_VALUE`), a key that breaks the param name pattern
     (`INVALID_NAME` at the key), and a `\{` escape (clean);
