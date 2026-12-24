@@ -2177,7 +2177,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `stage_fields` entry of `uses` has `name`, `uses` of type `name`, required, with the pattern of the spec and
   `max_length` 72, and `outcome`, with `with` left to the `used` view, sent only when the build reads slice 7. The
   tests that compare a served `stage_fields` with that example keep only the kinds that the server under test serves
-  at its build: `servedFields`, which 7g adds to `workflow-canvas/stub-api/test-support/harness.ts` and
+  at its build: `servedFields`, which 7g adds to `workflow-canvas/stub-api/test-support/harness.ts` (on the stub
+  `stageFieldsOf(STUB_BUILD)`, and on the real server the kinds without `uses` until 7h) and
   `stub-api/http/workflow.test.ts` uses at its lines that compare with `STAGE_FIELDS` and with the example, and
   `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs`, which drops the `uses` kind until
   7h. 7g adds both filters: the code of slice 5 had the same two for the gate kinds, and 5n removed them. The canvas
@@ -2226,7 +2227,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   test with the
   `STAGE_REASONS` cases (`it.each` in `stub-api/core/runs.test.ts`, `describe.each` in `stub-api/http/run.test.ts`) passing with
   `CHILD_FAILED`, and schema cases for each field and code above, a waiting `uses` stage with no `instruction`, and an
-  older reader that treats a run with `CHILD_FAILED` as unreadable.
+  `openapi.test.ts` case for the paragraph that names `CHILD_FAILED` as a reason an older program does not know, as
+  1.17.13 does for `STOPPED`.
 - **Demo:** the contract validates a fixture run with a `child_run` and a fixture child run.
 
 ### 7g4: The stub serves reuse workflow documents
@@ -2286,7 +2288,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   the workflow routes, the `used` view that 7g7
   builds, the `uses` entry of `stage_fields` served from `workflow-engine/core/src/view.rs` at build 7, with
   `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs` keeping the `uses` kind of the contract
-  example under `preview-slice-7`, and the place of `checkWorkflow`, with the `used` map that 7g7 puts in the check
+  example under `preview-slice-7`, `servedFields` keeping the `uses` kind for the real server under `preview-slice-7`, and the place of `checkWorkflow`, with the `used` map that 7g7 puts in the check
   answer.
   It adds the `POST /api/validate` and `GET /api/workflow` examples with a `uses` stage and its `used` map, which
   `validate.test.ts` and `workflow.test.ts` answer on both servers.
