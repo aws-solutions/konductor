@@ -2202,6 +2202,9 @@ written as its key path:
 | 13    | `stages[].effort`, `stages[].model`, the `integer`, `boolean` and `path` param types, the string form of `intent` ([Planned keys](#planned-keys-slice-13)) |
 | 14    | `targets` ([exports](workflows-exports.md#the-targets-key))                                                                                                |
 
+A key joins this table in the step that adds it to `KEY_TABLE`, so `stages[].with` and `stages[].with.<name>` join
+row 7 in step 7a1 of the [plan](workflows-plan.md#7a1-the-with-values-and-the-loop-rules).
+
 Once its slice lands, a key behaves as follows. The rules of the slice 4 keys are under [Loops](#loops-slice-4), those of slice 5 under [Human gates](#human-gates-slice-5), and those of slice 7 under [Reuse](#reuse-slice-7).
 
 - `intent.writes` lists the paths the workflow may create or change. A path that breaks the path rules is

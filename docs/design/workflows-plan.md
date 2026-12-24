@@ -88,7 +88,6 @@ Claude native files. Those exports are slice 14.
 | 7i2  | Loop choices, the graph node and Open                                              | Draw a loop over a Workflow stage and open its used workflow                                            | 7i                                   |
 | 7j   | The run view                                                                       | Follow a stage into its child run in the canvas                                                         | 7g, 7h3, 7i                          |
 | 7k   | The release build                                                                  | Run one workflow from a stage of another                                                                | 7e6, 7i2, 7j                         |
-| 7k2  | 7k                                   | The guides describe the build that 7k releases, and ship in the same release.                                                                                  |
 | 7k2  | The release guides                                                                 | Read reuse in the user guide and the canvas guide                                                       | 7k                                   |
 | 8    | Layers and patches                                                                 | Change a shipped workflow without copying it                                                            | 7k                                   |
 | 9    | Canvas patch editing                                                               | Edit a shipped workflow in the canvas                                                                   | 8                                    |
@@ -257,6 +256,7 @@ flowchart LR
 | 7i2  | 7i                                   | The loop choices and the node read the stage that 7i adds.                                                                                                     |
 | 7j   | 7g, 7h3, 7i                          | The run view reads a child run from the real server and draws the node that 7i adds.                                                                           |
 | 7k   | 7e6, 7i2, 7j                         | The constant moves once, when the engine and the canvas honor the keys (D13).                                                                                  |
+| 7k2  | 7k                                   | The guides describe the build that 7k releases, and ship in the same release.                                                                                  |
 | 11a  | 2, 3a                                | The port uses params, outputs and checks.                                                                                                                  |
 | 14   | 2, 3a                                | An export states outputs and param defaults (slice 2) and renders the checks (3a).                                                                         |
 
@@ -1724,8 +1724,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   rules for the kind (a `uses` stage as a tail and in a body, and a `uses` stage whose target the check does not read
   counting 1 for each pass in the worst case, as a stage with a `USES_` code does), in the core types and in `flow check`
   and `flow show` output; and `with` as written in the view of a `uses` stage and in `flow show`.
-  `workflow-engine/core/tests/keys.rs` gets the `with` and `with.<name>` rows, and row 7 of the spec's Reserved keys
-  table gets the two keys.
+  `workflow-engine/core/tests/keys.rs` gets the `with` and `with.<name>` rows, and row 7 of the Reserved keys
+  table in `docs/design/workflows-spec.md` gets the two keys.
 - **Needs:** 7a.
 - **Tests:** the one-slice-per-key test with the `with` and `with.<name>` rows; and unit, one for each rule, each with
   its position:
