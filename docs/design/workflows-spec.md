@@ -1565,7 +1565,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   - the `stage_fields` entry of `uses`, with `name` as for the other kinds, `uses` of type `name`, required, with the pattern `^(library/)?[a-z0-9][a-z0-9-]{0,63}$` and `max_length` 72, and `outcome`, and `with`
     left to the `used` view, sent only by a server whose build reads slice 7;
   - a `used` view on a stage, `{ name, scope, outcome, stage_count, params, asks_input, asks_review }` or `null` when the server cannot
-    read the used workflow, where `scope` is `project`, `user` or `shipped`, as a run's state names the place, each param
+    read the used workflow or the stage has a `USES_` code, where `scope` is `project`, `user` or `shipped`, as a run's state names the place, each param
     other than `goal` is `{ name, required, default }` with `default` `null` for a param that has none, `asks_input` is true when the used workflow reaches a
     `human_input` stage at any depth, which the Designer's `on_fail` choice reads, and `asks_review` is true when it
     reaches a `human_review` stage at any depth, which the Designer's `on_exhausted` choice reads;

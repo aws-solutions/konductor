@@ -2056,7 +2056,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   against its own hash, by its `scope` and name).
 - **Needs:** 7g.
 - **Tests:** the stub suite, with one case for each: each place rule of `checkWorkflow`, `scope` on a project root, a user root and a root with no file, a `used` view with each field
-  and one that is `null`, a fixture run whose `uses` stage has a `child_run` and the
+  and one that is `null` for an unread target and for a stage with a `USES_` code, a fixture run whose `uses` stage has a `child_run` and the
   child run itself, a `listRuns` that leaves out a child run, the 404 `no_output`, and `getRunWorkflow` of a child run.
   The cases for the real server are skipped against it, each skip naming 7h for a workflow route and 7h2 for a run.
 - **Demo:** `curl` on the stub answers a fixture run with a `child_run` and the child run itself.
@@ -2085,7 +2085,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Tests:** the `uses` entry of `stage_fields` served by the stub and the real server and equal to the contract
   example at build 7, and absent at the released build (5, or 6 if slice 6 ships first); the workflow-route cases of
   7g2 against the real server, with their skips removed; a `used` view that is `null` for a target the server cannot
-  read, and one with each field for a used workflow that holds a gate at depth 3 (`asks_input` and `asks_review` true,
+  read and for a stage with `USES_TARGET_INVALID`, and one with each field for a used workflow that holds a gate at depth 3 (`asks_input` and `asks_review` true,
   `params` without `goal`); `scope` on a project root, a user root and a root with no file; `checkWorkflow` of an unsaved text, where a
   user-place root reaches user and shipped workflows and not a project one, a root with no file, checked as a project
   file, and a `name` that is not the root, which answers 403 `read_only_workflow` and checks nothing; `checkWorkflow` in a session with no project, where a `uses` value that names only a
