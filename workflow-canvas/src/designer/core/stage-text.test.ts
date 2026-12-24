@@ -1018,6 +1018,27 @@ stages:
     });
   });
 
+  it('says why when the file has no instruction to write over, instead of dropping the edit', () => {
+    const bare = TEXT.replace(
+      '    human_review: Look at it.\n',
+      '    human_review:\n',
+    );
+    const noInstruction = viewOf(
+      { name: 'draft', agent: 'k-developer' },
+      { name: 'approve', agent: '', kind: 'human_review' },
+    );
+    const written = withStages(
+      bare,
+      noInstruction,
+      change(noInstruction, 1, { human_review: 'Read it.' }),
+    );
+
+    expect(written).toMatchObject({ ok: false });
+    expect(written.ok ? '' : written.reason).toContain(
+      'The `human_review` of the stage `approve`',
+    );
+  });
+
   it('writes nothing for a gate that is as the file has it', () => {
     expect(withStages(TEXT, view, kept(view))).toEqual({
       ok: true,
