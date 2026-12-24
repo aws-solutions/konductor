@@ -41,10 +41,11 @@ export type StageKind = 'agent' | (string & {});
 export type GateKind = 'human_review' | 'human_input';
 
 /**
- * The instruction of a gate: the text under the key that names its kind. `undefined` means the file has no such key
- * (or a value that is not text), and for any stage that is not a gate. An empty text is a key with an empty value. Every
- * reader and writer of an instruction in the page goes through this and {@link withInstruction}, so "no key" is always
- * absent and never the empty text.
+ * The instruction of a gate: the text under the key that names its kind. `undefined` means the file has no text under
+ * that key, and for any stage that is not a gate. An empty text is a key with an empty value. The parsers of a reply
+ * refuse a value that is neither text nor absent, as a reply the page does not understand, so a value that reaches this
+ * is text or absent. Every reader and writer of an instruction in the page goes through this and
+ * {@link withInstruction}, so "no text" is always absent and never the empty text.
  */
 export function instructionOf(stage: {
   readonly kind?: unknown;
