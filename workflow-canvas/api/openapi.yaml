@@ -3825,8 +3825,10 @@ paths:
         first, the stage has stopped waiting and the answer is 409
         `not_waiting`, which has that one meaning. The owner takes the answer
         or the route withdraws it, under one lock, so an answer is applied or
-        refused, never both. A client keeps the typed text after a 409 `not_waiting` or a refusal. After a 409 `gate_unverified` it says that the form is not available. The
-        the events it reads say what became of the stage.
+        refused, never both. A client keeps the typed text after a 409
+        `not_waiting` or a refusal, and the events it reads say what became of
+        the stage. After a 409 `gate_unverified` it says that the form is not
+        available.
       tags: [Run]
       parameters:
         - name: id

@@ -41,7 +41,7 @@ export const GATE_NOT_OPEN =
 
 /** What a stage that waits says when the server could not check the workflow of its run, so it knows no form. */
 export const GATE_UNVERIFIED =
-  'Waiting for a person. The form is not available: the server could not check the workflow of this run.';
+  'The form is not available: the server could not check the workflow of this run.';
 
 /** What a gate that waits says when this page has stopped following its run: it can not read or answer the gate. */
 export const GATE_NOT_ANSWERABLE =

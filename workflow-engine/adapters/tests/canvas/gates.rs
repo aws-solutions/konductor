@@ -915,3 +915,35 @@ fn the_gate_is_checked_after_the_stage_waits_and_before_the_shape_of_the_body() 
     assert_eq!(code_of(&neither), (400, "bad_request".to_string()));
     stop(&f, &run_id);
 }
+
+#[test]
+fn the_log_of_a_rejected_gate_is_completed_from_a_saved_file_that_hashes_to_the_run_when_the_copy_is_gone(
+) {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = start_at_gate(&f, REVIEW);
+    let rejected = answer(&f, &run_id, "approve", "{\"decision\":\"reject\"}");
+    assert_eq!(rejected.status, 200, "{}", rejected.body);
+    wait_for_status(&f, &run_id, "halted");
+    // The run ended and its log is lost, as a crash between the state and the log leaves it, and the copy is gone.
+    let folder = f.project.path().join(".konductor/runs").join(&run_id);
+    fs::remove_file(folder.join("events.jsonl")).unwrap();
+    fs::remove_file(kept_copy(&f, &run_id)).unwrap();
+    let events = call(&f, "GET", &format!("/api/runs/{run_id}/events"), None).json();
+    let of_gate: Vec<Json> = events
+        .get("events")
+        .and_then(Json::as_array)
+        .unwrap()
+        .iter()
+        .filter(|event| text_of(event, "stage").as_deref() == Some("approve"))
+        .cloned()
+        .collect();
+    assert!(!of_gate.is_empty());
+    // A gate logs `waiting`, `passed` or `blocked` and never `running`.
+    assert!(
+        of_gate
+            .iter()
+            .all(|event| text_of(event, "status").as_deref() != Some("running")),
+        "{of_gate:?}"
+    );
+}

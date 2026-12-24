@@ -143,7 +143,7 @@ test('says the form is not available when the server could not check the workflo
   await canvas.stageCard('review').click();
 
   await expect(page.getByTestId('run-gate-unverified')).toContainText(
-    'Waiting for a person. The form is not available',
+    'The form is not available',
   );
   await expect(page.getByTestId('run-gate-approve')).toHaveCount(0);
   await expect(page.getByTestId('run-gate-reject')).toHaveCount(0);
