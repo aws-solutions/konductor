@@ -1596,8 +1596,9 @@ and `with` report `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 7k raises the c
 and the canvas control reach a user in the same release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
 crate, and the adapters and CLI crates forward it. With the feature on, the build slice is 7 and the skipped slices are
 3b and 6, because no engine code or canvas control serves the keys of slice 6. If slice 6 ships first, the list holds 3b
-only, and 7a leaves it so. The stub reads the build slice from the environment in its test harness only, with `STUB_BUILD=7`, the
-  setting that the slice 4 and 5 text above calls `KONDUCTOR_BUILD_SLICE`. Tests, demos and CI jobs of 7a to 7j
+only, and 7a leaves it so. The stub has no build setting at the #736 head: its build is the constant `BUILD_SLICE` in
+  `workflow-canvas/stub-api/core/keys.ts`. 7b adds the setting `STUB_BUILD`, read only by its test harness, with the
+  name that `workflow-canvas/stub-api/build.ts` gave it in slices 4 and 5. Tests, demos and CI jobs of 7a to 7j
 build with the feature, and the release-binary test asserts the released slice (5, or 6 if slice 6 ships first) until 7k.
 
 **Step size.** Each step changes one layer: the engine (the core and adapters crates and the `flow` commands), the
@@ -1749,9 +1750,9 @@ for the number of rules or tests in its row.
   `run`, the two `with` rows in `stub-api/core/keys.ts` and, for the drift test, in the key table of
   `workflow-canvas/api/openapi.yaml` (the slice 7 row of its reserved-keys table stays the stage kind `stages[].uses`
   until 7g moves it, so the drift test counts each key once), and the four diagnostic codes, under one
-  contract minor version, and the skipped list of the stub (`3b`, and 6 when slice 6 has not shipped) when the
-  build parameter is 7. It adds a resolver over the project store, then the user store, then the Library. The corpus
-  test runs every case of `corpus-uses` against the stub loader. The build parameter is read only by its test harness. `workflow-canvas/stub-api/core/keys.test.ts` gets the `with` row and the skip list.
+  contract minor version, and the skipped list of the stub (`3b`, and 6 when slice 6 has not shipped) when
+  `STUB_BUILD` is 7. It adds a resolver over the project store, then the user store, then the Library. The corpus
+  test runs every case of `corpus-uses` against the stub loader. `STUB_BUILD` is read only by its test harness. `workflow-canvas/stub-api/core/keys.test.ts` gets the `with` row and the skip list.
 - **Needs:** 7a3.
 - **Tests:** the stub validator suite, the drift test, `npm run api:lint` and the shared conformance files against both
   loaders.
