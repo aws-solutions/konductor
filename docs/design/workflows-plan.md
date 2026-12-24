@@ -1938,7 +1938,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   records the `scope` and `workflow_hash` of the used workflow; a parent and a child that pass, with the `with` value and
   a pass-through param in the child's prompt; a grandchild that passes; a `with` reference to a parent param that has no
   value, which gives the child the empty string over its default; a used workflow edited during the run, and a prompt
-  file of it edited during the run, which leave the child on the loaded bytes; the stage's `outcome`, which the child's
+  file of it edited during the run, which leave the child on the loaded bytes; a grandchild workflow and its prompt
+  file edited during the run, which leave the grandchild on the loaded bytes; the stage's `outcome`, which the child's
   prompts do not hold; two used workflows with a stage of one name, which take two script entries; every functional test
   asserts that the sessions started are at most the worst case.
 - **Demo:** a test runs `ship-feature` on the fake harness and leaves two runs in `.konductor/runs/`.
