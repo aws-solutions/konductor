@@ -1336,8 +1336,7 @@ stages:
   one (`STAGE_KIND_AMBIGUOUS`). A value that is not a string is `WRONG_TYPE`. A string that is neither a name nor
   `library/` and a name is `INVALID_NAME`.
 - **Keys a `uses` stage takes.** `name`, `uses`, `with`, `outcome`, `outputs`, `done_when` and the loop keys. The `outcome` is shown with the stage in
-  the canvas and is not passed to the child. The runner knows whether a child's `CHECK_FAILED` came from a check that could not
-  start from the child run's own end in the process, which its state does not record. The stage
+  the canvas and is not passed to the child. The stage
   starts no session of its own, so `prompt`, `prompt_file` and `typed_input` are `INVALID_VALUE` at the key's value. `with`
   on a stage that has no `uses` is `INVALID_VALUE` at its value. `outputs` and `done_when` follow the rules of an agent
   stage: the evidence rule of [Stage result](#stage-result) holds for the declared outputs, and the `done_when` checks of
@@ -1348,7 +1347,8 @@ stages:
   no character of Unicode category Cc or Cf (a longer text is a file that the child reads), or else `INVALID_VALUE`, at the value. A value is read as
   a template with the reference pattern and the escape of [Stage prompts](#stage-prompts), and is either text with no
   reference or exactly one reference, `{run.<param>}` or `{<stage>.<output>}` of an earlier stage. A value with text
-  around a reference is `INVALID_VALUE`, and an unknown reference, a later one and one to an output of this stage are `INVALID_VALUE` at the reference. A reference renders as the param's value or the output's path, never a file's content, so text that an agent
+  around a reference is `INVALID_VALUE` at the value, and an unknown reference, a later one and one to an output of this stage are `INVALID_VALUE` at the reference. A reference renders as the param's value, the empty string when the parent has none, or the output's path, never a
+  file's content, so text that an agent
   wrote cannot become a param.
 - **The child's params.** A child's goal is the parent's goal. A param of the used workflow that has the name of a param
   the parent declares takes the value the parent has for it, given or by its default. A parent param with neither passes nothing, and the
@@ -1357,7 +1357,8 @@ stages:
   parent param that is `required` or has a default is `INVALID_VALUE` at the `uses` value, and the message names it.
 - **Where a name resolves.** A bare name resolves as in [Where workflows live](#where-workflows-live), from the place of
   the file that holds the stage and then farther from the project. A project file reaches project, user and shipped
-  workflows. A user file reaches user and shipped workflows. A shipped workflow reaches shipped workflows only. The
+  workflows. A user file reaches user and shipped workflows. A shipped workflow reaches shipped workflows only, and writes each `uses` value as `library/<name>`: a bare name there
+  is `USES_TARGET_MISSING`, so a copy of it never binds a file of a repository. The
   `checkWorkflow` operation checks a text at the place of the session's root workflow. A nearer file that the file rules
   treat as not there, beside a shipped workflow of that name, is `USES_TARGET_MISSING` at the `uses` value, and the
   message says to fix the file or write `library/<name>` (D104).
@@ -1372,7 +1373,7 @@ stages:
   `USES_TARGET_INVALID`. It counts 1 in the worst case, and the `with` key rule (a param of the used workflow, not
   `goal`) and the param rule above are not checked for it. The shape, value and reference rules of `with` still are. A chain A to B to C to D is clean, and A to B to C to D to E is `USES_TOO_DEEP` at the `uses` value of A's stage.
 - **Cycles and depth.** A `uses` stage whose used workflow reaches, through `uses`, a workflow already on the chain from
-  the file that is checked (that file and the used workflow included) is `USES_CYCLE`, at its `uses` value, and reports nothing else. The
+  the file that is checked (that file and the used workflow included) is `USES_CYCLE`, at its `uses` value, and reports no other `USES_` code. The
   used workflow is not checked further, and the stage counts 1 in the worst case. A workflow is told apart by its place
   and name. A chain of `uses` has at most 3 levels below the workflow that is run, so a stage whose used workflow
   already has a chain of 3 below it is `USES_TOO_DEEP`, at its `uses` value.
@@ -1398,7 +1399,9 @@ The runner runs a `uses` stage like this:
 3. When the child run ends `passed`, the stage checks its declared outputs and runs its `done_when` checks, and passes or
    blocks as any stage does. When it ends `halted`, the stage is `blocked` with the reason the table gives (D146), and a run halts as
    any run with a blocked stage does. The `detail` is `Child <name> ended with <reason> at stage <stage>.`, where
-   `<reason>` and `<stage>` are those of the blocked stage that sets the reason.
+   `<name>` is the `uses` value as written, and `<reason>` and `<stage>` are those of the blocked stage that sets the
+   reason. The runner tells a check that could not start from one that ran by how the child run ended in this process,
+   at every level of the tree, because the state does not record it.
 
 | Blocked stages of the child run                                                                  | The `uses` stage is blocked with | `on_fail` repeats it |
 | ------------------------------------------------------------------------------------------------ | -------------------------------- | -------------------- |
@@ -1415,10 +1418,12 @@ A repeat of a `uses` stage starts another child run from its first stage, and th
   ends. A waiting `uses` stage carries `answer_open` false and no form fields, and `answerStage` on it answers 409
   `gate_unverified`. A person answers a child's gate at the terminal prompt of `flow run`, which names the stage as `<stage>/<child stage>`, or through the canvas route, by the child run's id and its stage name.
   A `flow run` of a workflow whose used workflows hold a gate, with no terminal to ask at, exits 64 before it starts
-  anything, and the message names the first gate with its path, as `check/approve`. The fake harness is exempt, as for a gate.
+  anything, and the message names the first gate with its path, as `<stage>/<gate>`. The fake harness is exempt, as for a gate.
 - **Refusals at the start.** Every refusal that a run makes before it starts a stage (an agent that is not installed, a
-  tool configuration file that cannot be read, a prompt or a param over its limit) applies to every workflow the run
+  tool configuration file that cannot be read, a prompt or a param over its limit, a required param with no value) applies to every workflow the run
   reaches, with the params each child run would get, so no session is spent on a run that a later child would refuse.
+- **A child run that cannot be made.** If its folder, `workflow.yml` or `params.json` cannot be written, the `uses` stage
+  is `blocked` with `SESSION_FAILED` and no child stage starts.
 - **Time.** The 30 minute stage limit applies to each session of the child run. The checks of a run and of all its child
   runs share the one hour of [Limits](#limits), counted from the start of the run at the top and not counting the time a
   gate waits.
@@ -1441,8 +1446,8 @@ child. Its `workflow_hash` and `scope` are those of its own file.
   `stage_state` event with the `wait_ends_at` of the gate. The stage keeps `wait_ends_at` once it has waited, until a
   loop reset clears it, as a gate does. A replay adds the `waiting` or `running` event that the state is ahead of.
 - **The lock.** The workspace lock names the run at the top. A run is live when the lock names it or an ancestor of it,
-  so every rule of [Run, stage and check states](#run-stage-and-check-states) that asks whose lock it is reads a child run as
-  held by the run at the top. Starting a child run takes no lock.
+  so every rule of [Run, stage and check states](#run-stage-and-check-states) and of [Stopping a run](#stopping-a-run)
+  that asks whose lock it is reads a child run as held by the run at the top. Starting a child run takes no lock.
 - **A dead owner.** A reader that settles a run whose owner is dead settles each of its `running` or `waiting` child runs
   first, deepest first, by the same rules, and then the run. A `uses` stage that was `running` or `waiting` is `blocked`
   with `SESSION_FAILED`, as any stage is, and the sweep ends the session groups that the child runs recorded.
@@ -1490,7 +1495,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   place), writes `library/<name>` for a Library entry, and shows the used workflow's
   outcome, its stage count and its params. A param of the used workflow has a row for its `with` value, and a param the
   parent also declares says that it passes through. A row left empty writes no entry, and a stage with no entry writes no `with`.
-  Changing the kind asks first, as for a gate, and clears the keys the other kind takes. The `on_fail` choice offers no
+  Changing the kind asks first, as for a gate, and clears the keys that the chosen kind does not take. The `on_fail` choice offers no
   target whose body holds a Workflow stage that reaches a `human_input` stage.
 - The graph draws a Workflow stage with a stacked-layers mark, the used workflow's name, its outcome and `<n> stages`. The
   node's Open action opens the used workflow: a Library name in the Library preview, and a project or user name as the
@@ -1499,7 +1504,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   a line that names the parent run and stage and a way back. While the child run waits, the `uses` stage reads
   `waiting` and says that the answer is asked at the child run, and the link goes there. A stage blocked with
   `CHILD_FAILED` shows one plain sentence and its `detail`.
-- The canvas API contract takes the next minor version. It carries:
+- The canvas API contract takes two minor versions, the first for the keys and the four codes and the second for the
+  rest. It carries:
   - the keys `uses` and `with` on the stage, and the stage kind `uses` in `StageKind`;
   - the `stage_fields` entry of `uses`, with `name`, `uses` of type `name` with a pattern that also allows a `library/` prefix, and `outcome`, and `with`
     left to the `used` view, sent only by a server whose build reads slice 7;
@@ -1515,8 +1521,9 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     opens it through `child_run`;
   - every passage of the contract that states the rules below, amended to match: a stage is `passed` before the one that
     is `running`, `waiting` or `blocked`, a run is `waiting` while a stage waits, the replay of events into the state of
-    `getRun`, the stop and dead-owner rules, `listRuns` and the slice 7 row of the reserved-keys table.
-- **Older programs.** A program from before the version reads a run whose state holds `CHILD_FAILED` as unreadable, as it
+    `getRun`, the stop and dead-owner rules, `listRuns`, the 409 description of `answerStage` (a waiting `uses` stage is
+    `gate_unverified`) and the slice 7 row of the reserved-keys table.
+- **Older programs.** A program from before the second version reads a run whose state holds `CHILD_FAILED` as unreadable, as it
   does for `STOPPED` (contract 1.17.13), and it ignores `parent` and `child_run`. A client reads `kind` first, because a
   `uses` stage has no `agent`. Versions are not mixed on one workspace while a run that holds a child run exists.
 
