@@ -567,7 +567,7 @@ keys. A key is added to the engine and the canvas in one change with such a test
 ## Trust
 
 A project workflow runs only after the user confirms it, once per workflow (D14). User and shipped workflows need no
-trust, unless the repo carries tool configuration files (see below) or the workflow has a `run` check or a stage with `typed_input: true`. A workflow with
+trust, unless the repo carries tool configuration files (see below) or the workflow, or a workflow it reaches through `uses`, has a `run` check or a stage with `typed_input: true`. A workflow with
 at least one `run` check needs confirmation in every scope, shipped included, because the check starts a program of the
 repo with the user's rights. The summary lists each argv whole, never cut, and the hash covers the commands (D109, D121). Other content that
 comes from the Konductor binary is not a trust question. Content written by a model or taken from a repository is not
@@ -748,7 +748,7 @@ change between the scan and the start of the harness is not seen (D68).
 of a repo, a script from a checkout the user does not trust) can grant trust that way, and can edit `trust.json`, which
 has only its file mode (D68).
 `flow trust --revoke <name>` removes the record. `flow trust <name>` on a user or shipped workflow that has no `run`
-check, in a repo without tool configuration files, prints that no trust is needed, exits 0 and writes no record.
+check and reaches none through `uses`, in a repo without tool configuration files, prints that no trust is needed, exits 0 and writes no record.
 
 **Canvas.** No call of the canvas contract grants trust or moves a record. A person can confirm in the terminal of
 `flow view` (D135), which asks when a Run needs it and has a terminal, and the page cannot answer that question. One
@@ -1339,7 +1339,8 @@ stages:
   `library/` and a name is `INVALID_NAME`.
 - **Keys a `uses` stage takes.** `name`, `uses`, `with`, `outcome`, `outputs`, `done_when` and the loop keys. The `outcome` is shown with the stage in
   the canvas and is not passed to the child. The stage
-  starts no session of its own, so `prompt`, `prompt_file` and `typed_input` are `INVALID_VALUE` at the key's value. `with`
+  starts no session of its own, so `prompt`, `prompt_file`, `typed_input` and any other stage key that this build reads
+  are `INVALID_VALUE` at the key's value, except a second stage-kind key, which is only `STAGE_KIND_AMBIGUOUS`. `with`
   on a stage that has no `uses` is `INVALID_VALUE` at its value. `outputs` and `done_when` follow the rules of an agent
   stage: the evidence rule of [Stage result](#stage-result) holds for the declared outputs, and the `done_when` checks of
   this file run after the child run passes.
@@ -1365,7 +1366,8 @@ stages:
   parent param that is `required` or has a default is `INVALID_VALUE` at the `uses` value, and the message names it.
 - **Where a name resolves.** A bare name resolves as in [Where workflows live](#where-workflows-live), from the place of
   the file that holds the stage and then farther from the project. A project file reaches project, user and shipped
-  workflows. A user file reaches user and shipped workflows. A shipped workflow reaches shipped workflows only, and writes each `uses` value as `library/<name>`: a bare name there
+  workflows. A user file reaches user and shipped workflows. A file given to `flow check` or `flow show` by path
+  resolves as a file of the place whose folder holds it, and as a project file otherwise. A shipped workflow reaches shipped workflows only, and writes each `uses` value as `library/<name>`: a bare name there
   is `USES_TARGET_MISSING`, so a copy of it never binds a file of a repository. `library/<name>` is always the shipped
   one. So a workflow outside a repository never runs a file of the repository, which has no trust of its own (D145).
 - **Which file a name finds.** A nearer file that the file rules treat as not there is passed over, as in D104:
@@ -1383,7 +1385,7 @@ stages:
   checked once.
 - **One `USES_` code for a stage.** A stage reports `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else
   `USES_TARGET_INVALID`. A stage with a `USES_` code counts 1 in the worst case, and the `with` key rule (a param of the used workflow, not
-  `goal`) the param rule above and the `human_input` reach rule are not checked for it. The shape, value and reference rules of `with` still are. A chain A to B to C to D is clean, and A to B to C to D to E is `USES_TOO_DEEP` at the `uses` value of A's stage.
+  `goal`), the param rule above and the `human_input` reach rule are not checked for it. The shape, value and reference rules of `with` still are. A chain A to B to C to D is clean, and A to B to C to D to E is `USES_TOO_DEEP` at the `uses` value of A's stage.
 - **Cycles and depth.** A `uses` stage whose used workflow reaches, through `uses`, a workflow already on the chain from
   the file that is checked (that file and the used workflow included) is `USES_CYCLE`, at its `uses` value, and reports no other `USES_` code. The
   used workflow is not checked further, and the stage counts 1 in the worst case. A workflow is told apart by its place
@@ -1407,7 +1409,7 @@ The runner runs a `uses` stage like this:
    write and `running` event. A repeat reserves another id, so the `running` event of each pass carries its own child run.
 2. It starts that **child run** of the used workflow, under the workspace lock that the run holds. The child run has its
    own run id, its own folder and its own state, and the harness and the goal of the parent. Every rule of a run holds in the child run: its loops, its
-   gates, its `done_when` checks, the limits of [Limits](#limits) and the exit codes of its stages.
+   gates, its `done_when` checks, and the limits of [Limits](#limits).
 3. When the child run ends `passed`, the stage checks its declared outputs and runs its `done_when` checks, and passes or
    blocks as any stage does. When it ends `halted`, the stage is `blocked` with the reason the table gives (D146), and a run halts as
    any run with a blocked stage does. The `detail` is `Child <name> ended with <reason> at stage <stage>.`, where
@@ -1477,8 +1479,8 @@ child. Its `workflow_hash` and `scope` are those of its own file.
   in the workspace as after any stage that did not pass. The used workflows are read again from their places, checked and
   covered by the trust check of the resume, and a change to one is not `workflow_changed`, which is about the file of
   the old run. A kept `uses` stage points to the child run of the old run, whose `parent` names the old run. A child
-  run's id is never resumed on its own: `resumeRun`
-  answers 409 `cannot_resume` with the reason `child_run`, and no command of the terminal resumes a run.
+  run's id is never resumed on its own: `resumeRun` answers 409 `cannot_resume` with the reason `child_run`, checked
+  after the run is found (404) and before the state of the run, and no command of the terminal resumes a run.
 - **Verify.** `flow verify <run-id>` runs the checks in `intent.accept` of the workflow of that run, and only those. It
   does not run the checks of a used workflow again. A child run's id is a run of the used workflow, so `flow verify` on it
   runs that workflow's checks, and applies the trust rules of that file, by its own hash.
@@ -1538,7 +1540,9 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     opens it through `child_run`;
   - every passage of the contract that states the rules below, amended to match: a stage is `passed` before the one that
     is `running`, `waiting` or `blocked`, a run is `waiting` while a stage waits, the replay of events into the state of
-    `getRun`, the stop and dead-owner rules, `listRuns`, the 409 description of `answerStage` (a waiting `uses` stage is
+    `getRun`, the stop and dead-owner rules, `listRuns`, the `RunStage` rule that a waiting stage not of kind
+    `unknown` has `instruction` (a waiting `uses` stage has none), the descriptions of `answer_open` and `wait_ends_at`,
+    the 409 description of `answerStage` (a waiting `uses` stage is
     `gate_unverified`) and the slice 7 row of the reserved-keys table.
 - **Older programs.** A program from before the second version reads a run whose state holds `CHILD_FAILED` as unreadable, as it
   does for `STOPPED` (contract 1.17.13), and it ignores `parent` and `child_run`. A client reads `kind` first, because a
@@ -1571,7 +1575,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
 | `USES_TARGET_INVALID` | diagnostic   | The used workflow has an error diagnostic                                       |
 | `USES_CYCLE`          | diagnostic   | A chain of `uses` from the checked file returns to a workflow on it      |
 | `USES_TOO_DEEP`       | diagnostic   | A chain of `uses` has more than 3 levels below the workflow that is run |
-| `CHILD_FAILED`        | stage reason | The child run halted, no blocked stage of it has a reason that halts at once, and the first has a reason that a loop repeats |
+| `CHILD_FAILED`        | stage reason | The child run halted, no blocked stage of it has a reason that halts at once, and the first has a reason that a loop repeats, or `LOOP_EXHAUSTED` |
 
 Reuse adds no exit code. A halted run, a child run's failure included, exits 1.
 
@@ -1608,7 +1612,7 @@ diagnostics under [Loop codes](#loop-codes). `CHILD_FAILED` is a stage reason, l
 
 All commands are under `konductor flow`. A command marked as needing [trust](#trust) runs a project workflow only once
 it is trusted: on a terminal it asks, and without one it exits 77. User and shipped workflows need no trust, unless the
-repo carries tool configuration files or the workflow has a `run` check. These are
+repo carries tool configuration files or the workflow, or a workflow it reaches through `uses`, has a `run` check. These are
 the first-release rules until the runner's design decides ([deferred](#deferred-to-a-later-slice)).
 
 | Command                                                                                                        | Purpose                                                      | Needs trust |
