@@ -951,7 +951,8 @@ as `[]`.
 
 - `iteration`: the number of the current or last pass, from 1.
 - `passes`: the earlier passes of that stage, oldest first, each `{ iteration, status, reason, detail }`. `reason` and
-  `detail` are `null` for a pass that passed. A stage with no earlier pass leaves the list out. The list holds at most 19 entries.
+  `detail` are `null` for a pass that passed. A stage with no earlier pass leaves the list out.
+  The list holds at most 19 entries.
 
 A check keeps the states of [Run, stage and check states](#run-stage-and-check-states), and changes state only when it
 runs. A check state is that of the last time the check ran, which may be an earlier pass: a failed run makes it
