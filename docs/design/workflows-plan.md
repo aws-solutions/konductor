@@ -2041,7 +2041,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Needs:** 7e5.
 - **Tests:** a resume that keeps a `uses` stage and one that runs it again, with the old child run untouched; a resume
   of a child run's id refused with the reason `child_run`; `flow verify` of the parent runs its own checks only, and
-  of a child run's id runs the used workflow's checks; a used workflow edited between the run and the resume, which is read again, asks the trust question and is not `workflow_changed`; a trust record that is unchanged; `flow verify` of a child run's id that asks the trust question for its own file, and checks the
+  of a child run's id runs the used workflow's checks; `flow verify` of a parent whose used workflow was edited, which
+  asks the trust question again, and of one whose used workflow is broken, which exits 65; a used workflow edited between the run and the resume, which is read again, asks the trust question and is not `workflow_changed`; a trust record that is unchanged; `flow verify` of a child run's id that asks the trust question for its own file, and checks the
   record of its `scope` and name when a project file and a user file share that name.
   A resume that keeps a `uses` stage that waited, which gets no `wait_ends_at` and no `waiting` event; a used
   workflow broken between run and resume, which refuses the resume with its diagnostic.
@@ -2052,7 +2053,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Adds:** the next contract minor version with the workflow-document passages listed in the spec's Reuse canvas
   section: the move of `stages[].uses` from the reserved-keys table to a key-table row of slice 7, with reserved row 7
   dropped, `scope` on a workflow document, the `used` map beside the view, the `Stage` properties `uses` and `with`
-  with the `kind: uses` branch of `Stage` and its amended description, and the stage kind `uses` and its
+  with the `kind: uses` branch of `Stage` and its amended description, the `StageFields` description of which kinds a
+  server sends, the Trust passage and the `trusted` description, and the stage kind `uses` and its
   `stage_fields` entry, in the schema and in the `getWorkflow` example. The `used` view is
   `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, with `params` leaving out `goal`, and the
   `stage_fields` entry of `uses` has `name`, `uses` of type `name`, required, with the pattern of the spec and
@@ -2072,7 +2074,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Tests:** `npm run api:lint`, the `openapi.test.ts` cases for `StageKind` with `uses`, for the version paragraph and
   `info.version` and for a key listed once, the stub's `workflow.test.ts` and `ui-wire.test.ts` and the engine's `workflow.rs` with the
   filter above, the drift
-  test, and schema cases for each field above, `stages[].uses` as a key-table row and no reserved row 7, and a `uses`
+  test, `openapi.test.ts` cases for the amended `StageFields` description, Trust passage and `trusted` description,
+  and schema cases for each field above, `stages[].uses` as a key-table row and no reserved row 7, and a `uses`
   stage that also carries `agent`, which the `kind: uses` branch refuses.
 - **Demo:** the contract validates a workflow document with a `uses` stage, its `used` map and its `scope`.
 

@@ -1521,7 +1521,8 @@ child. Its `workflow_hash` and `scope` are those of its own file.
 - **Verify.** `flow verify <run-id>` runs the checks in `intent.accept` of the workflow of that run, and only those. It
   does not run the checks of a used workflow again. A child run's id is a run of the used workflow, so `flow verify` on it
   runs that workflow's checks, and applies the trust rules of that file, by its own hash, with the record that `flow run` of that workflow would
-  use: the one of its `scope` and name.
+  use: the one of its `scope` and name. The load and trust check of `flow verify` read the used workflows, so an edit to
+  one asks the trust question again and a broken one exits 65.
 - **Trust.** The trust hash covers the workflows a file reaches:
   - **Frames.** After the `p` frames of [Trust](#trust) and before the `c` frames, one frame of kind `u` for each used
     workflow, at any depth. The path is `project/<name>`, `user/<name>` or `library/<name>` for the place where the
@@ -1606,15 +1607,15 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     opens it through `child_run`;
   - `GET /api/runs/{id}/workflow` of a child run serving the child's kept `workflow.yml`, with `changed` computed
     against the child's own `workflow_hash`, by its `scope` and name;
-  - every passage of the contract that states the rules below, amended to match: a stage is `passed` before the one that
-    is `running`, `waiting` or `blocked`, a run is `waiting` while a stage waits, the replay of events into the state of
-    `getRun`, the stop and dead-owner rules, `listRuns`, the `RunStage` rule that a waiting stage not of kind
-    `unknown` has `instruction` (a waiting `uses` stage has none), the descriptions of `answer_open` and `wait_ends_at`,
-    the `StageFields` description of which kinds a server sends,
-    the order of the checks of `resumeRun`, where the check of the kept workflow reads the used workflows again and
-    answers 422 `invalid_workflow`, the 409 description of `answerStage` (a waiting `uses` stage is
-    `gate_unverified`), the Trust passage (an edit to a used workflow ends the trust of every root that reaches it)
-    and the slice 7 row of the reserved-keys table.
+  - every passage of the contract that states the rules below, amended to match. In the second version: the
+    `StageFields` description of which kinds a server sends, the Trust passage and the `trusted` description (an edit
+    to a used workflow ends the trust of every root that reaches it), and the slice 7 row of the reserved-keys table. In
+    the third version: a stage is `passed` before the one that is `running`, `waiting` or `blocked`, a run is `waiting`
+    while a stage waits, the replay of events into the state of `getRun`, the stop and dead-owner rules, `listRuns`, the
+    `RunStage` rule that a waiting stage not of kind `unknown` has `instruction` (a waiting `uses` stage has none), the
+    descriptions of `answer_open` and `wait_ends_at`, the order of the checks of `resumeRun`, where the check of the kept
+    workflow reads the used workflows again and answers 422 `invalid_workflow`, and the 409 description of
+    `answerStage` (a waiting `uses` stage is `gate_unverified`).
 - **Older programs.** A program from before the third version reads a run whose state holds `CHILD_FAILED` as unreadable, as it
   does for `STOPPED` (contract 1.17.13), and it ignores `parent` and `child_run`. A client reads `kind` first, because a
   `uses` stage has no `agent`. Versions are not mixed on one workspace while a run that holds a child run exists.
