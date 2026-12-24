@@ -74,9 +74,10 @@ Claude native files. Those exports are slice 14.
 | 7e6  | `flow run` of a workflow that uses another                                         | Run `ship-feature` from the terminal                                                                    | 7e5                                  |
 | 7f   | Resume and verify                                                                  | Resume a run and start the used workflow again                                                          | 7e5                                  |
 | 7g   | The contract                                                                       | Validate a fixture child run against the contract                                                       | 7b, 7c                               |
-| 7g2  | The stub run model                                                                 | Read a child run on the stub                                                                            | 7g                                   |
+| 7g2  | The stub reads child runs                                                          | Read a fixture child run on the stub                                                                    | 7g                                   |
+| 7g3  | The stub runs and acts on child runs                                               | Answer a gate of a child run by its id on the stub                                                      | 7g2                                  |
 | 7h   | The real server reads child runs                                                   | Read a child run from `flow view`                                                                       | 7f, 7g2                              |
-| 7h2  | The real server acts on child runs                                                 | Answer and stop a child run by its id from `flow view`                                                  | 7h                                   |
+| 7h2  | The real server acts on child runs                                                 | Answer and stop a child run by its id from `flow view`                                                  | 7g3, 7h                              |
 | 7i   | Designer controls and the graph node                                               | Draw a stage that uses a workflow in the canvas                                                         | 7g, 7h                               |
 | 7j   | The run view                                                                       | Follow a stage into its child run in the canvas                                                         | 7g, 7h2                              |
 | 7k   | Release                                                                            | Run one workflow from a stage of another                                                                | 7e6, 7i, 7j                          |
@@ -153,8 +154,9 @@ flowchart LR
     s7e5 --> s7f["7f"]
     s7b & s7c --> s7g["7g"]
     s7g --> s7g2["7g2"]
+    s7g2 --> s7g3["7g3"]
     s7f & s7g2 --> s7h["7h"]
-    s7h --> s7h2["7h2"]
+    s7g3 & s7h --> s7h2["7h2"]
     s7g & s7h --> s7i["7i"]
     s7g & s7h2 --> s7j["7j"]
     s7e6 & s7i & s7j --> s7k["7k"]
@@ -224,9 +226,10 @@ flowchart LR
 | 7e6  | 7e5                                  | The refusal on `flow run` lifts once a tree can run, wait and stop.                                                                                            |
 | 7f   | 7e5                                  | A resume starts a child run, and a stop can end it.                                                                                                            |
 | 7g   | 7b, 7c                               | The contract and the stub carry what the checks and the state add.                                                                                             |
-| 7g2  | 7g                                   | The stub serves the run model that the contract defines.                                                                                                       |
+| 7g2  | 7g                                   | The stub serves the fields that the contract defines.                                                                                                          |
+| 7g3  | 7g2                                  | Runs and actions need the read side.                                                                                                                           |
 | 7h   | 7f, 7g2                              | The server serves the runs and the contract.                                                                                                                   |
-| 7h2  | 7h                                   | Actions by a child run's id need the server to read child runs.                                                                                                |
+| 7h2  | 7g3, 7h                              | Actions by a child run's id need the server to read child runs and the stub cases of 7g3.                                                                      |
 | 7i   | 7g, 7h                               | The Designer reads the `used` view that the server gives.                                                                                                      |
 | 7j   | 7g, 7h2                              | The run view reads a child run from the real server.                                                                                                           |
 | 7k   | 7e6, 7i, 7j                          | The constant moves once, when the engine and the canvas honor the keys (D13).                                                                                  |
@@ -1584,13 +1587,13 @@ the release-binary test asserts slice 4 until 5n.
 ## Slice 7: Reuse
 
 A stage can run another workflow as a child run. The rules are in the [spec](workflows-spec.md#reuse-slice-7). The
-slice has twenty-two steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
+slice has twenty-three steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
 and `with` report `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 7k raises the constant in the engine
 (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine key
 and the canvas control reach a user in the same release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
 crate, and the adapters and CLI crates forward it. With the feature on, the build slice is 7 and the skipped slices are
 3b and 6, because no engine code or canvas control serves the keys of slice 6. If slice 6 ships first, the list holds 3b
-only, and 7a leaves it so. The stub reads `STUB_BUILD=7` in its test harness only, the name 5n removed for slice 5. Tests, demos and CI jobs of 7a to 7j
+only, and 7a leaves it so. The stub reads `STUB_BUILD=7` in its test harness only, the name that slice 5 used. Tests, demos and CI jobs of 7a to 7j
 build with the feature, and the release-binary test asserts the released slice (5, or 6 if slice 6 ships first) until 7k.
 
 **Step size.** Each step changes one layer: the engine (the core and adapters crates and the `flow` commands), the
@@ -1621,7 +1624,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | 7e6  | engine         | What a used workflow does: console, the terminal and the exit 64 of a reached gate            |
 | 7f   | engine         | Resume, verify and trust: resume, verify                                                      |
 | 7g   | contract       | Reuse canvas: the contract list                                                               |
-| 7g2  | stub           | Reuse canvas: the contract list, served by the stub                                           |
+| 7g2  | stub           | Reuse canvas: the contract list, read side, served by the stub                                |
+| 7g3  | stub           | Reuse canvas: the contract list, runs and actions by a child run's id, served by the stub     |
 | 7h   | server         | Reuse canvas: the contract list, read side, served by the real server                         |
 | 7h2  | server         | Reuse canvas: the contract list, actions by a child run's id, served by the real server       |
 | 7i   | canvas         | Reuse canvas: the Designer and the graph                                                      |
@@ -1644,7 +1648,7 @@ for the number of rules or tests in its row.
   minor versions, one in 7b and one in 7g.
 - **Not doing:** `extends` and layers (slice 8); `for_each` and conditions on a `uses` stage, an advisory failure that
   the parent reads as a value, and a budget for a tree (slice 12); a `uses` stage inside a parallel stage (slice 6
-  decides); calling the adversarial review from `library/k-code-review-workflow`, whose Step 6 stays out until a later
+  decides, and until it does, `parallel` on a `uses` stage is refused as any other stage key); calling the adversarial review from `library/k-code-review-workflow`, whose Step 6 stays out until a later
   port decides what the call passes (slice 11b); outputs of a used workflow named by the parent in a reference (the parent declares the `outputs` it needs);
   editing a used workflow in place from the parent's canvas; a resume that continues a child run.
 
@@ -1657,8 +1661,9 @@ for the number of rules or tests in its row.
   output (`flow show` prints `uses` and `with` and does not expand the used workflow). `stage_prompt` lists a `uses`
   stage as `name (uses <target>)`, with golden cases for it in `<earlier>` and `<later>`. `flow run` of a file with a
   `uses` stage exits 64, `startRun` answers 422 `not_available` (the code of a planned Library row, reused for a `uses`
-  file until 7h lifts the refusal, checked after `invalid_workflow`), and the real server's workflow routes refuse a
-  `uses` file the same way, with the message "this build does not run used workflows here". This is one behavior, a
+  file until 7h lifts the refusal, checked after `invalid_workflow`), and the real server's workflow routes
+  (`getWorkflow`, `checkWorkflow` and `saveWorkflow`) refuse a `uses` file the same way, a preview-only answer outside
+  the contract, with the message "this build does not run used workflows here". This is one behavior, a
   `uses` file that checks and is refused at run, as 5a was for gates. The cases of
   `workflow-engine/core/tests/codes.rs` and `cli/konductor-rs/tests/flow_e2e.rs` that use `uses` as an unsupported key
   move to `run` for the stage-kind cases (a case that lists `run` beside `uses` drops `uses`) and to `runner_options`
@@ -1671,7 +1676,7 @@ for the number of rules or tests in its row.
   - stage kind: `uses` with `agent` (`STAGE_KIND_AMBIGUOUS` only), a number (`WRONG_TYPE`), `a/b`, `Library/x` and a name
     with `.yml` (`INVALID_NAME`), `library/x` and a bare name (clean);
   - keys: `prompt`, `prompt_file`, `typed_input` and, when slice 6 has shipped, `parallel` on a `uses` stage, and `with`
-    on an agent stage (`INVALID_VALUE`); `outcome`, `outputs`, `done_when` and the loop keys (clean);
+    on an agent stage and on a `human_review` stage (`INVALID_VALUE`); `outcome`, `outputs`, `done_when` and the loop keys (clean);
   - `with`: a list, a number value (`WRONG_TYPE`), a value of 4096 and of 4097 characters, a value with a line feed or a
     zero-width space, a lone reference (clean), a reference with text around it, an unknown reference, a reference to a
     later stage's output and one to this stage's own output (`INVALID_VALUE`), and a `\{` escape (clean);
@@ -1898,16 +1903,28 @@ for the number of rules or tests in its row.
   reader that treats a run with `CHILD_FAILED` as unreadable.
 - **Demo:** the contract validates a fixture run with a `child_run` and a fixture child run.
 
-### 7g2: The stub run model
+### 7g2: The stub reads child runs
+
+- **Adds:** in the stub, `scope` on a workflow document, the `used` view, the `stage_fields` entry of `uses` at build 7,
+  `parent` and `child_run` on fixture runs read through `getRun` and `getRunEvents`, a `listRuns` that leaves out child
+  runs, and the 404 `no_output` of a `uses` stage.
+- **Needs:** 7g.
+- **Tests:** the stub suite, with one case for each: `scope` on a project and a user root, a `used` view with each field
+  and one that is `null`, the `stage_fields` entry of `uses`, a fixture run whose `uses` stage has a `child_run` and the
+  child run itself, a `listRuns` that leaves out a child run, and the 404 `no_output`. The cases for the real server are
+  skipped against it, each skip naming 7h.
+- **Demo:** `curl` on the stub answers a fixture run with a `child_run` and the child run itself.
+
+### 7g3: The stub runs and acts on child runs
 
 - **Adds:** the stub run model: a `uses` stage that starts a child run, a repeat that starts another, a child that
   waits, and `stopRun`, `answerStage` and `sendStageInput` that take a child run's id.
-- **Needs:** 7g.
-- **Tests:** the stub suite, with cases for a run whose `uses` stage has a `child_run` and the child run itself, a repeat
-  that starts another child run, a waiting child answered by its id, a stop by a child run's id, the 409
-  `gate_unverified` and `answer_open` false for a waiting `uses` stage, the 404 `no_output`, and the `child_run` reason of
-  `cannot_resume` for a running child run's id, ahead of `not_halted`. The cases for the real server are skipped against it, each skip naming 7h or 7h2.
-- **Demo:** `curl` on the stub answers a run with a `child_run` and the child run itself.
+- **Needs:** 7g2.
+- **Tests:** the stub suite, with cases for a run that starts a child run, a repeat that starts another child run, a
+  waiting child answered by its id, a stop by a child run's id, the 409 `gate_unverified` and `answer_open` false for a
+  waiting `uses` stage, and the `child_run` reason of `cannot_resume` for a running child run's id, ahead of
+  `not_halted`. The cases for the real server are skipped against it, each skip naming 7h2.
+- **Demo:** `curl` on the stub answers a gate of a child run by its id.
 
 ### 7h: The real server reads child runs
 
@@ -1915,7 +1932,7 @@ for the number of rules or tests in its row.
   view and `stage_fields` entry from the core, `parent` and `child_run` in `getRun` and `getRunEvents`, the 404
   `no_output` for a `uses` stage, a `listRuns` that does not list a child run, and the place of `checkWorkflow`.
 - **Needs:** 7f, 7g2.
-- **Tests:** the read cases of the stub suite against the real server, with their skips of 7g2 removed; the 404
+- **Tests:** the cases of 7g2 against the real server, with their skips removed; the 404
   `no_output` of a `uses` stage; a `listRuns` that leaves out a child run; a `used` view that is `null` for a target the
   server cannot read, and one with each field for a used workflow that holds a gate at depth 3 (`asks_input` true,
   `params` without `goal`); `scope` on a project root and on a user root; `checkWorkflow` of an unsaved text, where a
@@ -1931,8 +1948,8 @@ for the number of rules or tests in its row.
 - **Adds:** a child run counted as started by the server that started the run at the top, `stopRun`, `answerStage` and
   `sendStageInput` by a child run's id, the 409 `gate_unverified` and `answer_open` false of a waiting `uses` stage, and
   the 409 `cannot_resume` reason `child_run`.
-- **Needs:** 7h.
-- **Tests:** the action cases of the stub suite against the real server, with the rest of the skips of 7g2 removed; a
+- **Needs:** 7g3, 7h.
+- **Tests:** the cases of 7g3 against the real server, with their skips removed; a
   child run that waits and is answered by its id; typed input sent to a child stage by its id; `answerStage` on a
   waiting `uses` stage (409 `gate_unverified`); a stop by a child run's id; an answer by a child run's id to a server
   that did not start the run at the top (403 `not_this_server`); a resume by a child run's id (409 `cannot_resume`).

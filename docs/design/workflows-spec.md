@@ -583,7 +583,7 @@ The byte layout is fixed. The hashed input is the tag `konductor-trust/1` and a 
 frame is a kind byte, the length of the path as 8 bytes (big endian), the path (UTF-8, `/` between parts), the length of
 the content as 8 bytes, and the content. The frames are the workflow (kind `w`, empty path, so the file's name and
 folder do not count), then each distinct prompt file (`p`, the path as written in the workflow) sorted by path in byte
-order, then each tool configuration file (`c`, the path relative to the git top folder) sorted by path in byte order.
+order, then the `u` and `q` frames of [Reuse](#resume-verify-and-trust-with-reuse), then each tool configuration file (`c`, the path relative to the git top folder) sorted by path in byte order.
 There is no frame for a file that cannot be read, because such a file has no hash. An unreadable prompt file is
 `INVALID_VALUE` (exit 65), and an unreadable tool configuration file refuses the run (exit 77, `tool_config_unreadable`,
 below). The hash is written as 64 lowercase hex digits. The tag changes with any change to this layout that alters the hash of a file with no `uses` stage.
@@ -1692,7 +1692,8 @@ canvas session's `harness` field reports the chosen value.
 
 `flow check` and `flow show` take `--json`. Their output is stable: keys sorted, except that a stage's `outputs` keep the order of
 the file (the stage prompt lists the files in that order), no machine paths, byte-identical for the same file whatever
-the YAML key order. The one exception is the `trust_hash` of `flow check`, which hashes the file's bytes.
+the YAML key order. The one exception is the `trust_hash` of `flow check`, which hashes the file's bytes and those of the workflows it
+reaches.
 `flow run` takes `--json` too: it prints one object when the command ends, with `run_id`, `state` and `exit_code`, or on
 a refusal the `code`.
 
