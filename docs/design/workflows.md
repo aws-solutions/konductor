@@ -82,8 +82,8 @@ stages:
 - **Used workflow** and **child run**: a workflow that a `uses` stage names, and the run of it that the stage starts.
 - **Check**: a test of the outcome in `intent.accept`. A `file` check passes when the file exists and a `run` check when
   a program exits 0. A stage can require some with `done_when`, and `flow verify` runs them.
-- **Evidence** of a stage: a valid [stage result](workflows-spec.md#stage-result) from the session and every output the
-  stage declares, created or changed during the stage. An exit status of 0 is never evidence (D8).
+- **Evidence** of a stage: a valid [stage result](workflows-spec.md#stage-result) from the session (for a `uses` stage, a
+  child run that passed) and every output the stage declares, created or changed during the stage. An exit status of 0 is never evidence (D8).
 - **Harness**: a **runner harness** is the program the runner starts for an agent stage: `kiro-cli`, `claude` or `fake`
   (tests only), the values of `flow run --harness`. An **install harness** is an agent file format that
   `konductor install --harness` installs: `kiro-cli-v2`, `kiro-v3` or `claude`. Neither appears in a workflow file.

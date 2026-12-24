@@ -179,7 +179,7 @@ Files this stage must write: <outputs>.
 
 - `<N>` counts from 1 and `<M>` is the number of stages. `<earlier>` and `<later>` list the stages before and after, in
   workflow order, as `name (agent-id)` separated by `, `, or `none`. A gate is listed as `name (human_review)` or
-  `name (human_input)`.
+  `name (human_input)`, and a `uses` stage as `name (uses <target>)`, with the target as written.
 - The line `Stage outcome: <stage-outcome>` is slice 1, with the `outcome` key. The function emits it only when the stage declares `outcome`.
   A stage with no `outcome` gets the preamble without the line, byte for byte.
 - The line `Files this stage must write: <outputs>.` is slice 2 (it comes with `outputs`). The function emits it only
@@ -576,7 +576,7 @@ trusted until the user confirms it. No setting turns trust off.
 **What the trust hash covers.** The trust hash is a SHA-256 over the bytes of the workflow file, the bytes of every
 `prompt_file` it names and the repo tool configuration files below, in a fixed order. The workflows a workflow reaches
 through `uses` are added as [Reuse](#reuse-slice-7) says. The loader hashes the same bytes it parses, and reads a prompt file once even when two stages name it,
-so a file edited after the confirmation cannot run. A change to another workflow in the repo does not change this
+so a file edited after the confirmation cannot run. A change to another workflow in the repo that this one does not reach does not change this
 workflow's hash. The hash pins the command line of each `run` check, not the code it runs.
 
 The byte layout is fixed. The hashed input is the tag `konductor-trust/1` and a newline, then one frame per file. A
@@ -861,7 +861,7 @@ stages:
 
 - **Bodies do not overlap.** Two bodies share no stage (`LOOP_OVERLAP`), so loops do not nest. Loops are checked in tail
   order, and a loop overlaps only an earlier loop that has no diagnostic. The diagnostic is at the `on_fail` of the
-  later tail, and the message names the later tail and the first earlier tail it overlaps.
+  later tail, and the message names the later tail and the first earlier tail it overlaps. A loop of a used workflow runs in its child run and is not nested in this file's body.
 - **A run has a worst case.** The worst case is the sum, over every stage, of its most passes: the `max_iterations` of
   its loop for an agent stage in a body, 0 for a gate, the worst case of its used workflow for a `uses` stage (times that
   `max_iterations` in a body, see [Reuse](#reuse-slice-7)) and 1 for any other stage. A worst case over 100 sessions is
@@ -879,7 +879,7 @@ stages:
 A stage with `on_fail` is a tail. A pass of the tail fails when the stage would be `blocked` with one of these reasons:
 `RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`, `OUTPUT_MISSING`, `OUTPUT_UNCHANGED` and `CHECK_FAILED`. Each one
 says the stage's own work missed its bar, which another pass can change. `REJECTED` of a `human_review` stage
-joins them ([Human gates](#gates-and-loops)). `SESSION_FAILED`, `TIMEOUT`, `STOPPED` and `NEEDS_PERSON`
+joins them ([Human gates](#gates-and-loops)), and so does `CHILD_FAILED` of a `uses` stage ([Reuse](#what-a-used-workflow-does)). `SESSION_FAILED`, `TIMEOUT`, `STOPPED` and `NEEDS_PERSON`
 halt the run at once with no repeat, as they do for any stage. So does a check that cannot start, such as a
 missing program, although its reason is `CHECK_FAILED`. A stage of a body that is not the tail halts the run when it is
 blocked, whatever the reason.
@@ -1346,11 +1346,10 @@ stages:
   no character of Unicode category Cc or Cf, or else `INVALID_VALUE`, at the value. A value is read as
   a template with the reference pattern and the escape of [Stage prompts](#stage-prompts), and is either text with no
   reference or exactly one reference, `{run.<param>}` or `{<stage>.<output>}` of an earlier stage. A value with text
-  around a reference is `INVALID_VALUE`, and an unknown or later reference is `INVALID_VALUE` at the reference, as in a
-  prompt. A reference renders as the param's value or the output's path, never a file's content, so text that an agent
+  around a reference is `INVALID_VALUE`, and an unknown reference, a later one and one to an output of this stage are `INVALID_VALUE` at the reference. A reference renders as the param's value or the output's path, never a file's content, so text that an agent
   wrote cannot become a param.
 - **The child's params.** A child's goal is the parent's goal. A param of the used workflow that has the name of a param
-  the parent declares, and that the parent has a value for (given, or its default), takes that value. A `with` entry wins
+  the parent declares takes the value the parent renders for it, the empty string included. A `with` entry wins
   over it. A param of the used workflow that is `required`, has no default, has no `with` entry and has no same-name
   parent param is `INVALID_VALUE` at the `uses` value, and the message names it.
 - **Where a name resolves.** A bare name resolves as in [Where workflows live](#where-workflows-live), from the place of
@@ -1363,10 +1362,11 @@ stages:
   diagnostic, the parent has `USES_TARGET_INVALID` at the `uses` value, and the message names the used workflow, the
   code of its first diagnostic and the line, and no value from it. The `with` rules and the param rule above are not
   checked for a stage that has `USES_TARGET_MISSING` or `USES_TARGET_INVALID`.
-- **Cycles and depth.** A workflow that reaches itself through `uses`, directly or by a longer chain, is `USES_CYCLE`, at
-  the `uses` value of the stage that closes it. A chain of `uses` has at most 3 levels below the workflow that is run, so
-  a stage whose used workflow already has a chain of 3 below it is `USES_TOO_DEEP`, at its `uses` value. A cycle is not
-  also reported as too deep.
+- **Cycles and depth.** A `uses` stage whose used workflow reaches, through `uses`, a workflow already on the chain from
+  the file that is checked (that file included) is `USES_CYCLE`, at its `uses` value, and reports nothing else. The
+  used workflow is not checked further, and the stage counts 1 in the worst case. A workflow is told apart by its place
+  and name. A chain of `uses` has at most 3 levels below the workflow that is run, so a stage whose used workflow
+  already has a chain of 3 below it is `USES_TOO_DEEP`, at its `uses` value.
 - **A run has a worst case, with its children.** The worst case of [Loops](#load-rules) counts a `uses` stage as the worst
   case of its used workflow: that file's own sum, its own `uses` stages included. Inside a body it is multiplied by the
   `max_iterations` of the loop, as any stage is. A `uses` stage with a target diagnostic counts 1. A total over 100
@@ -1387,14 +1387,14 @@ The runner runs a `uses` stage like this:
    as `child_run` before the child's first stage starts. Every rule of a run holds in the child run: its loops, its
    gates, its `done_when` checks, the limits of [Limits](#limits) and the exit codes of its stages.
 3. When the child run ends `passed`, the stage checks its declared outputs and runs its `done_when` checks, and passes or
-   blocks as any stage does. When it ends `halted`, the stage is `blocked` with the reason in the table. The `detail` is
-   `Child <name> ended with <reason> at stage <stage>.`, where `<reason>` and `<stage>` are those of the stage that halted
-   the child run, and a run halts as any run with a blocked stage does.
+   blocks as any stage does. When it ends `halted`, the stage is `blocked` with the reason the table gives, and a run halts as
+   any run with a blocked stage does. The `detail` is `Child <name> ended with <reason> at stage <stage>.`, where
+   `<reason>` and `<stage>` are those of the blocked stage that sets the reason.
 
-| The first blocked stage of the child run, in file order, has | The `uses` stage is blocked with | `on_fail` repeats it |
-| ------------------------------------------------------------ | -------------------------------- | -------------------- |
-| `RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`, `OUTPUT_MISSING`, `OUTPUT_UNCHANGED`, `CHECK_FAILED` for a check that ran and failed, `REJECTED` or `LOOP_EXHAUSTED` | `CHILD_FAILED` | yes |
-| `CHECK_FAILED` for a check that could not start, `SESSION_FAILED`, `TIMEOUT`, `STOPPED` or `NEEDS_PERSON` | the same reason | no |
+| Blocked stages of the child run                                                                  | The `uses` stage is blocked with | `on_fail` repeats it |
+| ------------------------------------------------------------------------------------------------ | -------------------------------- | -------------------- |
+| One has `CHECK_FAILED` for a check that could not start, `SESSION_FAILED`, `TIMEOUT`, `STOPPED` or `NEEDS_PERSON` | that reason, from the first such stage in file order | no |
+| None does. The first in file order has `RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`, `OUTPUT_MISSING`, `OUTPUT_UNCHANGED`, `CHECK_FAILED` for a check that ran and failed, `REJECTED` or `LOOP_EXHAUSTED` | `CHILD_FAILED`, from the first blocked stage | yes |
 
 A repeat of a `uses` stage starts another child run from its first stage, and the earlier child run stays on disk (D146).
 
@@ -1405,7 +1405,10 @@ A repeat of a `uses` stage starts another child run from its first stage, and th
   stage that holds it and every run above it, with the `wait_ends_at` of the gate. They read `running` again when it
   ends. A person answers at the child run, by its run id and its stage name, in the terminal or through the canvas route.
   A `flow run` of a workflow whose used workflows hold a gate, with no terminal to ask at, exits 64 before it starts
-  anything, and the message names the first gate with its path, as `check/approve`.
+  anything, and the message names the first gate with its path, as `check/approve`. The fake harness is exempt, as for a gate.
+- **Refusals at the start.** Every refusal that a run makes before it starts a stage (an agent that is not installed, a
+  tool configuration file that cannot be read, a prompt or a param over its limit) applies to every workflow the run
+  reaches, with the params each child run would get, so no session is spent on a run that a later child would refuse.
 - **Time.** The 30 minute stage limit applies to each session of the child run. The checks of a run and of all its child
   runs share the one hour of [Limits](#limits), counted from the start of the run at the top and not counting the time a
   gate waits.
@@ -1424,7 +1427,8 @@ child. Its `workflow_hash` and `scope` are those of its own file.
 - **State of a `uses` stage.** It has `child_run`, the id of the newest child run, or `null` before the child starts. A
   pass in `passes` of a stage in a body also has `child_run`. A reader takes a missing `child_run` as `null`.
 - **Events.** There is no event type of its own. The `stage_state` events of a `uses` stage carry `child_run` from its
-  `running` event on, and the events of the child run are in its own log. A replay takes `child_run` from the state.
+  `running` event on, and the events of the child run are in its own log. A replay takes `child_run` from the state. Each change of a `uses` stage between `running` and `waiting` logs a
+  `stage_state` event with the `wait_ends_at` of the gate, and a replay adds a missing one as it does for a gate.
 - **The lock.** The workspace lock names the run at the top. A run is live when the lock names it or an ancestor of it,
   so every rule of [Run, stage and check states](#run-stage-and-check-states) that asks whose lock it is reads a child run as
   held by the run at the top. Starting a child run takes no lock.
@@ -1442,29 +1446,30 @@ child. Its `workflow_hash` and `scope` are those of its own file.
 - **Resume.** The rule of [Stop, resume and verify with repeats](#stop-resume-and-verify-with-repeats) holds. A `uses`
   stage before the start is kept with its `child_run`, and a stage from the start on runs again. A `uses` stage that runs
   again starts a child run from its first stage, not a resume of the old child run, and the files the old one left are
-  in the workspace as after any stage that did not pass. A child run's id is never resumed on its own: `resumeRun`
+  in the workspace as after any stage that did not pass. The used workflows are read again from their places, checked and
+  covered by the trust check of the resume, and a change to one is not `workflow_changed`, which is about the file of
+  the old run. A child run's id is never resumed on its own: `resumeRun`
   answers 409 `cannot_resume` with the reason `child_run`, and `flow run` has no way to name one.
 - **Verify.** `flow verify <run-id>` runs the checks in `intent.accept` of the workflow of that run, and only those. It
   does not run the checks of a used workflow again. A child run's id is a run of the used workflow, so `flow verify` on it
   runs that workflow's checks.
 - **Trust.** The trust hash covers the workflows a file reaches. After the `p` frames of [Trust](#trust) and before the
-  `c` frames, it adds one frame of kind `u` for each used workflow, at any depth and once each: the path is the name of
-  the found workflow (`library/<name>` for a shipped one), and the content is its bytes. Then it adds a frame of kind `q`
-  for each prompt file of those workflows, with the path `<name>/<path as written>`. Both kinds are sorted by path in
-  byte order. A file with no `uses` stage has no such frame and the same hash as before, so the tag `konductor-trust/1`
-  stays and no trust record is lost. The hash is taken from the bytes the load read, and the child runs take their
+  `c` frames, it adds one frame of kind `u` for each used workflow, at any depth and once each: the path is `project/<name>`,
+  `user/<name>` or `library/<name>` for the place where the workflow was found, and the content is its bytes. A workflow is
+  one frame by that path. Then it adds a frame of kind `q` for each prompt file of those workflows, with the path
+  `<that path>/<path as written>`. Both kinds are sorted by path in byte order. A file with no `uses` stage has no such
+  frame, so its hash is the one it has without them, the tag `konductor-trust/1` stays and no trust record is lost. The hash is taken from the bytes the load read, and the child runs take their
   text from those bytes. The summary lists each used workflow with its place and, for each, the agents, the `run`
-  checks and the stages with `typed_input` that it lists for the file itself. A project workflow needs confirmation as
-  before. A user or shipped workflow needs it when it, or a workflow it reaches, has a `run` check or a `typed_input`
-  stage. A change to a used workflow changes the hash of every workflow that reaches it, and a change to a workflow that
+  checks and the stages with `typed_input` that it lists for the file itself. A project workflow needs confirmation, as it does with no `uses`. A user or shipped workflow needs it when it, or a
+  workflow it reaches, has a `run` check or a `typed_input` stage, or when the repo carries tool configuration files. A change to a used workflow changes the hash of every workflow that reaches it, and a change to a workflow that
   no file reaches changes nothing.
 
 ### Reuse canvas
 
 The canvas edits the two keys with controls and shows them in the graph and the run (D13):
 
-- The Designer adds a stage of the kind Workflow. It offers the workflows that the root file may reach (the project and
-  user workflows and the Library, as `listWorkflows` and `listLibrary` give them), and shows the used workflow's
+- The Designer adds a stage of the kind Workflow. It offers the workflows that the root file may reach by [the name rule](#reuse-keys), other than itself (as
+  `listWorkflows` and `listLibrary` give them), and shows the used workflow's
   outcome, its stage count and its params. A param of the used workflow has a row for its `with` value, and a param the
   parent also declares says that it passes through. A row left empty writes no entry, and a stage with no entry writes no `with`.
   Changing the kind asks first, as for a gate, and clears the keys the other kind takes. The `on_fail` choice offers no
@@ -1481,9 +1486,9 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   when the server cannot read the used workflow, with each param as `{ name, required, default }`; `parent` on a run,
   `{ run_id, stage }`; `child_run` on a run stage and on its `passes` entries and on `stage_state` events; the reason
   `CHILD_FAILED`; the reason `child_run` of the `cannot_resume` answer; and the four diagnostic codes. `getStageOutput`
-  of a `uses` stage answers 404 `no_output`, as for a gate. `answerStage` and `stopRun` take a child run's id. A child
-  run counts as started by the server that started the run at the top. `listRuns` lists the runs of the root workflow,
-  so a child run, which is a run of another workflow, is not listed, and a client opens it through `child_run`. Every
+  of a `uses` stage answers 404 `no_output`, as for a gate. `answerStage`, `sendStageInput` and `stopRun` take a child run's id. A child
+  run counts as started by the server that started the run at the top. `listRuns` lists the runs of the root workflow
+  that have no `parent`, so a child run is not listed, and a client opens it through `child_run`. Every
   passage of the contract that states the rules below is amended to match: a stage is `passed` before the one that is
   `running`, `waiting` or `blocked`, a run is `waiting` while a stage waits, the replay of events into the state of
   `getRun`, the stop and dead-owner rules, `listRuns` and the slice 7 row of the reserved-keys table.

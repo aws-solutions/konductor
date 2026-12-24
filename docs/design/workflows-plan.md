@@ -63,9 +63,10 @@ Claude native files. Those exports are slice 14.
 | 7c   | Run state, events and the reason for a child run                                   | Read a parent and its child run from run states                                                         | 7a                                   |
 | 7d   | Trust for the workflows a file reaches                                             | See the used workflow in the trust summary                                                              | 7a                                   |
 | 7e   | The runner starts a child run                                                      | Run a workflow that uses another on the fake harness                                                    | 7c, 7d                               |
-| 7f   | Resume and verify with reuse                                                       | Resume a run and start the used workflow again                                                          | 7e                                   |
+| 7e2  | Waiting, stop and the dead owner with child runs                                   | Stop a parent from the id of its child run                                                              | 7e                                   |
+| 7f   | Resume and verify with reuse                                                       | Resume a run and start the used workflow again                                                          | 7e2                                  |
 | 7g   | Contract and stub run model for reuse                                              | Read a child run on the stub                                                                            | 7b, 7c                               |
-| 7h   | Child runs on the real server                                                      | Read a child run from `flow view`                                                                       | 7e, 7f, 7g                           |
+| 7h   | Child runs on the real server                                                      | Read a child run from `flow view`                                                                       | 7f, 7g                               |
 | 7i   | Workflow stage controls and the graph node                                         | Draw a stage that uses a workflow in the canvas                                                         | 7g, 7h                               |
 | 7j   | The child run in the run view                                                      | Follow a stage into its child run in the canvas                                                         | 7g, 7h                               |
 | 7k   | The slice 7 release                                                                | Run one workflow from a stage of another                                                                | 7i, 7j                               |
@@ -130,9 +131,10 @@ flowchart LR
     s7a --> s7c["7c"]
     s7a --> s7d["7d"]
     s7c & s7d --> s7e["7e"]
-    s7e --> s7f["7f"]
+    s7e --> s7e2["7e2"]
+    s7e2 --> s7f["7f"]
     s7b & s7c --> s7g["7g"]
-    s7e & s7f & s7g --> s7h["7h"]
+    s7f & s7g --> s7h["7h"]
     s7g & s7h --> s7i["7i"]
     s7g & s7h --> s7j["7j"]
     s7i & s7j --> s7k["7k"]
@@ -1540,7 +1542,7 @@ the release-binary test asserts slice 4 until 5n.
 ## Slice 7: Reuse
 
 A stage can run another workflow as a child run. The rules are in the [spec](workflows-spec.md#reuse-slice-7). The
-slice has eleven steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at 5, the value 5n sets, so `uses`
+slice has twelve steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at 5, the value 5n sets, so `uses`
 and `with` report `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 7k raises the constant in the engine
 (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine key
 and the canvas control reach a user in the same release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
@@ -1573,9 +1575,14 @@ build with the feature, and the release-binary test asserts the build slice of 5
   case that counts used workflows, and the loop rules (a `uses` stage as a tail and in a body, and the `human_input`
   reach). The cases of `workflow-engine/core/tests/codes.rs`, `workflow-engine/core/tests/keys.rs`,
   `workflow-canvas/stub-api/core/validator.test.ts` and `cli/konductor-rs/tests/flow_e2e.rs` that use `uses` as an
-  unsupported key move to `parallel`, which stays unsupported. `flow run` of a file with a `uses` stage exits 64, and
+  unsupported key move to `run`, for the stage-kind cases (in `codes.rs`, `flow_e2e.rs` and the
+  stub case at `stages.write.uses`; a case that already lists `run` beside `uses` drops `uses`), and to `parallel` for the plain-key cases. The corpus file
+  `workflow-canvas/api/corpus/stage-kind-ambiguous.yml` and its `.json` move to `run` too. `stage_prompt` lists a
+  `uses` stage as `name (uses <target>)`, with golden cases for it in `<earlier>` and `<later>`. `flow run` of a file with a `uses` stage exits 64, and
   `startRun` answers 422 `not_available`, with the message "this build does not run used workflows here". The
-  corpus is `workflow-canvas/api/corpus-uses/`, with one file for each case below.
+  corpus is `workflow-canvas/api/corpus-uses/`: a case is one `.yml` and one `.json`, and a case that needs several
+  files is a folder with one `.yml` for each file and one `.json`. The stub resolves from its project folder and the
+  Library, so a case that needs a user file runs against the engine only.
 - **Needs:** 5n.
 - **Tests:** unit, one for each rule and code of the spec, each with its position:
   - stage kind: `uses` with `agent` (`STAGE_KIND_AMBIGUOUS`), a number (`WRONG_TYPE`), `a/b`, `Library/x` and a name with
@@ -1585,13 +1592,16 @@ build with the feature, and the release-binary test asserts the build slice of 5
   - `with`: a list, a number value (`WRONG_TYPE`), the key `goal`, an unknown key, a value of 4096 and of 4097
     characters, a value with a line feed or a zero-width space, a lone reference (clean), a reference with text
     around it, an unknown reference and a reference to a later stage's output (`INVALID_VALUE`), and a `\{` escape (clean);
-  - params: a pass-through, a `with` that wins, and a required param with no source, with a default and with a parent param;
+  - params: a pass-through (an unset optional parent param passes the empty string), a `with` that wins, a `with` that
+    names this stage's own output (`INVALID_VALUE`), and a required param with no source, with a default and with a
+    parent param;
   - resolution: a project file reaching a project, a user and a shipped workflow, a user file reaching a project one
     (`USES_TARGET_MISSING`), a shipped file reaching a bare name that only a project file has, and a planned Library row;
   - `USES_TARGET_INVALID` with the first code and its line in the message and no value from the file, and no `with` or
     param diagnostic beside a missing or invalid target;
-  - `USES_CYCLE` for a self use, a two-file cycle and a three-file cycle, with no `USES_TOO_DEEP` beside it;
-    `USES_TOO_DEEP` for a chain of 4 and clean for a chain of 3;
+  - `USES_CYCLE` for a self use, a two-file cycle and a three-file cycle, reported at the stage in the checked file
+    that enters it, with no `USES_TARGET_INVALID` or `USES_TOO_DEEP` beside it and the stage counting 1; the same name
+    in two places is no cycle; `USES_TOO_DEEP` for a chain of 4 and clean for a chain of 3;
   - worst case: a `uses` stage outside a body, in a body of 3 passes and as a tail, a used workflow that has a loop, a
     total of exactly 100 and of 101 with the position at the `uses` value, and a target with a diagnostic counting 1;
   - loops: a `uses` stage that reaches a `human_input` stage at depth 1 and at depth 3, in a body and as a tail
@@ -1628,12 +1638,11 @@ build with the feature, and the release-binary test asserts the build slice of 5
 - **Adds:** the reach of a file (each used workflow once, at any depth, with the place it was found), the frames `u`
   and `q` of the trust hash, the summary lines for each used workflow (its place, agents, `run` checks and `typed_input`
   stages), the rule that a user or shipped workflow needs confirmation when a workflow it reaches has a `run` check or a
-  `typed_input` stage, and the sentence about the tag in `workflow-engine/README.md`. The loader keeps the bytes it
-  read for the run to use.
+  `typed_input` stage, and the sentence about the tag in the doc comment of `workflow-engine/core/src/trust.rs` that ties the tag to the layout. The
+  loader keeps the bytes it read for the run to use.
 - **Needs:** 7a.
-- **Tests:** unit: a file with no `uses` stage hashes to the value it had before this step (a fixed digest in the test,
-  taken at the base); a used workflow's bytes and its prompt file change the hash; a workflow reached twice is one
-  frame; the order of frames is by path in byte order; a change to a workflow no file reaches changes nothing; the
+- **Tests:** unit: a file with no `uses` stage hashes to the digest it has at `b4ab36c9e` (fixed in the test); a used workflow's bytes and its prompt file change the hash; a workflow reached twice is one
+  frame, and two workflows of one name found in two places are two; the order of frames is by path in byte order; a change to a workflow no file reaches changes nothing; the
   summary lists a used workflow's `run` check whole; a shipped workflow that reaches a Library entry with a `run`
   check needs confirmation. Functional: a trusted file whose used workflow is edited asks again, and a `y` records the
   hash of the whole set.
@@ -1641,36 +1650,47 @@ build with the feature, and the release-binary test asserts the build slice of 5
 
 ### 7e: The runner starts a child run
 
-- **Adds:** the run rules of "What a used workflow does": the child run's reservation, its kept `workflow.yml` and
-  `params.json` from the loaded bytes, `parent`, `child_run` before the first child stage, the params and `with`
-  values, the baseline of the stage's outputs, the end of the child run mapped to the stage by the table, the `detail`
-  line, a repeat that starts another child run, the mirror of `waiting` through each run above, the shared hour of
-  checks, the lock that names the run at the top, the stop request that every run of the tree reads, the dead-owner
-  settle of child runs deepest first, the console names `<stage>/<child stage>`, the fake script keys of the same form,
-  and the lift of 7a's refusal on `flow run`, with the exit 64 for a reached gate and no terminal. The matching lines of
-  `cli/README.md` and `workflow-engine/README.md`.
+- **Adds:** the run rules of "What a used workflow does": the start refusals over every workflow reached, the child
+  run's reservation, its kept `workflow.yml` and `params.json` from the loaded bytes, `parent`, `child_run` before the
+  first child stage, the params and `with` values, the baseline of the stage's outputs, the end of the child run mapped to
+  the stage by the table and its `detail` line, a repeat that starts another child run, the console names
+  `<stage>/<child stage>`, the fake script keys of the same form, and the lift of 7a's refusal on `flow run`, with the exit
+  64 for a reached gate and no terminal. The matching lines of `cli/README.md` and `workflow-engine/README.md`.
 - **Needs:** 7c, 7d.
-- **Tests:** functional, on the fake harness: a parent and a child that pass, with the `with` value and a
-  pass-through param in the child's prompt; each row of the mapping table (a missing result, a failed check that ran,
-  a check that cannot start, a rejected review, an exhausted loop in the child, `SESSION_FAILED`, `TIMEOUT`, `STOPPED`,
-  `NEEDS_PERSON`), with the first blocked stage in file order when two are blocked; a parent loop that repeats the
-  child twice and leaves two child runs on disk, and `CHILD_FAILED` at the last pass with `halt` and with `continue`; no
-  repeat lines in a child stage; a gate in the child, with the parent and its run `waiting` and `running` again; a
-  grandchild; a stop during a child session, and one asked by the id of the child; an owner killed while a grandchild
-  runs, with each run settled and each session group swept; checks of a parent and a child that share the hour; the
-  console and script names; a `flow run` with no terminal and a gate two levels down, which exits 64 with the path;
-  every functional test asserts that the sessions started are at most the worst case.
+- **Tests:** functional, on the fake harness: a parent and a child that pass, with the `with` value and a pass-through
+  param in the child's prompt; each row of the mapping table (a missing result, a failed check that ran, a check that
+  cannot start, a rejected review, an exhausted loop in the child, `SESSION_FAILED`, `TIMEOUT`, `STOPPED`,
+  `NEEDS_PERSON`); a child with an exhausted `continue` tail and a later stage blocked with `SESSION_FAILED`, which
+  gives `SESSION_FAILED` and no repeat; a parent loop that repeats the child twice and leaves two child runs on disk, and
+  `CHILD_FAILED` at the last pass with `halt` and with `continue`; no repeat lines in a child stage; a grandchild; an
+  agent that is missing two levels down, which refuses the run before any session; a param over its limit in a child;
+  the console and script names; a `flow run` with no terminal and a gate two levels down, which exits 64 with the
+  path, and the same on the fake harness, which does not; every functional test asserts that the sessions started are at
+  most the worst case.
 - **Demo:** in a build with `preview-slice-7`, `flow run ship-feature` on the fake harness runs the used workflow and
   leaves two runs in `.konductor/runs/`.
+
+### 7e2: Waiting, stop and the dead owner
+
+- **Adds:** the mirror of `waiting` through each run above a child run, with its `stage_state` events and the replay, the
+  shared hour of checks, the lock that names the run at the top, the stop request that every run of the tree reads, and
+  the dead-owner settle of child runs, deepest first.
+- **Needs:** 7e.
+- **Tests:** functional, on the fake harness: a gate in the child, with the child, the `uses` stage and the run `waiting`
+  and then `running` again, and a log that lags by one mirror event; a gate in a grandchild; a stop during a child
+  session, one asked by the id of the child and one during a wait; an owner killed while a grandchild runs, with each
+  run settled and each session group swept; a reader that finds the lock held by the run at the top and does not settle
+  the child; checks of a parent and a child that share the hour, and a gate wait that does not count.
+- **Demo:** a test stops a parent from the id of its child run and reads both runs `halted`.
 
 ### 7f: Resume and verify
 
 - **Adds:** the resume rule (a `uses` stage before the start is kept with its `child_run`, and one from the start on
-  starts a child run from its first stage), the engine refusal that a child run is not resumed, and the verify rule.
-- **Needs:** 7e.
+  starts a child run from its first stage, reading the used workflows again), the engine refusal that a child run is not resumed, and the verify rule.
+- **Needs:** 7e2.
 - **Tests:** a resume that keeps a `uses` stage and one that runs it again, with the old child run untouched; a resume
   of a child run's id refused with the reason `child_run`; `flow verify` of the parent runs its own checks only, and
-  of a child run's id runs the used workflow's checks; a trust record that is unchanged.
+  of a child run's id runs the used workflow's checks; a used workflow edited between the run and the resume, which is read again, asks the trust question and is not `workflow_changed`; a trust record that is unchanged.
 - **Demo:** a test resumes a halted parent and sees the child start from its first stage.
 
 ### 7g: Contract and stub run model
@@ -1678,7 +1698,7 @@ build with the feature, and the release-binary test asserts the build slice of 5
 - **Adds:** the contract version with the passages listed in the spec's Reuse canvas section, the `used` view, the
   stage kind `uses` and its `stage_fields` entry, `parent`, `child_run`, `CHILD_FAILED`, the `child_run` reason of
   `cannot_resume`, the 404 `no_output` of a `uses` stage, the diagnostics, and the stub run model: a `uses` stage that
-  starts a child run, a repeat that starts another, a child that waits, and `stopRun` and `answerStage` that take a
+  starts a child run, a repeat that starts another, a child that waits, and `stopRun`, `answerStage` and `sendStageInput` that take a
   child run's id.
 - **Needs:** 7b, 7c.
 - **Tests:** `npm run api:lint`, the drift test and the stub suite. The cases for the real server are skipped against
@@ -1689,11 +1709,11 @@ build with the feature, and the release-binary test asserts the build slice of 5
 
 - **Adds:** the lift of 7a's refusal on `startRun` and the workflow routes, the `used` view and `stage_fields` entry from
   the core, `parent` and `child_run` in `getRun` and `getRunEvents`, a child run counted as started by the server that
-  started the run at the top, `stopRun` and `answerStage` by a child run's id, the 409 `cannot_resume` reason, the 404
+  started the run at the top, `stopRun`, `answerStage` and `sendStageInput` by a child run's id, the 409 `cannot_resume` reason, the 404
   `no_output` for a `uses` stage, and a `listRuns` that does not list a child run.
-- **Needs:** 7e, 7f, 7g.
+- **Needs:** 7f, 7g.
 - **Tests:** the stub suite against the real server, with the skips of 7g removed; a child run that waits and is
-  answered by its id; a stop by a child run's id; `getRun` of a child run after the parent ends.
+  answered by its id, and typed input sent to a child stage by its id; a stop by a child run's id; `getRun` of a child run after the parent ends.
 - **Demo:** `curl` on a run served by `flow view` shows a `uses` stage, its `child_run` and the child run.
 
 ### 7i: Designer controls and the graph node
