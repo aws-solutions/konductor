@@ -507,6 +507,9 @@ export function dataLinkStructureBlocker(
   const source = state.draft.stages.find(({ id }) => id === sourceId);
   const target = state.draft.stages.find(({ id }) => id === targetId);
   if (!source || !target) return 'The output link does not fit these stages.';
+  if (target.kind !== undefined) {
+    return 'A gate has no prompt, so it cannot take a data link.';
+  }
   const sourceNameError = linkSourceNameError(state.draft, sourceId);
   if (sourceNameError) return sourceNameError;
   const prompt = promptFieldOf(state, target);
