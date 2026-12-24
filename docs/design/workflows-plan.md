@@ -2161,7 +2161,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Tests:** Playwright: an `on_fail` choice that skips a body holding a Workflow stage that reaches a `human_input`
   stage; `halt` alone for `on_exhausted` on a Workflow stage that reaches a `human_review` stage; the `<n> stages` of the
   node; a pick of a workflow with `asks_input` for a stage in a body and for a tail, which shows the line for
-  Human input beside its diagnostic; a pick of one with `asks_review` for a stage with `on_exhausted: continue`, which asks and sets `halt`; open a Library entry, a project workflow and a user workflow from the node. Real screenshots of the node, light and dark, go in the
+  Human input beside its diagnostic; a pick of one with `asks_review` for a stage with `on_exhausted: continue`, which asks and sets `halt`; open a Library entry, a project workflow and a user workflow from the node, and a user-place node whose name a project workflow also has, with Open off. Real screenshots of the node, light and dark, go in the
   pull request.
 - **Demo:** you can draw a loop over a Workflow stage and open the used workflow from its node.
 
@@ -2176,7 +2176,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   repeat; a `uses` stage with no loop blocked with `CHILD_FAILED`, which shows its sentence and its `detail`; a
   `uses` tail exhausted at its last pass, which shows `LOOP_EXHAUSTED` with the `detail` `Last pass ended with
   CHILD_FAILED.` and no `CHILD_FAILED` sentence; a `uses` stage blocked with `SESSION_FAILED` from its child, which shows the `detail` and no `CHILD_FAILED`
-  sentence; a `uses` stage settled by the dead-owner sweep, which has no `detail` and shows the plain sentence; stop
+  sentence; a halted child run, whose view offers no Resume; a `uses` stage settled by the dead-owner sweep, which has no `detail` and shows the plain sentence; stop
   from the child run. The fake harness cannot make a reserve fail, so two cases are served from
   `workflow-canvas/e2e/support/run-routes.ts` fixtures: a child run that could not be started, which shows
   `Child <name> could not be started: <cause>.` and no link to a child run, and a failed reserve on a second pass, which labels

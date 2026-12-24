@@ -1553,12 +1553,14 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   same entry, so a required param with no source has its row while the file reports it.
 - The graph draws a Workflow stage with a stacked-layers mark, the used workflow's name, its outcome and `<n> stages`. The
   node's Open action opens the used workflow: a Library name in the Library preview, and a project or user name as the
-  page opens any workflow of the project.
+  page opens any workflow of the project. Open is off for a used view whose `scope` is `user` when a project workflow
+  of that name exists, because the page would open the project one.
 - The Execution tab shows a `uses` stage with a link to its child run. The link opens the child run's Execution view with
   a line that names the parent run and stage and a way back. While the child run waits, the `uses` stage reads
   `waiting` and says that the answer is asked at the child run, and the link goes there. A `uses` stage blocked with
   `CHILD_FAILED` shows one plain sentence and its `detail`, and one blocked with any other reason shows its `detail` when it has one, else one
-  plain sentence, in place of the sentence for an agent stage, as a gate does.
+  plain sentence, in place of the sentence for an agent stage, as a gate does. A child run's view offers no Resume; the
+  parent run is resumed.
 - The canvas API contract takes two minor versions, the first for the `with` key rows and the four codes, and the second for
   the rest, the move of `stages[].uses` from the reserved-keys table to the key table included. It carries:
   - the key `uses` on the stage, and the stage kind `uses` in `StageKind`;
@@ -1572,7 +1574,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     the file has errors, with one entry for each `uses` stage by its name: a `used` view,
     `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, or `null` when the server cannot
     read the used workflow or the stage has a `USES_` code, where `scope` is `project`, `user` or `shipped`, as a run's state names the place, each param
-    other than `goal` is `{ name, required, default }` with `default` `null` for a param that has none, `asks_input` is true when the used workflow reaches a
+    other than `goal` is `{ name, required, default }`, in the order of the used workflow's file, with `default` `null` for a param that has none, `asks_input` is true when the used workflow reaches a
     `human_input` stage at any depth, which the Designer's `on_fail` choice reads, and `asks_review` is true when it
     reaches a `human_review` stage at any depth, which the Designer's `on_exhausted` choice reads;
   - `parent` on a run, `{ run_id, stage }`, and `child_run` on a run stage, on its `passes` entries and on `stage_state`
