@@ -166,7 +166,7 @@ test('says one plain sentence for a failed gate that has no detail', async ({
   );
   await expect(reason).not.toContainText('agent was not found');
   await expect(page.getByTestId('run-live-status')).toContainText(
-    'before a person answered.',
+    'The run ended before this gate got an answer.',
   );
   await expect(page.getByTestId('run-live-status')).not.toContainText(
     'agent was not found',
