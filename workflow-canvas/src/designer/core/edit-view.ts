@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { withInstruction } from '../../api/types';
 import type { EditableDocument, EditState } from './edit-state';
 import { gateKindOf, isGate, type GateKind } from '../../api/types';
 import {
@@ -423,7 +424,9 @@ function writtenDraft(state: EditState): Written {
       const keys = {
         name,
         agent,
-        ...(kind === undefined ? {} : { kind, [kind]: instruction ?? '' }),
+        ...(kind === undefined
+          ? {}
+          : { kind, ...withInstruction(kind, instruction) }),
       };
       // A stage of the file asks for a prompt only when it was typed over; a new
       // stage asks for its own, which may take the item of a deleted one.
