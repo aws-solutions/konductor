@@ -25,6 +25,8 @@ const MAX_PASSES = 20;
 const DEFAULT_PASSES = 3;
 
 const NONE = '';
+/** The option of an `on_fail` that names no stage before this one. */
+const WRITTEN = '\u0000written';
 const OFF_REASON = 'Pick a stage for on_fail first.';
 const HALT_ONLY =
   'A person decides a review, so a run cannot go on past a rejection.';
@@ -68,6 +70,15 @@ export function LoopPanel({
     return found ? { value: found.id, label: found.name } : undefined;
   };
   const none = { value: NONE, label: 'None' };
+  // An `on_fail` that names no stage, or a later one, shows as written, so
+  // None is a change that takes the three keys out.
+  const written =
+    loop?.entry === '' && loop.entryName !== undefined
+      ? {
+          value: WRITTEN,
+          label: `${loop.entryName} (not a stage before this one)`,
+        }
+      : undefined;
   return (
     <SpaceBetween size="m">
       <FormField
@@ -76,14 +87,16 @@ export function LoopPanel({
         constraintText={disabledReason}
       >
         <Select
-          selectedOption={(loop && entryOption(loop.entry)) ?? none}
+          selectedOption={written ?? (loop && entryOption(loop.entry)) ?? none}
           options={[
             none,
+            ...(written ? [written] : []),
             ...entries.map(({ id, name }) => ({ value: id, label: name })),
           ]}
           disabled={disabled}
           onChange={({ detail }) => {
             const entry = detail.selectedOption.value ?? NONE;
+            if (entry === WRITTEN) return;
             onChange(entry === NONE ? undefined : { ...loop, entry });
           }}
         />
