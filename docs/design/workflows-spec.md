@@ -1437,7 +1437,7 @@ A repeat of a `uses` stage starts another child run from its first stage, and th
   tool configuration file that cannot be read, a prompt or a param over its limit) applies to every workflow the run
   reaches, with the params each child run would get, so no session is spent on a run that a later child would refuse.
 - **A child run that cannot be made.** If its folder, `workflow.yml` or `params.json` cannot be written, the `uses` stage
-  is `blocked` with `SESSION_FAILED` and no child stage starts.
+  is `blocked` with `SESSION_FAILED` and the `detail` `Child <name> could not be started.`, and no child stage starts.
 - **Time.** The 30 minute stage limit applies to each session of the child run. A `uses` stage has no time limit of its
   own: its child run is bounded by the limits of its sessions and checks. The checks of a run and of all its child
   runs share the one hour of [Limits](#limits), counted from the start of the run at the top and not counting the time a
@@ -1511,7 +1511,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   `listWorkflows` and `listLibrary` give them, with the entries of `scope` project left out for a root in the user
   place, and no planned Library row; a user workflow that a project file of the same name hides is not offered there and is written in the YAML
   instead), writes `library/<name>` for a Library entry, and shows the used workflow's
-  outcome, its stage count and its params. A param of the used workflow has a row for its `with` value, and a param the
+  outcome, its stage count and its params. A param of the used workflow other than `goal` has a row for its `with` value, and a param the
   parent also declares says that it passes through. A row left empty writes no entry, and a stage with no entry writes no `with`.
   Changing the kind asks first, as for a gate, and clears the keys that the chosen kind does not take. The `on_fail` choice offers no
   target whose body holds a Workflow stage that reaches a `human_input` stage.
@@ -1520,15 +1520,18 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   page opens any workflow of the project.
 - The Execution tab shows a `uses` stage with a link to its child run. The link opens the child run's Execution view with
   a line that names the parent run and stage and a way back. While the child run waits, the `uses` stage reads
-  `waiting` and says that the answer is asked at the child run, and the link goes there. A stage blocked with
-  `CHILD_FAILED` shows one plain sentence and its `detail`.
-- The canvas API contract takes two minor versions, the first for the key-table rows, the reserved-keys row and the four
-  codes, and the second for the rest. It carries:
+  `waiting` and says that the answer is asked at the child run, and the link goes there. A `uses` stage blocked with
+  `CHILD_FAILED` shows one plain sentence and its `detail`, and one blocked with any other reason shows its `detail` in
+  place of the sentence for an agent stage, as a gate does.
+- The canvas API contract takes two minor versions, the first for the `with` key rows and the four codes, and the second for
+  the rest, the move of `stages[].uses` from the reserved-keys table to the key table included. It carries:
   - the keys `uses` and `with` on the stage, and the stage kind `uses` in `StageKind`;
   - the `stage_fields` entry of `uses`, with `name`, `uses` of type `name`, required, with the pattern `^(library/)?[a-z0-9][a-z0-9-]{0,63}$` and `max_length` 72, and `outcome`, and `with`
     left to the `used` view, sent only by a server whose build reads slice 7;
-  - a `used` view on a stage, `{ name, scope, outcome, stage_count, params }` or `null` when the server cannot read the
-    used workflow, where `scope` is `project`, `user` or `shipped`, as a run's state names the place, and each param is `{ name, required, default }`;
+  - a `used` view on a stage, `{ name, scope, outcome, stage_count, params, asks_input }` or `null` when the server cannot
+    read the used workflow, where `scope` is `project`, `user` or `shipped`, as a run's state names the place, each param
+    other than `goal` is `{ name, required, default }`, and `asks_input` is true when the used workflow reaches a
+    `human_input` stage at any depth, which the Designer's `on_fail` choice reads;
   - `parent` on a run, `{ run_id, stage }`, and `child_run` on a run stage, on its `passes` entries and on `stage_state`
     events;
   - the reason `CHILD_FAILED`, the reason `child_run` of the `cannot_resume` answer and the four diagnostic codes;

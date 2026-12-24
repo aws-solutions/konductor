@@ -1584,7 +1584,7 @@ and `with` report `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 7k raises the c
 and the canvas control reach a user in the same release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
 crate, and the adapters and CLI crates forward it. With the feature on, the build slice is 7 and the skipped slices are
 3b and 6, because no engine code or canvas control serves the keys of slice 6. If slice 6 ships first, the list holds 3b
-only, and 7a leaves it so. The stub reads `KONDUCTOR_BUILD_SLICE=7` in its test harness only. Tests, demos and CI jobs of 7a to 7j
+only, and 7a leaves it so. The stub reads `STUB_BUILD=7` in its test harness only, the name 5n removed for slice 5. Tests, demos and CI jobs of 7a to 7j
 build with the feature, and the release-binary test asserts the released slice (5, or 6 if slice 6 ships first) until 7k.
 
 **Step size.** Each step changes one layer: the engine (the core and adapters crates and the `flow` commands), the
@@ -1693,9 +1693,8 @@ every layer. A step that breaks the rule is split, and a finding that a step is 
 
 - **Adds:** the rules of 7a, 7a2 and 7a3 in `workflow-canvas/stub-api/core`, the `uses` case of
   `workflow-canvas/stub-api/core/validator.test.ts` moved to `run`, the two `with` rows in `stub-api/core/keys.ts` and, for the drift test, in the key table of
-  `workflow-canvas/api/openapi.yaml` with the slice 7 row of its reserved-keys table left as the stage kind `stages[].uses` (the
-  key table holds `stages[].with` and `stages[].with.<name>`, so the drift test counts each key once), and the four
-  diagnostic codes, under a
+  `workflow-canvas/api/openapi.yaml` (the slice 7 row of its reserved-keys table stays the stage kind `stages[].uses`
+  until 7g moves it, so the drift test counts each key once), and the four diagnostic codes, under a
   contract minor version, the skipped list of the stub (`3b`, and 6 when slice 6 has not shipped) when the
   build parameter is 7, a resolver over the stub's own workflow store and the
   Library, the corpus check against the stub loader and the build parameter (read only by its test harness). `workflow-canvas/stub-api/core/keys.test.ts` gets the `with` row and the skip list.
@@ -1835,16 +1834,17 @@ every layer. A step that breaks the rule is split, and a finding that a step is 
 
 ### 7g: The contract
 
-- **Adds:** the next contract minor version with the passages listed in the spec's Reuse canvas section, except the key
-  rows, the reserved-keys row and the four diagnostics that 7b changed: `scope` on a workflow document, the `used` view,
+- **Adds:** the next contract minor version with the passages listed in the spec's Reuse canvas section, except the `with`
+  key rows and the four diagnostics that 7b changed: the move of `stages[].uses` from the reserved-keys table to a
+  key-table row of slice 7, with reserved row 7 dropped, `scope` on a workflow document, the `used` view,
   the stage kind `uses` and its `stage_fields` entry, `parent`, `child_run`, `CHILD_FAILED`, the `child_run` reason of
   `cannot_resume`, and the 404 `no_output` of a `uses` stage. The `used` view is
-  `{ name, scope, outcome, stage_count, params }`, and the `stage_fields` entry of `uses` has `name`, `uses` of type
+  `{ name, scope, outcome, stage_count, params, asks_input }`, with `params` leaving out `goal`, and the `stage_fields` entry of `uses` has `name`, `uses` of type
   `name`, required, with the pattern of the spec and `max_length` 72, and `outcome`, with `with` left to the `used` view,
   sent only when the build reads slice 7. The canvas case of `workflow-canvas/src/api/workflow-extras.test.ts` that uses
   `uses` as an unknown kind moves to `run`.
 - **Needs:** 7b, 7c.
-- **Tests:** `npm run api:lint` and the drift test, with schema cases for each field and code above, a waiting `uses` stage with no `instruction`, and an older
+- **Tests:** `npm run api:lint` and the drift test, with schema cases for each field and code above, `stages[].uses` as a key-table row and no reserved row 7, a waiting `uses` stage with no `instruction`, and an older
   reader that treats a run with `CHILD_FAILED` as unreadable.
 - **Demo:** the contract validates a fixture run with a `child_run` and a fixture child run.
 
@@ -1878,7 +1878,7 @@ every layer. A step that breaks the rule is split, and a finding that a step is 
 
 - **Adds:** the Workflow stage kind, the picker of reachable workflows, one `with` row for each param of the used
   workflow, the pass-through note, the clearing of keys on a kind change, the `on_fail` choices that skip a body with a
-  Workflow stage that reaches a `human_input` stage, the graph node with the mark, the outcome and the stage count, and
+  Workflow stage that reaches a `human_input` stage, read from `asks_input`, the graph node with the mark, the outcome and the stage count, and
   the Open action. The Designer keeps every other byte of the file when it writes the keys and writes no key for a
   control the user leaves alone. The canvas cases that use `uses` as an unknown kind move to `run`
   (`DesignView.test.tsx`, `edit-reducer.test.ts` and `build-graph.test.ts`).
@@ -1886,19 +1886,20 @@ every layer. A step that breaks the rule is split, and a finding that a step is 
 - **Tests:** Playwright: add a Workflow stage, pick a workflow, fill and clear a `with` row and read the saved file, change
   the kind and see the keys clear, change it and answer no to the question and see the keys kept, open a Library entry and a project workflow from the node, the pass-through note, a user workflow that a project
   file of the same name hides, which the picker does not offer for a user-place root, a planned Library row that the picker does not offer, the `<n> stages` of the node, a picker
-  that leaves out project entries and the root itself for a root in the user place, and an `on_fail` choice that skips a body holding a Workflow stage that reaches a `human_input` stage. Real screenshots of the
+  that leaves out project entries and the root itself for a root in the user place, no row for `goal`, and an `on_fail` choice that skips a body holding a Workflow stage that reaches a `human_input` stage. Real screenshots of the
   Designer and the node, light and dark, go in the pull request.
 - **Demo:** you can draw a Workflow stage in the canvas and read the YAML it writes.
 
 ### 7j: The run view
 
 - **Adds:** the link from a `uses` stage to its child run, the line on a child run that names its parent with a way back,
-  the `waiting` text that sends a person to the child run, one plain sentence for `CHILD_FAILED`, and the end to end
+  the `waiting` text that sends a person to the child run, one plain sentence for `CHILD_FAILED`, the `detail` in place of the agent sentence for any other reason, and the end to end
   cases on the real server.
 - **Needs:** 7g, 7h.
 - **Tests:** Playwright against the real server and the fake harness: run `ship-feature` and follow the link to the child
   run and back; a child that waits for an answer, answered in the child run; a child that fails and the parent's
-  repeat; stop from the child run. Real screenshots of the Execution tab, light and dark, go in the pull request.
+  repeat; a child run that could not be started, which shows `Child <name> could not be started.`; stop from the child
+  run. Real screenshots of the Execution tab, light and dark, go in the pull request.
 - **Demo:** the example file runs from the canvas, and a person opens the child run.
 
 ### 7k: Release
