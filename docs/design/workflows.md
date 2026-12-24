@@ -246,10 +246,9 @@ stages:
 - **D2. The workflow name is the file name.** Why: a separate `name` key lets lookup, the canvas and the runner
   disagree, so `flow run a` could run workflow `b`. Rejected: a winning `name` key lets two files claim one name.
   Consequences: a file rename renames the workflow.
-- **D3. Keys of later slices are reserved.** Such a key reports `NOT_SUPPORTED_BY_THIS_BUILD` with its slice. Why: a
+- **D3. Keys of later slices are reserved.** Such a key reports as [Keys](workflows-spec.md#keys) says. Why: a
   file naming a missing feature must fail, not run without it. Rejected: `UNKNOWN_KEY`, which reads as a typo.
-  Consequences: the spec lists each planned key with its slice, and its
-  [Keys](workflows-spec.md#keys) rule says what a build reports for one (D144).
+  Consequences: the spec lists each planned key with its slice.
 - **D4. Diagnostic codes are public API.** Why: tests and the canvas API contract depend on the names (12 are shared).
   Rejected: message text breaks on rewording; numeric codes are unreadable in logs. Consequences: a misnamed code stays;
   a changed rule keeps its code, and a new case gets a new one.

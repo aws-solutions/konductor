@@ -1819,7 +1819,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Tests:** unit: a file with no `uses` stage hashes to a digest fixed in the test from the layout of [Trust](workflows-spec.md#trust); a used workflow's bytes and its prompt file change the hash; a workflow reached twice is one
   frame, and two workflows of one name found in two places are two; the order of frames is by path in byte order, and a file with a prompt file, a used workflow and a tool
   configuration file hashes its frames as `w`, `p`, `u`, `q`, `c`, with a digest fixed in the test; a change to a workflow no file reaches changes nothing; the
-  summary lists a used workflow's `run` check whole; a shipped workflow that reaches a Library entry with a `run`
+  summary lists each used workflow's place and agents, a grandchild's included, and a used workflow's `run` check whole; a shipped workflow that reaches a Library entry with a `run`
   check (a test-only shipped store) needs confirmation, and one that reaches a `typed_input` stage, which the summary lists; `flow trust` on a user
   workflow that reaches a `run` check, which writes a record, and on one that reaches only workflows with neither, which
   prints that no trust is needed, exits 0 and writes no record; the trust gate below `flow run`, for a user workflow that reaches a `run`
@@ -1909,7 +1909,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Needs:** 7e4.
 - **Tests:** functional, on the fake harness: a stop during a child session, one asked by the id of the child
   (`flow stop <child-id>` writes into the run at the top and exits 0) and one during a wait, each giving `STOPPED` on the `uses` stage by the mapping table; `flow stop` of a passed child's id, which exits 1;
-  an owner killed while a grandchild runs, with each run settled and each session group swept.
+  an owner killed while a grandchild runs, with each run settled and each session group swept; the same, read first by
+  the grandchild's id, which settles the whole tree from the run at the top, deepest first.
 - **Demo:** a test stops a parent from the id of its child run and reads both runs `halted`.
 
 ### 7e6: `flow run` of a workflow that uses another
