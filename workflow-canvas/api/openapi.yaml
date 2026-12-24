@@ -535,7 +535,8 @@ info:
     when the bytes it reads from that file hash to the same `workflow_hash`;
     a link, a file that cannot be read and a file with another hash give
     nothing. When neither is the workflow the run used, a stage that waits has
-    the kind `unknown`, `answer_open` false and no form field, and every other
+    the kind `unknown`, `answer_open` false and no form field, an answer to
+    it is 409 `gate_unverified`, and every other
     stage is read as it was, from the file rules that this paragraph names. A
     client
     draws the form only when `answer_open` is true, and says where the run

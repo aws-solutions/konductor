@@ -205,12 +205,21 @@ export function RunFloor({
     attention === undefined && !runFinished
       ? gateAttention(run, gate !== undefined)?.stage
       : undefined;
+  // The form tells the floor, through the state it keeps, that the server could not check the workflow of the run.
+  const waitingPass =
+    run?.stages.find((stage) => stage.name === waitingStage)?.iteration ?? 1;
+  const unverified =
+    gateHeld[`${runId ?? ''}:${waitingStage ?? ''}:${waitingPass}`]?.send
+      .kind === 'unverified';
   const asked = useMemo(
     () =>
       waitingStage === undefined
         ? undefined
-        : attentionFor(waitingStage, 'gate_waiting'),
-    [waitingStage],
+        : attentionFor(
+            waitingStage,
+            unverified ? 'gate_unverified' : 'gate_waiting',
+          ),
+    [waitingStage, unverified],
   );
   attention = attention ?? asked;
   const onAct =

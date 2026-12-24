@@ -23,6 +23,7 @@ export const ERROR_CODES = [
   'input_limit',
   'input_command',
   'not_waiting',
+  'gate_unverified',
   'bad_answer',
   'harness_unavailable',
   'trust_required',

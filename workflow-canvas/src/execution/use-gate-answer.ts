@@ -83,6 +83,8 @@ export function useGateAnswer({
   const [read, setRead] = useState<Held<GateFields>>();
   const [failure, setFailure] = useState<Held<string>>();
   const inFlight = useRef(new Set<string>());
+  const setSendRef = useRef(setSend);
+  setSendRef.current = setSend;
 
   useEffect(() => {
     if (known || runId === undefined) return;
@@ -109,7 +111,13 @@ export function useGateAnswer({
             (of.instruction !== undefined || of.kind === UNVERIFIED_KIND) &&
             (of.iteration ?? 1) === (stage.iteration ?? 1)
           ) {
-            if (!signal.aborted) setRead({ key, value: of });
+            if (!signal.aborted) {
+              setRead({ key, value: of });
+              // Said above the panel too, so the notice of the floor stops asking for an answer.
+              if (of.kind === UNVERIFIED_KIND) {
+                setSendRef.current({ kind: 'unverified' });
+              }
+            }
             return;
           }
         } catch {

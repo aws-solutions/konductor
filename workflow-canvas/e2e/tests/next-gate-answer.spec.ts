@@ -147,6 +147,10 @@ test('says the form is not available when the server could not check the workflo
   );
   await expect(page.getByTestId('run-gate-approve')).toHaveCount(0);
   await expect(page.getByTestId('run-gate-reject')).toHaveCount(0);
+  // The notice of the floor stops asking for an answer.
+  await expect(page.getByTestId('attention-notice')).toContainText(
+    'this page has no form for it',
+  );
   await expect(canvas.runStatus).toContainText('Running review.');
   expect(calls).toEqual([]);
 });
