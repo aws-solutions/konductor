@@ -15,12 +15,12 @@ import json
 
 # The Markdown links the screenshots by a path outside docs/, which GitHub Pages does
 # not serve. shortcut: pinned to a commit that holds these PNGs, so the pictures do not
-# move when the e2e captures are retaken. The loop and Library captures of this release
+# move when the e2e captures are retaken. The Design, Library and gate captures of this release
 # are not on main, so this is the commit of the release PR that took them. Re-pin to a
 # main commit once it merges.
 _SHOTS = (
     "https://raw.githubusercontent.com/aws-solutions/konductor/"
-    "37c7146d62b1985a8f9f293f45caad654567cda2/workflow-canvas/e2e/screenshots/"
+    "098fc658dab38aa4d3e2b9c95b92bacfbdeb02c3/workflow-canvas/e2e/screenshots/"
 )
 
 
@@ -106,6 +106,22 @@ _WORKFLOWS = _page(
                       "Loops do not nest or share a stage, and a run can start at most 100 sessions. flow check reports a file that breaks either rule.",
                       "To watch one repeat with no AI, copy hello-loop.yml into .konductor/workflows/ of a new, empty git project and hello-loop.fake.json into its root, then run there: konductor flow run hello-loop --harness fake --fake-script hello-loop.fake.json"],
              note="The canvas edits the three keys too. See Draw a loop on Use the canvas."),
+        _sec("wf-gates", "Human gates", "Human gates",
+             paras=["A gate is a stage that waits for a person. It starts no session and costs no tokens. A stage has one of two gate keys in place of agent. The value is the instruction the person reads:"],
+             h1="KEY", h2="WHAT IT ASKS FOR", rows=[
+                 {"k": "human_review", "v": "A decision, approve or reject, and an optional note."},
+                 {"k": "human_input", "v": "A typed answer for each file in its outputs, one question for each, in the order the file lists them. A stage takes up to 8."},
+             ],
+             code="  - name: scope\n    human_input: Which part of the code should the README section cover?\n    outputs:\n      area: SCOPE.md\n  - name: approve\n    human_review: Read README.md. Approve it, or reject it and say what to fix.\n    outputs:\n      note: REVIEW-NOTES.md\n    on_fail: write\n    max_iterations: 3",
+             bullets=["workflow-engine/examples/hello-gate.yml asks which part of the code to cover, has an agent write about it, and asks you to approve the result. The stages above are its first and last.",
+                      "A stage with human_input must declare outputs. Each answer is written to its file, and a later stage can read it. A human_review stage may declare one output, which holds your note.",
+                      "Reject blocks a human_review stage with REJECTED, which halts the run. Add on_fail and the run goes back to the stage it names, up to max_iterations passes, and asks again on each pass. human_input takes no loop keys.",
+                      "A gate takes only name, its kind key, outcome, outputs and, for human_review, the loop keys. A gate has no prompt and no agent.",
+                      "flow run asks at the terminal, one question at a time, on standard error. An answer is one line of at most 2048 characters. A run that flow view started takes its answers in the canvas, and there an answer can have several lines. With no terminal to ask at, flow run exits 64 and names the first gate.",
+                      "A gate waits at most 60 minutes. After that its stage is blocked with TIMEOUT and the run halts. flow stop ends the wait at once, and Ctrl-D at a question blocks the stage with NEEDS_PERSON.",
+                      "What you type goes to the files and nowhere else. It is not put in a prompt or a log.",
+                      "To watch a gate with no AI and no typing, copy hello-gate.yml into .konductor/workflows/ of a new, empty git project and hello-gate.fake.json into its root, then run there. The script answers the question, rejects the first draft and approves the second: konductor flow run hello-gate --harness fake --fake-script hello-gate.fake.json"],
+             note="The canvas edits and answers gates too. See Answer a gate on Use the canvas."),
         _sec("wf-paths", "Where things are kept", "Where things are kept", h1="PATH", h2="WHAT IT HOLDS", rows=[
             {"k": ".konductor/workflows/<name>.yml", "v": "Recipes of this project"},
             {"k": "~/.konductor/workflows/<name>.yml", "v": "Your recipes for all projects"},
@@ -124,7 +140,7 @@ _WORKFLOWS = _page(
         ], note="The CLI reference has the codes of every command."),
         _sec("wf-later", "Not in this build", "Not in this build",
              paras=["This build does not have the items below. flow check reports each key it does not read as NOT_SUPPORTED_BY_THIS_BUILD."],
-             bullets=["human gates (human_review, human_input)", "parallel stages (parallel)",
+             bullets=["parallel stages (parallel)",
                       "one recipe that uses another (uses)", "a model for each stage (model)", "resume from the terminal"],
              note="Next: Use the canvas."),
     ],
@@ -172,6 +188,10 @@ _CANVAS = _page(
                     "In a run, a stage of the loop says which pass it is on, such as pass 2 of 3, and lists its earlier passes with the reason each one failed. Pick a pass under Kept output to read what that pass gave back."],
              imgs=[_img("next-design-loop.png", "A loop in Design"),
                    _img("next-run-loop.png", "The passes of a loop in a run")]),
+        _sec("cv-gate", "Add a gate", "Add a gate",
+             paras=["In the components tray, drag Human review or Human input onto the drawing, or press Enter on one to add it at the end. To change the kind of a stage that is there, pick it and choose Agent, Human review or Human input in the side panel. The change asks first, and clears the keys that the new kind does not take. A gate has a box for the instruction the person reads, and a person mark on its card. A review has an optional note file. An input has a list of questions, each with a name and a file, up to 8.",
+                    "Human input is not offered for a stage that is in a loop or has one, because a repeat would ask the same questions again. Human gates on the Workflows page says what each kind does."],
+             imgs=[_img("next-design-gate-review.png", "A Human review stage in Design")]),
         _sec("cv-run", "Run a recipe", "Run a recipe",
              paras=["Press Run in the page header. A panel opens with a Goal box and a box for each param the recipe asks for. Defaults are filled in. Press Run in the panel to start."],
              imgs=[_img("next-run-params.png", "The Run panel with its params")],
@@ -187,6 +207,10 @@ _CANVAS = _page(
              paras=["Each stage card shows its state and its latest lines. Pick a card to see that stage in the Agent view on the side: what it is doing now, how long it has taken, and what its agent prints.",
                     "When a stage has passed or is blocked, Kept output shows what its session gave back."],
              imgs=[_img("next-run-running.png", "An active run")]),
+        _sec("cv-answer", "Answer a gate", "Answer a gate",
+             paras=["A run that reaches a gate reads waiting, and the stage shows the instruction and the time left of the 60 minutes. For a review, press Approve or Reject, and type a note if the stage has a note file. For an input, fill in one box for each question and press Send. An answer can have several lines. A refused answer, such as one with a control character, says why and leaves the gate waiting.",
+                    "Stop run stays in the header while a run waits. A run that you started in a terminal with flow run takes its answers there, and the page says so. The runs list shows a run that waits as waiting for a person, and offers no Resume for it."],
+             imgs=[_img("next-run-gate-review.png", "A run waiting for a review")]),
         _sec("cv-type", "Type to a stage", "Type to a stage",
              paras=["You can send a message to a stage while it runs, when all of these hold:"],
              bullets=["the stage sets typed_input: true in the recipe",
