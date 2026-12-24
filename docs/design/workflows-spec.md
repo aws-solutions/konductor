@@ -1567,8 +1567,10 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   for the workflow documents (the move of `stages[].uses` from the reserved-keys table to the key table, the stage
   kind, `stage_fields`, `scope` and the `used` map), and the third for runs (`parent`, `child_run`, `CHILD_FAILED`,
   the `cannot_resume` reason, `no_output` and the run and action passages). It carries:
-  - the key `uses` on the stage, and the stage kind `uses` in `StageKind`;
-  - in the first version, the key `with` on the stage, the four diagnostic codes, the `LOOP_TOO_LONG` row of the diagnostics table (the used workflow's worst case in the sum,
+  - in the second version, the properties `Stage.uses` and `Stage.with` (a map of param name to one-line string of at
+    most 4096 characters), the stage kind `uses` in `StageKind`, a `kind: uses` branch of `Stage` that requires `uses`
+    and allows no `agent`, `human_review` or `human_input`, and the `Stage` description amended to name a `uses` stage;
+  - in the first version, the `with` key rows, the four diagnostic codes, the `LOOP_TOO_LONG` row of the diagnostics table (the used workflow's worst case in the sum,
     the position at the `uses` value) and the `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses` and
     `with` cases;
   - the `stage_fields` entry of `uses`, with `name` as for the other kinds, `uses` of type `name`, required, with the pattern `^(library/)?[a-z0-9][a-z0-9-]{0,63}$` and `max_length` 72, and `outcome`, and `with`

@@ -2048,7 +2048,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 - **Adds:** the next contract minor version with the workflow-document passages listed in the spec's Reuse canvas
   section: the move of `stages[].uses` from the reserved-keys table to a key-table row of slice 7, with reserved row 7
-  dropped, `scope` on a workflow document, the `used` map beside the view, and the stage kind `uses` and its
+  dropped, `scope` on a workflow document, the `used` map beside the view, the `Stage` properties `uses` and `with`
+  with the `kind: uses` branch of `Stage` and its amended description, and the stage kind `uses` and its
   `stage_fields` entry, in the schema and in the `getWorkflow` example. The `used` view is
   `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, with `params` leaving out `goal`, and the
   `stage_fields` entry of `uses` has `name`, `uses` of type `name`, required, with the pattern of the spec and
@@ -2068,7 +2069,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Tests:** `npm run api:lint`, the `openapi.test.ts` cases for `StageKind` with `uses`, for the version paragraph and
   `info.version` and for a key listed once, the stub's `workflow.test.ts` and `ui-wire.test.ts` and the engine's `workflow.rs` with the
   filter above, the drift
-  test, and schema cases for each field above, `stages[].uses` as a key-table row and no reserved row 7.
+  test, and schema cases for each field above, `stages[].uses` as a key-table row and no reserved row 7, and a `uses`
+  stage that also carries `agent`, which the `kind: uses` branch refuses.
 - **Demo:** the contract validates a workflow document with a `uses` stage, its `used` map and its `scope`.
 
 ### 7g2: The contract for child runs
