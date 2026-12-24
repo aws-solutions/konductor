@@ -1755,13 +1755,14 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `workflow-canvas/stub-api/core/validator.test.ts` (the kind table row and the `STAGE_KIND_AMBIGUOUS` case) moved to
   `run`, the `with` and `with.<name>` rows in `stub-api/core/keys.ts` and, for the drift test, in the key table of
   `workflow-canvas/api/openapi.yaml` (the slice 7 row of its reserved-keys table stays the stage kind `stages[].uses`
-  until 7g moves it, so the drift test counts each key once), and the four diagnostic codes, under one
-  contract minor version, and the skipped list of the stub (`3b`, and 6 when slice 6 has not shipped) when
+  until 7g moves it, so the drift test counts each key once), and the four diagnostic codes, with the `LOOP_TOO_LONG` row (the used workflow's worst case in the
+  sum, the position at the `uses` value) and the `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses`
+  and `with` cases, under one contract minor version, and the skipped list of the stub (`3b`, and 6 when slice 6 has not shipped) when
   `STUB_BUILD` is 7. It adds a resolver over the project store, then the user store, then the Library. The corpus
   test runs every case of `corpus-uses` against the stub loader. `workflow-canvas/stub-api/core/keys.test.ts` gets the `with` and `with.<name>` rows and the skip list.
 - **Needs:** 7a3.
-- **Tests:** the stub validator suite, the drift test, `npm run api:lint` and the shared conformance files against both
-  loaders.
+- **Tests:** the stub validator suite, the drift test, `npm run api:lint` with a schema case for the amended
+  `LOOP_TOO_LONG` row, and the shared conformance files against both loaders.
 - **Demo:** the stub refuses and accepts the same files as `flow check`.
 
 ### 7c: Run state, events and the reason
@@ -1860,7 +1861,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   session of a child run, and the shared hour of checks.
 - **Needs:** 7e2.
 - **Tests:** functional, on the fake harness: a parent loop that repeats the child twice and leaves two child runs on
-  disk, the `running` event of each pass carrying its own child's id, with `CHILD_FAILED` repeating under `on_fail` and at the last pass with `halt` and with `continue`; no repeat
+  disk, the `running` event of each pass carrying its own child's id, with `CHILD_FAILED` repeating under `on_fail` and, at the last pass, `LOOP_EXHAUSTED` with `Last pass ended with
+  CHILD_FAILED.` under `halt` and under `continue`; no repeat
   lines in a child stage; a parent `on_fail` over a child whose check could not start, which halts with no second child
   run; a session of a child run that times out, which gives `TIMEOUT` on the `uses` stage; a child run that runs past 30
   minutes in all on the fake clock, where the `uses` stage is not `TIMEOUT`; checks of a parent and a
@@ -1921,9 +1923,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `cannot_resume`, and the 404 `no_output` of a `uses` stage. The `used` view is
   `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, with `params` leaving out `goal`, and the `stage_fields` entry of `uses` has `name`, `uses` of type
   `name`, required, with the pattern of the spec and `max_length` 72, and `outcome`, with `with` left to the `used` view,
-  sent only when the build reads slice 7. `CHILD_FAILED` joins `STAGE_REASONS`, which the drift test compares with the contract, and `uses`
-  joins `Stage.kind` in `workflow-canvas/stub-api/core/model.ts` as a kind of its own, and `StageFields` takes it as an
-  optional key, as it takes a gate kind. The canvas case of `workflow-canvas/src/api/workflow-extras.test.ts` that uses
+  sent only when the build reads slice 7. `CHILD_FAILED` joins `STAGE_REASONS`, which the drift test compares with the contract. The canvas case of `workflow-canvas/src/api/workflow-extras.test.ts` that uses
   `uses` as an unknown kind moves to `run`.
 - **Needs:** 7b, 7c.
 - **Tests:** `npm run api:lint` and the drift test, with the `it.each(STAGE_REASONS)` cases of
@@ -1933,7 +1933,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 ### 7g2: The stub reads child runs
 
-- **Adds:** in the stub, the place rule of `checkWorkflow` (the root's place, the project-first lookup for another
+- **Adds:** in the stub, `uses` in `Stage.kind` of `workflow-canvas/stub-api/core/model.ts` as a kind of its own, with
+  `StageFields` taking it as an optional key, as it takes a gate kind, the place rule of `checkWorkflow` (the root's place, the project-first lookup for another
   `name`, a project file for a root with no file), `scope` on a workflow document, the `used` view, the `stage_fields` entry of `uses` at build 7,
   `parent` and `child_run` on fixture runs read through `getRun` and `getRunEvents`, a `listRuns` that leaves out child
   runs, and the 404 `no_output` of a `uses` stage.
@@ -1998,7 +1999,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Needs:** 7g, 7h.
 - **Tests:** Playwright: add a Workflow stage, pick a workflow, fill and clear a `with` row and read the saved file; the
   pass-through note; no row for `goal`; change the kind and see the keys clear, and answer no to the question and see the
-  keys kept; a picker that leaves out project entries and the root itself for a root in the user place, a user workflow
+  keys kept; a picker that leaves out the root itself for a project root, and project entries and the root itself for a root in
+  the user place, a user workflow
   that a project file of the same name hides, which it does not offer there, and a planned Library row that it does not
   offer. Real screenshots of the Designer, light and dark, go in the pull request.
 - **Demo:** you can add a Workflow stage in the canvas and read the YAML it writes.
@@ -2023,7 +2025,9 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Needs:** 7g, 7h2.
 - **Tests:** Playwright against the real server and the fake harness: run `ship-feature` and follow the link to the child
   run and back; a child that waits for an answer, answered in the child run; a child that fails and the parent's
-  repeat; a child run that could not be started, which shows `Child <name> could not be started.`; a `uses` stage blocked with `CHILD_FAILED` at its last pass, which shows its sentence and its `detail`; a `uses` stage blocked with `SESSION_FAILED` from its child, which shows the `detail` and no `CHILD_FAILED`
+  repeat; a child run that could not be started, which shows `Child <name> could not be started.`; a `uses` stage with no loop blocked with `CHILD_FAILED`, which shows its sentence and its `detail`; a
+  `uses` tail exhausted at its last pass, which shows `LOOP_EXHAUSTED` with the `detail` `Last pass ended with
+  CHILD_FAILED.` and no `CHILD_FAILED` sentence; a `uses` stage blocked with `SESSION_FAILED` from its child, which shows the `detail` and no `CHILD_FAILED`
   sentence; stop from the child run. Real screenshots of the Execution tab, light and dark, go in the pull request.
 - **Demo:** the example file runs from the canvas, and a person opens the child run.
 

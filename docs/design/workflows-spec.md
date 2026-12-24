@@ -220,13 +220,16 @@ Use "failure" as the status if you could not do the work. List each file you wro
   - `status` is `failure` (`RESULT_FAILURE`);
   - the session cannot start, exits with a non-zero status, or its owner was ended by a signal (also while a check
     runs), the repo tool configuration changed, or an ACP permission was denied, or an ACP adapter serves only v2, 
-    or a gate's declared path fails its start check or cannot be written (`SESSION_FAILED`, one code for all of these, with the cause in the stage message, and the denied tool for a denied
+    or a gate's declared path fails its start check or cannot be written, or the child run of a `uses` stage cannot be
+    made (`SESSION_FAILED`, one code for all of these, with the cause in the stage message, and the denied tool for a denied
     permission; for a gate the cause is in its `detail`);
   - the user asked the run to stop while the stage ran, or before it started (`STOPPED`, see [Stopping a
     run](#stopping-a-run)). A stop wins over a result: a session that was ended for a stop blocks its stage even when
     its last message holds a success line, and a `done_when` check that was ended for a stop blocks it too;
   - a loop's last pass failed (`LOOP_EXHAUSTED`, see [the loop rules](#what-a-failure-does));
-  - the child run of a `uses` stage halted at a stage that missed its bar (`CHILD_FAILED`, see [Reuse](#what-a-used-workflow-does));
+  - the child run of a `uses` stage halted: the `uses` stage takes the reason that [the table of
+    Reuse](#what-a-used-workflow-does) gives, `CHILD_FAILED` for a stage that missed its bar and the child's own reason
+    otherwise, and a dead owner settles a `running` or `waiting` `uses` stage as `SESSION_FAILED`;
   - a person rejected a gate (`REJECTED`), or input ended at the prompt of one, a fake script has no usable entry for it, or its prompt opened with no terminal in the foreground (`NEEDS_PERSON`, see [Human gates](#what-a-gate-does));
   - the harness reports that the session timed out, or one of the stage's checks is ended at its limit, or a gate waited 60 minutes with no answer (`TIMEOUT`, see
     [Limits](#limits) and [Human gates](#what-a-gate-does)). A check is a command that the engine starts and kills at the limit, so the verdict is the
@@ -1395,7 +1398,7 @@ stages:
   `goal`), the param rule above and the `human_input` and `human_review` reach rules are not checked for it. The shape, key-pattern, value and reference rules of `with` are checked. A chain A to B to C to D is clean, and A to B to C to D to E is `USES_TOO_DEEP` at the `uses` value of A's stage.
 - **Cycles and depth.** A `uses` stage whose used workflow reaches, through `uses`, a workflow on the chain that starts at
   the checked file (the checked file and the used workflow included) is `USES_CYCLE`, at its `uses` value, and reports no other `USES_` code. The
-  used workflow is not checked further, and the stage counts 1 in the worst case. A workflow is told apart by its place
+  used workflow is not checked further, and the stage counts as the rule above says. A workflow is told apart by its place
   and name. A chain of `uses` has at most 3 levels below the checked file, so a stage whose used workflow
   already has a chain of 3 or more levels below it is `USES_TOO_DEEP`, at its `uses` value. A level counts only a target that resolves.
 - **A run has a worst case, with its children.** The worst case of [Loops](#load-rules) counts a `uses` stage as the worst
@@ -1441,7 +1444,8 @@ A repeat of a `uses` stage starts another child run from its first stage, and th
   stage that holds it and every run above it, with the `wait_ends_at` of the gate. They read `running` again when it
   ends. A waiting `uses` stage carries `answer_open` false and no form fields, and `answerStage` on it answers 409
   `gate_unverified`. A person answers a child's gate at the terminal prompt of `flow run`, which names the stage as `<stage>/<child stage>`, or through the canvas route, by the child run's id and its stage name.
-  A `flow run` of a workflow whose used workflows hold a gate, with no terminal to ask at, exits 64 before it starts
+  After the trust check (exit 77), a `flow run` of a workflow whose used workflows hold a gate, with no terminal to ask
+  at, exits 64 before it starts
   anything, and the message names the first gate of a depth-first walk in file order with its path, as `<stage>/<gate>`, one part for each level, as the console names it. The fake harness is exempt, as for a gate.
 - **Refusals at the start.** Every refusal that a run makes before it starts a stage (an agent that is not installed, a
   prompt or a param over its limit) applies to every workflow the run
@@ -1545,6 +1549,9 @@ The canvas edits the two keys with controls and shows them in the graph and the 
 - The canvas API contract takes two minor versions, the first for the `with` key rows and the four codes, and the second for
   the rest, the move of `stages[].uses` from the reserved-keys table to the key table included. It carries:
   - the keys `uses` and `with` on the stage, and the stage kind `uses` in `StageKind`;
+  - in the first version, the `LOOP_TOO_LONG` row of the diagnostics table (the used workflow's worst case in the sum,
+    the position at the `uses` value) and the `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses` and
+    `with` cases;
   - the `stage_fields` entry of `uses`, with `name`, `uses` of type `name`, required, with the pattern `^(library/)?[a-z0-9][a-z0-9-]{0,63}$` and `max_length` 72, and `outcome`, and `with`
     left to the `used` view, sent only by a server whose build reads slice 7;
   - a `used` view on a stage, `{ name, scope, outcome, stage_count, params, asks_input, asks_review }` or `null` when the server cannot
@@ -1713,8 +1720,7 @@ canvas session's `harness` field reports the chosen value.
 
 `flow check` and `flow show` take `--json`. Their output is stable: keys sorted, except that a stage's `outputs` keep the order of
 the file (the stage prompt lists the files in that order), no machine paths, byte-identical for the same file whatever
-the YAML key order. The one exception is the `trust_hash` of `flow check`, which hashes the file's bytes and those of the workflows it
-reaches.
+the YAML key order. The one exception is the `trust_hash` of `flow check`, which is the trust hash of [Trust](#trust).
 `flow run` takes `--json` too: it prints one object when the command ends, with `run_id`, `state` and `exit_code`, or on
 a refusal the `code`.
 
