@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { LineRange, WorkflowView } from '../../api/types';
-import { DEFAULT_PASSES } from '../../graph/model';
+import { DEFAULT_PASSES } from '../../graph';
 import type { StageDeclared } from './stage-detail';
 
 /** One output a stage declares: the name it is read by, and its path. */
