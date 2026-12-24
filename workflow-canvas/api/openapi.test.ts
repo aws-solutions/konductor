@@ -3444,7 +3444,9 @@ describe('workflow canvas API contract', () => {
         instruction: 'Look at it.',
       };
       expect(valueMatchesSchema(stage, review)).toBe(true);
-      const { instruction: _, ...noInstruction } = review;
+      const noInstruction = Object.fromEntries(
+        Object.entries(review).filter(([key]) => key !== 'instruction'),
+      );
       expect(valueMatchesSchema(stage, noInstruction)).toBe(false);
       const kind = spec.components.schemas['RunStage']!['properties'] as {
         kind: { oneOf: { const?: string }[] };
