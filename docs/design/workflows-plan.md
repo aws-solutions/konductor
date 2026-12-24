@@ -1617,7 +1617,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | ---- | -------------- | --------------------------------------------------------------------------------------------- |
 | 7a   | engine         | Reuse keys, one file: kind, keys, `with`, loop keys; the prompt listing, `flow show`, the refusals |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds, checks clean, cycles and depth |
-| 7a3  | engine         | Reuse keys, the used workflow: the child's params, the worst case, the reach of gates         |
+| 7a3  | engine         | Reuse keys, the used workflow: params, worst case, reach of gates, and the `used` view it yields |
 | 7b   | stub, contract | The rules of 7a to 7a3, in the stub, with the `with` key rows of the contract                 |
 | 7c   | engine         | State of a child run: the state of a run and of a `uses` stage, `child_run` on events         |
 | 7c2  | engine         | State of a child run: the lock, the folders kept                                              |
@@ -1731,7 +1731,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 ### 7a3: Rules that read the used workflow
 
 - **Adds:** the rules that need the used workflow: the `with` keys, the params of the child, the worst case that counts
-  used workflows, and the `human_input` and `human_review` reach.
+  used workflows, and the `human_input` and `human_review` reach; and the `used` view and the `uses` entry of
+  `stage_fields` in `workflow-engine/core/src/view.rs`, built from the reach, behind the build slice.
 - **Needs:** 7a2.
 - **Tests:** unit, each with its position:
   - `with` keys: the key `goal` and an unknown key (`INVALID_VALUE` at the key), a key that breaks the param name
@@ -1747,6 +1748,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   - `on_exhausted: continue` on a `uses` stage that reaches a `human_review` stage at depth 1 and at depth 3
     (`INVALID_VALUE` at the `on_exhausted` value), `halt` there (clean), and a target with a `USES_` code (no
     `INVALID_VALUE` beside the code).
+  - the view: `used` with each field for a used workflow with a gate at depth 3, and the `uses` entry of
+    `stage_fields` at build 7 and not at build 5.
 - **Demo:** `flow check` on `ship-feature` says ok, and on each broken file prints its code.
 
 ### 7b: The stub validator
@@ -1808,7 +1811,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   prints that no trust is needed, exits 0 and writes no record; the trust gate below `flow run`, for a user workflow that reaches a `run`
   check with no terminal, which exits 77 (`flow run` itself refuses a `uses` file until 7e6); `flow check --json` of a file with a `uses` stage,
   whose `trust_hash` covers the whole set and changes when a used workflow's bytes change. Functional, through `flow trust` and the trust gate below `flow run`: a trusted file whose used workflow is edited
-  asks again, and a `y` records the hash of the whole set.
+  asks again, and a `y` records the hash of the whole set; a grandchild's bytes and its prompt file change the hash, and
+  a trusted file whose grandchild is edited asks again.
 - **Demo:** `flow trust ship-feature` lists `review-code` and its agent.
 
 ### 7d2: Refusals over the reach
@@ -1960,7 +1964,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 ### 7h: The real server reads child runs
 
 - **Adds:** `scope` on a workflow document, the lift of 7a's refusal on the workflow routes, the `used`
-  view and `stage_fields` entry from the core, `parent` and `child_run` in `getRun` and `getRunEvents`, the 404
+  view and `stage_fields` entry that 7a3 builds, the `uses` entry in the `getWorkflow` example of the contract with
+  `workflow-engine/adapters/tests/canvas/workflow.rs` comparing it at build 7, `parent` and `child_run` in `getRun` and `getRunEvents`, the 404
   `no_output` for a `uses` stage, a `listRuns` that does not list a child run, the place of `checkWorkflow`, and `GET /api/runs/{id}/workflow` of a child
   run.
 - **Needs:** 7f, 7g2.
@@ -2025,7 +2030,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Needs:** 7g, 7h2.
 - **Tests:** Playwright against the real server and the fake harness: run `ship-feature` and follow the link to the child
   run and back; a child that waits for an answer, answered in the child run; a child that fails and the parent's
-  repeat; a child run that could not be started, which shows `Child <name> could not be started.`; a `uses` stage with no loop blocked with `CHILD_FAILED`, which shows its sentence and its `detail`; a
+  repeat; a child run that could not be started, which shows `Child <name> could not be started.` and no link to a child run; a
+  failed reserve on a second pass, which labels the link as the last child run that started; a `uses` stage with no loop blocked with `CHILD_FAILED`, which shows its sentence and its `detail`; a
   `uses` tail exhausted at its last pass, which shows `LOOP_EXHAUSTED` with the `detail` `Last pass ended with
   CHILD_FAILED.` and no `CHILD_FAILED` sentence; a `uses` stage blocked with `SESSION_FAILED` from its child, which shows the `detail` and no `CHILD_FAILED`
   sentence; stop from the child run. Real screenshots of the Execution tab, light and dark, go in the pull request.
