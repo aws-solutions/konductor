@@ -24,8 +24,14 @@ afterEach(() => {
     rmSync(folder, { recursive: true, force: true });
 });
 
-/** A konductor that logs each call to `callsFile`, trusts at once and, for `flow view`, prints `address` and waits. */
-function fakeKonductor(address: string): {
+/**
+ * A konductor that logs each call to `callsFile`, trusts and checks at once (`flow check` fails for a build that does
+ * not read the gate keys, when `readsGates` is false) and, for `flow view`, prints `address` and waits.
+ */
+function fakeKonductor(
+  address: string,
+  readsGates = true,
+): {
   bin: string;
   pidFile: string;
   callsFile: string;
@@ -40,6 +46,7 @@ function fakeKonductor(address: string): {
     [
       '#!/bin/sh',
       `echo "$(command -v kiro-cli) $PWD $*" >> ${JSON.stringify(callsFile)}`,
+      `if [ "$2" = check ]; then exit ${readsGates ? 0 : 1}; fi`,
       'if [ "$2" = trust ]; then exit 0; fi',
       `echo $$ > ${JSON.stringify(pidFile)}`,
       `echo ${JSON.stringify(address)}`,
@@ -63,6 +70,7 @@ function runSetup(bin: string) {
         '. "$here/scripts/real-server.sh"',
         'echo "work=$work"',
         'make_project',
+        'echo "gates_ready=$gates_ready"',
         'start_server',
         'echo "origin=$origin"',
         'echo "code=$code"',
@@ -92,9 +100,11 @@ describe('scripts/real-server.sh', () => {
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain('origin=http://127.0.0.1:4999\n');
     expect(result.stdout).toContain('code=fake-launch-code\n');
+    expect(result.stdout).toContain('gates_ready=1\n');
     for (const file of [
       '.git',
       'hello.yml',
+      'gates.yml',
       'review.md',
       'k-developer.json',
       'k-quality-assurance.json',
@@ -109,8 +119,24 @@ describe('scripts/real-server.sh', () => {
     const kiroCli = `${work}/fake-bin/kiro-cli`;
     expect(readFileSync(callsFile, 'utf8')).toBe(
       `${kiroCli} ${project} flow trust hello --yes\n` +
+        `${kiroCli} ${project} flow check gates\n` +
+        `${kiroCli} ${project} flow trust gates --yes\n` +
         `${kiroCli} ${project} flow view hello --harness kiro-cli\n`,
     );
+  }, 30_000);
+
+  it('leaves the gates workflow untrusted and the gate cases off for a build that does not read the gate keys', () => {
+    const { bin, callsFile } = fakeKonductor(
+      'http://127.0.0.1:4999/#fake-launch-code',
+      false,
+    );
+    const result = runSetup(bin);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain('gates_ready=0\n');
+    const calls = readFileSync(callsFile, 'utf8');
+    expect(calls).toContain('flow check gates\n');
+    expect(calls).not.toContain('flow trust gates');
   }, 30_000);
 
   it('stops with a reason when flow view prints no launch address, and cleans up', () => {

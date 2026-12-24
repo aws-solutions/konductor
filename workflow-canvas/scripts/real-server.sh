@@ -6,8 +6,8 @@
 # cli/konductor-rs/tests/flow_kiro_e2e.rs does. The stand-in waits two seconds and reports success, so a run shows a
 # stage that is `Running`. The harness is `kiro-cli`, which is what the stub reports too.
 #
-# Source it with `bin`, the konductor binary, and `here`, the workflow-canvas folder, set. It sets `work`, and
-# `start_server` sets `server`, `origin` and `code`. On exit the server is stopped and the folder removed.
+# Source it with `bin`, the konductor binary, and `here`, the workflow-canvas folder, set. It sets `work` and `gates_ready`,
+# and `start_server` sets `server`, `origin` and `code`. On exit the server is stopped and the folder removed.
 # On its own, shellcheck cannot see that the caller sets `bin` and `here` and reads `origin` and `code`.
 # shellcheck disable=SC2154,SC2034
 
@@ -49,6 +49,16 @@ SCRIPT
   chmod +x "$work/fake-bin/kiro-cli"
   (cd "$work/project" && env HOME="$work/home" PATH="$work/fake-bin:$PATH" KONDUCTOR_CANVAS_DIR="$here/dist" \
     "$bin" flow trust hello --yes) >/dev/null
+  # The gates workflow of the end-to-end cases that run a person through a gate. A build that does not read the gate keys
+  # (a release build) refuses the file, so the workflow is trusted, and the cases are switched on, only when `flow check`
+  # takes it.
+  cp "$here/e2e/real/gates.yml" "$work/project/.konductor/workflows/gates.yml"
+  gates_ready=0
+  if (cd "$work/project" && env HOME="$work/home" PATH="$work/fake-bin:$PATH" "$bin" flow check gates) >/dev/null 2>&1; then
+    (cd "$work/project" && env HOME="$work/home" PATH="$work/fake-bin:$PATH" KONDUCTOR_CANVAS_DIR="$here/dist" \
+      "$bin" flow trust gates --yes) >/dev/null
+    gates_ready=1
+  fi
 }
 
 # Starts `flow view` on the project and waits for the launch address it prints. The launch code works once and for

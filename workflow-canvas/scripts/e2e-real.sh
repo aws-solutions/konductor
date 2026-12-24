@@ -36,5 +36,7 @@ for title in ${skips[@]+"${skips[@]}"}; do
     exit 1
   fi
 done
-WC_API_TARGET="$origin" WC_LAUNCH_CODE="$code" WC_SCRATCH_PROJECT=1 WC_E2E_SKIP="$(printf '%s\n' ${skips[@]+"${skips[@]}"})" \
+# WC_REAL_GATES is 1 when the server reads the gate keys, and WC_REAL_PROJECT is the folder the cases read the files of the gates from.
+WC_REAL_GATES="$gates_ready" WC_REAL_PROJECT="$work/project" \
+  WC_API_TARGET="$origin" WC_LAUNCH_CODE="$code" WC_SCRATCH_PROJECT=1 WC_E2E_SKIP="$(printf '%s\n' ${skips[@]+"${skips[@]}"})" \
   npx playwright test "$@"
