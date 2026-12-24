@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../api/api';
 import type { WorkflowView } from '../api/types';
 import { HELLO_TEXT, HELLO_VIEW } from '../test-support/fixtures';
 import { BLANK_OUTCOME } from '../designer/core/outcome-text';
@@ -484,6 +491,88 @@ describe('RunFloor', () => {
 
     expect(pickedCard('review')).toBeTruthy();
   });
+
+  // The floor learns that the form is not available from the state the form keeps, by run, stage and pass.
+  it.each([
+    ['a refused answer', 1],
+    ['its own read', 1],
+    ['a refused answer', 2],
+    ['its own read', 2],
+  ] as const)(
+    'asks for no answer in its notice and on the card once the form learns the gate is not available by %s, on pass %s',
+    async (how, pass) => {
+      const waiting = applyRunEvents(startFollowing(['draft', 'review']), [
+        { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
+        {
+          seq: 2,
+          type: 'stage_state',
+          stage: 'review',
+          status: 'running',
+          waiting: true,
+          wait_ends_at: '2026-10-24T05:12:05Z',
+          ...(pass > 1 ? { iteration: pass } : {}),
+        },
+      ]);
+      const gateFields = {
+        kind: 'human_review',
+        answerOpen: true,
+        instruction: 'Look.',
+      };
+      const run = {
+        ...waiting,
+        stages: waiting.stages.map((stage) =>
+          stage.name === 'review' && how === 'a refused answer'
+            ? { ...stage, ...gateFields }
+            : stage,
+        ),
+      };
+      const readRunState = vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          state: {
+            stages: {
+              review: {
+                kind: 'unknown',
+                waiting: true,
+                waitEndsAt: Date.parse('2026-10-24T05:12:05Z'),
+                answerOpen: false,
+                ...(pass > 1 ? { iteration: pass } : {}),
+              },
+            },
+          },
+        } as never),
+      );
+      render(
+        floor(run, {
+          gate: {
+            answer: vi.fn(() =>
+              Promise.reject(
+                new ApiError('Not checked.', 409, 'gate_unverified'),
+              ),
+            ),
+            readRunState,
+            scheduler: { wait: () => new Promise(() => undefined) },
+          },
+        }),
+      );
+      expect(screen.getByTestId('attention-notice').textContent).toContain(
+        'open the gate',
+      );
+
+      if (how === 'a refused answer') {
+        fireEvent.click(screen.getByTestId('run-gate-approve'));
+      }
+
+      await waitFor(() =>
+        expect(screen.getByTestId('attention-notice').textContent).toContain(
+          'this page has no form for it',
+        ),
+      );
+      expect(screen.getByTestId('attention-notice').textContent).not.toContain(
+        'open the gate',
+      );
+    },
+  );
 
   it('keeps what was typed at a gate while another stage is open', () => {
     const waiting = applyRunEvents(startFollowing(['draft', 'review']), [

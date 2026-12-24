@@ -1237,10 +1237,10 @@ prompt, because a reference may not name an output of a later stage.
 - The canvas API contract takes the next minor version. It carries the two keys and the `waiting` status of a run and
   of a stage, `wait_ends_at` on a stage that has waited (for display only: the 60 minutes run on the owner's monotonic clock, so after a suspend the countdown can differ) and `answer_open` on a waiting stage, `kind` on every `RunStage`, and `instruction`, `outcome`, the question names and paths and the note path of a review on a waiting `RunStage` (the form draws from them, which the server reads from the workflow copy the run kept, not from
   the file as stored, and, when that copy is gone or does not hash to the run's `workflow_hash`, from the saved workflow of the
-  run's `scope`, but only when the bytes it reads there hash to the `workflow_hash`: the name is the one in the state, a link, a
+  run's `scope` (a run with no recorded place is looked up as a bare name, as `getRunWorkflow` does), but only when the bytes it reads there hash to the `workflow_hash`: the name is the one in the state, a link, a
   directory or a pipe is not read, and nothing of a request reaches the file system. A run that recorded no hash uses its kept copy as it is and never reads the saved file. When neither gives the workflow the
-  run used, a stage that waits has the kind `unknown`, `answer_open` false and no form field, and the page says "waiting for a
-  person, form not available" and keeps following), `Stage.agent` required only when `kind` is `agent`, the reasons `REJECTED` and `NEEDS_PERSON`,
+  run used, a stage that waits has the kind `unknown`, `answer_open` false and no form field, and the page says that the form is not
+  available and keeps following), `Stage.agent` required only when `kind` is `agent`, the reasons `REJECTED` and `NEEDS_PERSON`,
   the operation `answerStage` with its codes (including `gate_unverified`), the `RunStage` kind `unknown`, `stage_fields` entries and the stage `kind` values `human_review` and `human_input`. Every
   passage of the contract that states the rules below is amended to match: a stage is `passed` before the one that is
   `running`, `waiting` or `blocked`, a run is `waiting` while a stage waits, the list of statuses, the replay of events
