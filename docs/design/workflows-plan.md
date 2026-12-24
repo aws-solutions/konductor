@@ -1143,15 +1143,16 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
 ## Slice 4: Loops
 
 A failed stage can send the run back to an earlier stage, with a limit. The rules are in the
-[spec](workflows-spec.md#loops-slice-4). The slice has six steps, each its own pull request. Steps 4a to 4e leave
-`BUILD_SLICE` at 3a, so a loop key reports `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 4f raises the constant in the
-engine (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The
-engine key and the canvas control reach a user in the same release (D13). 4a adds a cargo feature, `preview-slice-4`, to
-the core crate. The adapters crate and the CLI crate forward it. With the feature on, the build slice is 4 and 3b stays
-skipped. The stub takes the same setting from the environment variable `KONDUCTOR_BUILD_SLICE`, read only by its test
-harness. Tests, demos and CI jobs of 4a to 4e build with the feature, and no release build enables it. A test on the
-release binary, run in CI before 4f, asserts that its build slice is 3a. 4a rewrites the doc comment of `check_text`
-that says no later slice can be checked.
+[spec](workflows-spec.md#loops-slice-4). The slice has six steps, each its own pull request. The pull requests are
+stacked, each based on the branch of the one before, and reach main in one merge with 4f, so no release holds the
+controls of 4e without the build slice of 4f. Steps 4a to 4e leave `BUILD_SLICE` at 3a, so a loop key reports
+`NOT_SUPPORTED_BY_THIS_BUILD` in a build until 4f raises the constant in the engine (`workflow-engine/core/src/keys.rs`)
+and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine key and the canvas control reach a user
+in the same release (D13). 4a adds a cargo feature, `preview-slice-4`, to the core crate. The adapters crate and the CLI
+crate forward it. With the feature on, the build slice is 4 and 3b stays skipped. The stub takes the same setting from
+the environment variable `KONDUCTOR_BUILD_SLICE`, read only by its test harness. Tests, demos and CI jobs of 4a to 4e
+build with the feature, and no release build enables it. A test on the release binary, run in CI before 4f, asserts that
+its build slice is 3a. 4a rewrites the doc comment of `check_text` that says no later slice can be checked.
 
 Both files order slice 3b before 4, so raising the constant to 4 would also honor the 3b keys, which no engine or canvas
 control serves. 4a adds a list of slices that a build skips, holding 3b, to both files. A key is honored when its slice
@@ -1590,9 +1591,11 @@ A step is done when all of these hold:
 - Contract tests pass: `npm run api:lint`, the drift test, and the stub test suite against the real server once 1g
   exists. The #327 CI job runs the HTTP suite; `scripts/e2e-real.sh` joins it with #356 (D94).
 
-A slice whose steps build behind a preview cargo feature, as slice 4 does from 4a to 4e, meets the first, third and
-fifth of these, and the rules above on canvas controls and on docs, in its last step: that step moves the build slice
-constant, and only then do the controls, the docs and the example reach a user. Each earlier step meets the rest.
+A slice whose steps build behind a preview cargo feature, as slice 4 does from 4a to 4e, meets three of these in its
+last step and not before: the raised subset table, a canvas that shows nothing the engine does not honor, and the docs
+with an example. The same holds for the rules above on canvas controls and on docs. Its steps reach main in one merge
+with the last step, so a user meets the controls, the docs and the example only with the build slice that honors
+them. Each earlier step meets the rest.
 
 ## Open questions
 
