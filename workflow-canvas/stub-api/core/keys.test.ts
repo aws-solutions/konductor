@@ -49,7 +49,7 @@ describe('the key table', () => {
 });
 
 describe('what a build reads', () => {
-  it('reads the keys of slices 1, 2, 3a and 4 and no others', () => {
+  it('reads the keys of slices 1, 2, 3a, 4 and 5 and no others', () => {
     expect(builtInKeys(TOP_KEYS)).toEqual([
       'format',
       'name',
@@ -70,6 +70,8 @@ describe('what a build reads', () => {
       'on_fail',
       'max_iterations',
       'on_exhausted',
+      'human_review',
+      'human_input',
     ]);
     expect(builtInKeys(CHECK_KEYS)).toEqual(['id', 'file', 'run']);
   });
@@ -79,7 +81,8 @@ describe('what a build reads', () => {
     expect(isBuiltIn('2')).toBe(true);
     expect(isBuiltIn('3a')).toBe(true);
     expect(isBuiltIn('4')).toBe(true);
-    for (const slice of SLICES.slice(5)) {
+    expect(isBuiltIn('5')).toBe(true);
+    for (const slice of SLICES.slice(6)) {
       expect(isBuiltIn(slice), slice).toBe(false);
     }
   });

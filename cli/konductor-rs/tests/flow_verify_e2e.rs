@@ -422,7 +422,6 @@ impl Project {
 }
 
 /// A gate in the file: a verify runs the checks and asks nobody, writes no event, and leaves the trust record as it was.
-#[cfg(feature = "preview-slice-5")]
 #[test]
 fn a_workflow_with_a_gate_verifies_without_asking_and_leaves_the_trust_record_as_it_was() {
     const GATED: &str = "format: konductor/1

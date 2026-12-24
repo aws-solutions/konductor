@@ -1537,7 +1537,6 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "preview-slice-5")]
     #[test]
     fn a_gate_is_shown_with_its_kind_and_its_instruction_and_no_runner_prompt() {
         let text = TWO_STAGES.replace(

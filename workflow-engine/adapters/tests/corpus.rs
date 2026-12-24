@@ -230,7 +230,6 @@ fn every_loop_case_gives_its_expected_result() {
 }
 
 /// The gate cases, in a folder of their own. Only the Rust loader reads it, and only with the gate keys built in.
-#[cfg(feature = "preview-slice-5")]
 #[test]
 fn every_gate_case_gives_its_expected_result() {
     let update = std::env::var_os("UPDATE_CORPUS").is_some();

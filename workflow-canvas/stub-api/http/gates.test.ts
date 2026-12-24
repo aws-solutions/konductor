@@ -62,7 +62,7 @@ const ANSWER = '/api/runs/{id}/stages/{stage}/answer';
 const HOUR = 3_600_000;
 
 function options(text: string) {
-  return { files: { gate: text }, root: 'gate', build: '5' as const };
+  return { files: { gate: text }, root: 'gate' };
 }
 
 async function start(stub: TestStub): Promise<string> {
@@ -595,9 +595,8 @@ describe('a gate in a run that another program started', () => {
   });
 });
 
-describe('a stub at slice 5 with the gated workflow of STUB_WORKFLOW=gated', () => {
+describe('a stub with the gated workflow of STUB_WORKFLOW=gated', () => {
   const stub = useStub({
-    build: '5' as const,
     root: 'gated',
     files: { ...SAMPLE_FILES, gated: GATED_WORKFLOW },
   });

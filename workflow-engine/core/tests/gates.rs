@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The gate keys of slice 5: `human_review` and `human_input`.
-#![cfg(feature = "preview-slice-5")]
 
 mod common;
 

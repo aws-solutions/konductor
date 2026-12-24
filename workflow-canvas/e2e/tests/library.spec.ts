@@ -102,9 +102,7 @@ test('lists a planned workflow under Upcoming with its reason and no buttons', a
   ).toBeVisible();
   await expect(canvas.page.getByText(PLANNED)).toBeVisible();
   await expect(
-    canvas.page.getByText(
-      'The recipe needs multi-turn human input, and approval and revision gates.',
-    ),
+    canvas.page.getByText('The recipe needs multi-turn human input.'),
   ).toBeVisible();
   await expect(
     canvas.page.getByRole('button', { name: `Open ${PLANNED}` }),

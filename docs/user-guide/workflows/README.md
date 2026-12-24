@@ -19,10 +19,11 @@ once in a file, and Konductor runs them the same way each time.
 4. [Trust](#trust)
 5. [Stop and verify a run](#stop-and-verify-a-run)
 6. [Loops](#loops)
-7. [Where things are kept](#where-things-are-kept)
-8. [Exit codes](#exit-codes)
-9. [Not in this build](#not-in-this-build)
-10. [Use the canvas](use-the-canvas.md): the same work in a browser page
+7. [Human gates](#human-gates)
+8. [Where things are kept](#where-things-are-kept)
+9. [Exit codes](#exit-codes)
+10. [Not in this build](#not-in-this-build)
+11. [Use the canvas](use-the-canvas.md): the same work in a browser page
 
 ---
 
@@ -168,6 +169,57 @@ The canvas edits the three keys too. See [Draw a loop](use-the-canvas.md#draw-a-
 
 ---
 
+## Human gates
+
+A gate is a stage that waits for a person. It starts no session and costs no tokens. A stage has one of two gate keys
+in place of `agent`. The value is the instruction the person reads:
+
+| Key | What it asks for |
+| --- | --- |
+| `human_review` | A decision, `approve` or `reject`, and an optional note. |
+| `human_input` | A typed answer for each file in its `outputs`, one question for each, in the order the file lists them. A stage takes up to 8. |
+
+[`workflow-engine/examples/hello-gate.yml`](../../../workflow-engine/examples/hello-gate.yml) asks which part of the code
+to cover, has an agent write about it, and asks you to approve the result:
+
+```yaml
+  - name: scope
+    human_input: Which part of the code should the README section cover?
+    outputs:
+      area: SCOPE.md
+  - name: approve
+    human_review: Read README.md. Approve it, or reject it and say what to fix.
+    outputs:
+      note: REVIEW-NOTES.md
+    on_fail: write
+    max_iterations: 3
+```
+
+- A stage with `human_input` must declare `outputs`. Each answer is written to its file, and a later stage can read it.
+  A `human_review` stage may declare one output, which holds your note.
+- Reject blocks a `human_review` stage with `REJECTED`, which halts the run. Add `on_fail` and the run goes back to the
+  stage it names, up to `max_iterations` passes, and asks again on each pass. `human_input` takes no loop keys.
+- A gate takes only `name`, its kind key, `outcome`, `outputs` and, for `human_review`, the loop keys. A gate has no
+  prompt and no agent.
+- `flow run` asks at the terminal, one question at a time, on standard error. An answer is one line of at most 2048
+  characters. A run that `flow view` started takes its answers in the canvas, and there an answer can have several
+  lines. With no terminal to ask at, `flow run` exits `64` and names the first gate.
+- A gate waits at most 60 minutes. After that its stage is blocked with `TIMEOUT` and the run halts. `flow stop` ends
+  the wait at once, and Ctrl-D at a question blocks the stage with `NEEDS_PERSON`.
+- What you type goes to the files and nowhere else. It is not put in a prompt or a log.
+
+To watch a gate with no AI and no typing, copy `hello-gate.yml` into `.konductor/workflows/` of a new, empty git
+project and `hello-gate.fake.json` into its root, then run there. The script answers the question, rejects the first
+draft and approves the second:
+
+```bash
+konductor flow run hello-gate --harness fake --fake-script hello-gate.fake.json
+```
+
+The canvas edits and answers gates too. See [Answer a gate](use-the-canvas.md#answer-a-gate).
+
+---
+
 ## Where things are kept
 
 | Path | What it holds |
@@ -203,7 +255,6 @@ The [CLI reference](../reference.md#exit-code-contract) has the codes of every c
 
 This build does not have the items below. `flow check` reports each key it does not read as `NOT_SUPPORTED_BY_THIS_BUILD`.
 
-- human gates (`human_review`, `human_input`)
 - parallel stages (`parallel`)
 - one recipe that uses another (`uses`)
 - a model for each stage (`model`)

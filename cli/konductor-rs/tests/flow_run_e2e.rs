@@ -1615,3 +1615,32 @@ fn the_loop_example_repeats_its_review_once_and_passes() {
         "{printed}"
     );
 }
+
+// --- a gate ------------------------------------------------------------------------------------------------------
+
+#[test]
+fn the_gate_example_takes_its_answers_from_the_script_and_repeats_after_a_rejection() {
+    let project = Project::new("gate-run");
+    let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../workflow-engine/examples");
+    let text =
+        std::fs::read_to_string(example.join("hello-gate.yml")).expect("read hello-gate.yml");
+    project.write(".konductor/workflows/hello-gate.yml", &text);
+    let script = example.join("hello-gate.fake.json");
+    let output = project.flow(&[
+        "run",
+        "hello-gate",
+        "--harness",
+        "fake",
+        "--fake-script",
+        script.to_str().unwrap(),
+    ]);
+    assert_eq!(exit(&output), 0, "{}{}", stdout(&output), stderr(&output));
+    let printed = stdout(&output);
+    assert!(
+        printed.contains("stage approve: blocked (REJECTED)")
+            && printed.matches("stage approve: passed").count() == 1,
+        "{printed}"
+    );
+    assert_eq!(project.read("SCOPE.md"), "The test commands\n");
+    assert_eq!(project.read("REVIEW-NOTES.md"), "Looks clear.\n");
+}

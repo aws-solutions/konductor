@@ -86,15 +86,13 @@ fn contract_stage_fields() -> Json {
         .split("                    stage_fields:\n")
         .nth(1)
         .expect("the contract has an example with stage_fields");
-    // Each kind has a header at the indent of 22 and its fields below it. A build below slice 5 serves the `agent` kind
-    // only, and a build that reads the gate keys serves all three, as the example shows.
+    // Each kind has a header at the indent of 22 and its fields below it. The build serves all three kinds, as the
+    // example shows.
     let mut kinds = Json::ordered();
     let mut current: Option<(String, Vec<Json>)> = None;
     let finish = |kinds: &mut Json, kind: Option<(String, Vec<Json>)>| {
         if let Some((name, fields)) = kind {
-            if cfg!(feature = "preview-slice-5") || name == "agent" {
-                kinds.insert(&name, Json::Array(fields));
-            }
+            kinds.insert(&name, Json::Array(fields));
         }
     };
     for line in block.lines() {

@@ -100,9 +100,8 @@ export const FIXTURES: Readonly<Record<string, Fixture>> = {
 };
 
 /**
- * A workflow with a gate, for a stub that reads slice 5 (`STUB_BUILD=5`): a run
- * writes a draft, waits for a person to review it, and then wraps up. A stub
- * at the slice of a release does not read the gate key, so it has no such file.
+ * A workflow with a gate, (`STUB_WORKFLOW=gated`): a run
+ * writes a draft, waits for a person to review it, and then wraps up.
  */
 export const GATED_WORKFLOW = `format: konductor/1
 name: gated

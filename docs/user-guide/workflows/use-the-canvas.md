@@ -20,15 +20,17 @@ machine.
 4. [Make a new recipe](#make-a-new-recipe)
 5. [Edit in Design](#edit-in-design)
 6. [Draw a loop](#draw-a-loop)
-7. [Run a recipe](#run-a-recipe)
-8. [Trust, when you press Run](#trust-when-you-press-run)
-9. [Watch a run](#watch-a-run)
-10. [Type to a stage](#type-to-a-stage)
-11. [Stop a run](#stop-a-run)
-12. [Past runs](#past-runs)
-13. [Resume a halted run](#resume-a-halted-run)
-14. [On a remote host](#on-a-remote-host)
-15. [Keep it safe](#keep-it-safe)
+7. [Add a gate](#add-a-gate)
+8. [Run a recipe](#run-a-recipe)
+9. [Trust, when you press Run](#trust-when-you-press-run)
+10. [Watch a run](#watch-a-run)
+11. [Answer a gate](#answer-a-gate)
+12. [Type to a stage](#type-to-a-stage)
+13. [Stop a run](#stop-a-run)
+14. [Past runs](#past-runs)
+15. [Resume a halted run](#resume-a-halted-run)
+16. [On a remote host](#on-a-remote-host)
+17. [Keep it safe](#keep-it-safe)
 
 ---
 
@@ -121,6 +123,19 @@ the reason each one failed. Pick a pass under **Kept output** to read what that 
 
 ---
 
+## Add a gate
+
+![A Human review stage in Design](../../../workflow-canvas/e2e/screenshots/next-design-gate-review.png)
+
+In the components tray, drag **Human review** or **Human input** onto the drawing, or press Enter on one to add it at
+the end. To change the kind of a stage that is there, pick it and choose **Agent**, **Human review** or **Human input**
+in the side panel. The change asks first, and clears the keys that the new kind does not take. A gate has a box for the
+instruction the person reads, and a person mark on its card. A review has an optional note file. An input has a list of
+questions, each with a name and a file, up to 8. **Human input** is not offered for a stage that is in a loop or has one, because a
+repeat would ask the same questions again. [Human gates](README.md#human-gates) says what each kind does.
+
+---
+
 ## Run a recipe
 
 ![The Run panel with its params](../../../workflow-canvas/e2e/screenshots/next-run-params.png)
@@ -163,6 +178,20 @@ Each stage card shows its state and its latest lines. Pick a card to see that st
 **Agent view** on the side: what it is doing now, how long it has taken, and what its agent prints.
 
 When a stage has passed or is blocked, **Kept output** shows what its session gave back.
+
+---
+
+## Answer a gate
+
+![A run waiting for a review](../../../workflow-canvas/e2e/screenshots/next-run-gate-review.png)
+
+A run that reaches a gate reads **waiting**, and the stage shows the instruction and the time left of the 60 minutes.
+For a review, press **Approve** or **Reject**, and type a note if the stage has a note file. For an input, fill in
+one box for each question and press **Send**. An answer can have several lines. A refused answer, such as one with a
+control character, says why and leaves the gate waiting.
+
+**Stop run** stays in the header while a run waits. A run that you started in a terminal with `flow run` takes its
+answers there, and the page says so. The runs list shows a run that waits as waiting for a person, and offers no Resume for it.
 
 ---
 

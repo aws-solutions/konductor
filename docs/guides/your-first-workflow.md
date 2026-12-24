@@ -501,11 +501,10 @@ The `flow` commands never exit `2`.
 
 ## What is not there yet
 
-This build reads the keys of slices 1, 2, 3a and 4. These keys are absent here, and each was checked with
+This build reads the keys of slices 1, 2, 3a, 4 and 5. These keys are absent here, and each was checked with
 `konductor flow check` on this build:
 
 - **Writes and stage commands.** `intent.writes` and `stages[].run` (slice 3b) are not supported.
-- **Human gates.** `human_review` (slice 5) is not supported.
 - **Parallel stages.** `parallel` (slice 6) is not supported.
 - **Reusing a workflow.** `uses` (slice 7) is not supported.
 - **A model for each stage.** `model` (slice 13) is not supported. A stage uses its agent's model. A param of a
@@ -525,10 +524,13 @@ These are there, and this guide does not walk through them:
   sets one.
 - **Loops.** `on_fail`, `max_iterations` and `on_exhausted` send a failed stage back to an earlier one, up to a
   limit. See [Loops](../user-guide/workflows/README.md#loops).
+- **Human gates.** `human_review` and `human_input` stop the run to ask you for a decision or for typed answers. See
+  [Human gates](../user-guide/workflows/README.md#human-gates).
 
 [`hello-checks.yml`](../../workflow-engine/examples/hello-checks.yml),
-[`hello-data.yml`](../../workflow-engine/examples/hello-data.yml) and
-[`hello-loop.yml`](../../workflow-engine/examples/hello-loop.yml) show these.
+[`hello-data.yml`](../../workflow-engine/examples/hello-data.yml),
+[`hello-loop.yml`](../../workflow-engine/examples/hello-loop.yml) and
+[`hello-gate.yml`](../../workflow-engine/examples/hello-gate.yml) show these.
 
 ---
 

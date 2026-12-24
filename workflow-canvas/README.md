@@ -601,13 +601,10 @@ bytes makes the next run answer `trust_required`, until a save puts the bytes
 back. A name that is not one of these stops the command with a one-line
 error.
 
-`STUB_BUILD=5` makes the stub read the gate keys `human_review` and `human_input`, as a build at slice 5 does, so it runs
-a workflow with a gate. A release is at slice 4, which names those keys and does not read them. With it,
 `STUB_WORKFLOW=gated` serves a workflow that writes a draft, waits for a person to review it and then wraps up. A gate waits
 for an answer, and the stub keeps the wait of 60 minutes on its own clock. To see it, start the stub with
-`STUB_BUILD=5 STUB_WORKFLOW=gated npm run stub`, start a run with `POST /api/run`, read the run until the stage `approve` is
-`waiting`, and answer it with `POST /api/runs/{id}/stages/approve/answer` and `{ "decision": "approve" }`. A value that is
-not a slice from 1 to 5 stops the command with a one-line error.
+`STUB_WORKFLOW=gated npm run stub`, start a run with `POST /api/run`, read the run until the stage `approve` is
+`waiting`, and answer it with `POST /api/runs/{id}/stages/approve/answer` and `{ "decision": "approve" }`.
 
 `STUB_WITHOUT` takes operations out of the `capabilities` of the session, as a
 comma separated list of `operationId`s, to show the page against a server that
@@ -794,10 +791,8 @@ To run the HTTP tests of the stub against the real server, set `WC_SERVER_BIN` t
 WC_SERVER_BIN=/path/to/konductor npx vitest run stub-api
 ```
 
-Build the binary with the `preview-slice-5` feature (`cargo build --features preview-slice-5` in `cli/konductor-rs`), so that
-it reads the gate keys and the gate cases of the suite run. A binary without it serves the `agent` kind of stage only, and those
-cases fail. The gate cases give the fake harness an entry that defers each gate to the route, and moving time waits for a run
-that waits for a person.
+The gate cases of the suite give the fake harness an entry that defers each gate to the route, and moving time waits for a
+run that waits for a person.
 
 The real-server suite needs the `flock(1)` program on the host, which the clock of the tests uses to see that the server
 has given the workspace lock back. Linux has it, and a stock macOS does not.
@@ -867,7 +862,7 @@ files. To add one, write the `.yml`, run `UPDATE_CORPUS=1 cargo test -p workflow
 `workflow-engine/`, and check that the stub agrees. For a listed divergence, write the stub's answer to `<case>.json`.
 
 `scripts/e2e-real.sh <path to konductor>` runs both Playwright projects against the real server, with no case left
-out when the binary is built with `preview-slice-5`. The script keeps a list of the cases that it leaves out, and the list is empty. It makes a
+out. The script keeps a list of the cases that it leaves out, and the list is empty. It makes a
 temporary project with the sample workflow, a `review.md` prompt file and Kiro agent files, puts a stand-in `kiro-cli`
 first on the `PATH` (it waits two seconds and reports success, so a stage shows `Running`), trusts the workflow, starts
 `flow view hello --harness kiro-cli`, and runs Playwright with `WC_API_TARGET` and `WC_LAUNCH_CODE` set from the
@@ -881,8 +876,7 @@ a review is rejected and the run repeats its draft and asks again on pass 2, an 
 file is read from the project, and a run is stopped while it waits. They run the workflow `e2e/real/gates.yml`, which
 the script copies to the temporary project and trusts, and they read the files of the gates from the folder that
 `WC_REAL_PROJECT` names. The script turns them on with `WC_REAL_GATES=1` only when `flow check gates` takes the file,
-which needs a binary built with the `preview-slice-5` feature (`cargo build --features preview-slice-5` in
-`cli/konductor-rs`, as the real-server workflow does). With a release binary, or against the stub, they are left out of the list, not failed.
+which every build of this version does. Against the stub, or a binary of an older version, they are left out of the list, not failed.
 The stand-in `kiro-cli` is the same one: the agent stages of `gates` wait two seconds and report success, and the gates
 wait for the page, which is what the cases check.
 

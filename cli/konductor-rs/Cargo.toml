@@ -54,10 +54,6 @@ linker_messages = "allow"
 name = "konductor"
 path = "src/main.rs"
 
-# Makes the engine's build slice 5, for the tests and demos of the gate keys. No release build enables it.
-[features]
-preview-slice-5 = ["workflow-core/preview-slice-5", "workflow-adapters/preview-slice-5"]
-
 [dependencies]
 clap = { version = "=4.6.9", features = ["derive"] }
 # Exact-pinned (repo convention: no open ranges). Used by the hidden

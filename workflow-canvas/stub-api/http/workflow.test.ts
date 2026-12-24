@@ -10,7 +10,7 @@ import {
   requestExample,
   responseExample,
 } from '../test-support/contract.ts';
-import { useStub, servedFields } from '../test-support/harness.ts';
+import { useStub } from '../test-support/harness.ts';
 import { SERVER_BIN } from '../test-support/real-server.ts';
 import type { Reply } from '../test-support/stub-client.ts';
 
@@ -94,7 +94,7 @@ describe('GET /api/workflow', () => {
         ],
       },
       diagnostics: [],
-      stage_fields: servedFields(STAGE_FIELDS),
+      stage_fields: STAGE_FIELDS,
     });
   });
 
@@ -203,12 +203,9 @@ describe('GET /api/workflow says whether the root is trusted', () => {
   });
 });
 
-// An example of the contract, with the `stage_fields` that the server under test serves.
+// An example of the contract.
 function servedExample(name: string): unknown {
-  const example = responseExample('GET', PATH, 200, name) as {
-    stage_fields: typeof STAGE_FIELDS;
-  };
-  return { ...example, stage_fields: servedFields(example.stage_fields) };
+  return responseExample('GET', PATH, 200, name);
 }
 
 describe('GET /api/workflow when the root has no file', () => {
@@ -262,7 +259,7 @@ describe('GET /api/workflow with the file of the contract example', () => {
     const reply = await stub().client.get(PATH);
     expect(reply.body).toEqual({
       ...example,
-      stage_fields: servedFields(example.stage_fields as typeof STAGE_FIELDS),
+      stage_fields: example.stage_fields as typeof STAGE_FIELDS,
       can_ask_trust: CAN_ASK,
     });
   });

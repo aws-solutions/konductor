@@ -32,8 +32,6 @@ const stubServer = (target: ApiTarget): WebServer => ({
   env: {
     STUB_PORT: String(portOf(target.origin)),
     STUB_LAUNCH_CODE,
-    // The stub reads the gate keys, as a build at slice 5 does, so a file with a gate can be saved and drawn.
-    STUB_BUILD: '5',
   },
   // The stub answers 401 here until a session exists, which counts as up.
   url: `${target.origin}/api/workflow`,

@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+format: konductor/1
+name: hello-gate
+version: 0.1.0
+intent:
+  outcome: A README section covers the part of the code you named, and you approved it.
+params:
+  goal:
+    description: What the workflow should accomplish.
+    default: Add a README section that explains how to run the tests.
+stages:
+  - name: scope
+    human_input: Which part of the code should the README section cover?
+    outputs:
+      area: SCOPE.md
+  - name: write
+    agent: k-developer
+    prompt: >-
+      Read SCOPE.md and write a README section for the goal about the part of the code it names. On a later pass, read
+      REVIEW-NOTES.md first and fix what it says.
+    outputs:
+      section: README.md
+  - name: approve
+    human_review: Read README.md. Approve it, or reject it and say what to fix.
+    outputs:
+      note: REVIEW-NOTES.md
+    on_fail: write
+    max_iterations: 3
+    on_exhausted: halt

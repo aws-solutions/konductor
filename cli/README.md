@@ -1242,7 +1242,7 @@ directory or anything bigger is treated as not there, and a link is never follow
   [`workflow-engine/adapters/src/fake_harness.rs`](../workflow-engine/adapters/src/fake_harness.rs). A stage whose
   script entry has `wait_for` waits at most the 30-minute stage limit for it, then times out.
 
-  A `human_review` or `human_input` stage (a build with the `preview-slice-5` feature reads them) asks you at the terminal.
+  A `human_review` or `human_input` stage asks you at the terminal.
   The prompts go to standard error, one question at a time: `approve` or `reject` and then an optional note for a review, and
   one answer for each output of an input, in the order the file lists them. An answer is one line of at most 2048
   characters of valid UTF-8, with no control character other than a tab and no invisible format character such as a bidirectional control (a terminal in line mode passes at most 4095 bytes of a line on Linux and 1023 on macOS, so a line that long is refused, because the terminal cuts a longer one without saying so). A refused answer is not repeated back: the command says that it was refused and asks

@@ -56,11 +56,9 @@ jobs:
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
 
-      # The gate keys are read with the `preview-slice-5` feature, which the gate cases of the suite need. A release
-      # build leaves it off.
       - name: Build the konductor binary
         working-directory: cli/konductor-rs
-        run: cargo build --locked --features preview-slice-5
+        run: cargo build --locked
 
       - name: Upload the binary
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -124,8 +122,8 @@ jobs:
 
       - name: End-to-end tests against the real server
         working-directory: workflow-canvas
-        # The binary is built with `preview-slice-5`, so the gate cases are expected to run: a server that does not take
-        # the gates workflow fails the job here, and does not leave them out.
+        # The gate cases are expected to run: a server that does not take the gates workflow fails the job here, and does
+        # not leave them out.
         env:
           WC_REQUIRE_GATES: '1'
         run: scripts/e2e-real.sh "$GITHUB_WORKSPACE/konductor-bin/konductor"
