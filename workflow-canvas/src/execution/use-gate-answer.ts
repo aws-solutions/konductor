@@ -85,6 +85,8 @@ export function useGateAnswer({
   const inFlight = useRef(new Set<string>());
   const setSendRef = useRef(setSend);
   setSendRef.current = setSend;
+  const sendRef = useRef(send);
+  sendRef.current = send;
 
   useEffect(() => {
     if (known || runId === undefined) return;
@@ -108,17 +110,26 @@ export function useGateAnswer({
           const of = reply.ok ? reply.state.stages[stage.name] : undefined;
           if (
             of?.waiting === true &&
-            (of.instruction !== undefined || of.kind === UNVERIFIED_KIND) &&
             (of.iteration ?? 1) === (stage.iteration ?? 1)
           ) {
-            if (!signal.aborted) {
+            if (of.instruction !== undefined) {
+              if (!signal.aborted) {
+                setRead({ key, value: of });
+                // A gate that the server can check after all is the form again.
+                if (sendRef.current.kind === 'unverified') {
+                  setSendRef.current({ kind: 'idle' });
+                }
+              }
+              return;
+            }
+            // The server could not check the workflow. The run is read on, in case it can later.
+            if (of.kind === UNVERIFIED_KIND && !signal.aborted) {
               setRead({ key, value: of });
               // Said above the panel too, so the notice of the floor stops asking for an answer.
-              if (of.kind === UNVERIFIED_KIND) {
+              if (sendRef.current.kind !== 'unverified') {
                 setSendRef.current({ kind: 'unverified' });
               }
             }
-            return;
           }
         } catch {
           if (!signal.aborted) setFailure({ key, value: GATE_READ_FAILED });

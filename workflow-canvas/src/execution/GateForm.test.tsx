@@ -510,22 +510,28 @@ describe('GateForm, what happens around an answer', () => {
     waitEndsAt: ENDS,
   } as FollowedStage;
 
-  it('says the form is not available when the read says the server could not check the workflow, and stops reading', async () => {
-    const read = vi.fn<GatePorts['readRunState']>(() =>
-      Promise.resolve({
-        ok: true,
-        state: {
-          stages: {
-            approve: {
-              kind: 'unknown',
-              waiting: true,
-              waitEndsAt: ENDS,
-              answerOpen: false,
-            },
+  it('says the form is not available when the read says the server could not check the workflow, reads on, and draws the form when a later read gives the gate', async () => {
+    const unchecked = {
+      ok: true,
+      state: {
+        stages: {
+          approve: {
+            kind: 'unknown',
+            waiting: true,
+            waitEndsAt: ENDS,
+            answerOpen: false,
           },
         },
-      } as unknown as RunStateReply),
-    );
+      },
+    } as unknown as RunStateReply;
+    const checked = {
+      ok: true,
+      state: { stages: { approve: { ...REVIEW } } },
+    } as unknown as RunStateReply;
+    const read = vi
+      .fn<GatePorts['readRunState']>()
+      .mockResolvedValueOnce(unchecked)
+      .mockResolvedValue(checked);
     const { ports, waits } = portsOf({ read });
     drawn(WAITING_ONLY, ports);
 
@@ -538,7 +544,15 @@ describe('GateForm, what happens around an answer', () => {
     expect(screen.queryByTestId('run-gate-not-open')).toBeNull();
     expect(screen.queryByTestId('run-gate-instruction')).toBeNull();
     expect(read).toHaveBeenCalledTimes(1);
-    expect(waits).toHaveLength(0);
+    await waitFor(() => expect(waits).toHaveLength(1));
+
+    act(() => waits[0]!());
+
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-approve')).toBeTruthy(),
+    );
+    expect(screen.queryByTestId('run-gate-unverified')).toBeNull();
+    expect(read).toHaveBeenCalledTimes(2);
   });
 
   it('shows the sentence of the server for a read that failed, and reads again', async () => {

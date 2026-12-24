@@ -3419,6 +3419,33 @@ describe('workflow canvas API contract', () => {
         ),
       );
       expect(answer).toMatch(/409 `gate_unverified`/);
+      // The rules of a stage of the kind unknown, checked against the schema itself.
+      const stage = spec.components.schemas['RunStage']!;
+      const waiting = {
+        kind: 'unknown',
+        status: 'waiting',
+        outputs: [],
+        wait_ends_at: '2026-10-24T05:12:05Z',
+        answer_open: false,
+      };
+      expect(valueMatchesSchema(stage, waiting)).toBe(true);
+      expect(valueMatchesSchema(stage, { ...waiting, answer_open: true })).toBe(
+        false,
+      );
+      expect(
+        valueMatchesSchema(stage, { ...waiting, instruction: 'Look at it.' }),
+      ).toBe(false);
+      expect(valueMatchesSchema(stage, { ...waiting, status: 'passed' })).toBe(
+        false,
+      );
+      const review = {
+        ...waiting,
+        kind: 'human_review',
+        instruction: 'Look at it.',
+      };
+      expect(valueMatchesSchema(stage, review)).toBe(true);
+      const { instruction: _, ...noInstruction } = review;
+      expect(valueMatchesSchema(stage, noInstruction)).toBe(false);
       const kind = spec.components.schemas['RunStage']!['properties'] as {
         kind: { oneOf: { const?: string }[] };
       };
