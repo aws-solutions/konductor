@@ -1367,8 +1367,10 @@ stages:
   parent param that is `required` or has a default is `INVALID_VALUE` at the `uses` value, and the message names it.
 - **Where a name resolves.** A bare name resolves as in [Where workflows live](#where-workflows-live), from the place of
   the file that holds the stage and then farther from the project. A project file reaches project, user and shipped
-  workflows. A user file reaches user and shipped workflows. A file found from the working folder outside a project
-  resolves as a project file. A shipped workflow reaches shipped workflows only, and writes each `uses` value as `library/<name>`: a bare name there
+  workflows. A user file reaches user and shipped workflows. A file that `flow check` or `flow show` finds from the working folder
+  outside a project resolves as a project file whose project place is the working folder. In a canvas session with no
+  project, the project place has no files (`Lookup::without_project`), so a file reaches user and shipped workflows
+  only. A shipped workflow reaches shipped workflows only, and writes each `uses` value as `library/<name>`: a bare name there
   is `USES_TARGET_MISSING`, so a copy of it never binds a file of a repository. `library/<name>` is always the shipped
   one. So a workflow outside a repository never runs a file of the repository, which has no trust of its own (D145).
 - **Which file a name finds.** A nearer file that the file rules treat as not there is passed over, as in D104:
@@ -1492,7 +1494,8 @@ child. Its `workflow_hash` and `scope` are those of its own file.
   after the run is found (404) and before the state of the run, and no command of the terminal resumes a run.
 - **Verify.** `flow verify <run-id>` runs the checks in `intent.accept` of the workflow of that run, and only those. It
   does not run the checks of a used workflow again. A child run's id is a run of the used workflow, so `flow verify` on it
-  runs that workflow's checks, and applies the trust rules of that file, by its own hash.
+  runs that workflow's checks, and applies the trust rules of that file, by its own hash, with the record that `flow run` of that workflow would
+  use: the one of its `scope` and name.
 - **Trust.** The trust hash covers the workflows a file reaches:
   - **Frames.** After the `p` frames of [Trust](#trust) and before the `c` frames, one frame of kind `u` for each used
     workflow, at any depth. The path is `project/<name>`, `user/<name>` or `library/<name>` for the place where the

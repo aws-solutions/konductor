@@ -1596,7 +1596,8 @@ and `with` report `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 7k raises the c
 and the canvas control reach a user in the same release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
 crate, and the adapters and CLI crates forward it. With the feature on, the build slice is 7 and the skipped slices are
 3b and 6, because no engine code or canvas control serves the keys of slice 6. If slice 6 ships first, the list holds 3b
-only, and 7a leaves it so. The stub reads `STUB_BUILD=7` in its test harness only. Tests, demos and CI jobs of 7a to 7j
+only, and 7a leaves it so. The stub reads the build slice from the environment in its test harness only, with `STUB_BUILD=7`, the
+  setting that the slice 4 and 5 text above calls `KONDUCTOR_BUILD_SLICE`. Tests, demos and CI jobs of 7a to 7j
 build with the feature, and the release-binary test asserts the released slice (5, or 6 if slice 6 ships first) until 7k.
 
 **Step size.** Each step changes one layer: the engine (the core and adapters crates and the `flow` commands), the
@@ -1791,7 +1792,8 @@ for the number of rules or tests in its row.
   loader keeps the bytes it read for the run to use.
 - **Needs:** 7a2.
 - **Tests:** unit: a file with no `uses` stage hashes to a digest fixed in the test from the layout of [Trust](workflows-spec.md#trust); a used workflow's bytes and its prompt file change the hash; a workflow reached twice is one
-  frame, and two workflows of one name found in two places are two; the order of frames is by path in byte order; a change to a workflow no file reaches changes nothing; the
+  frame, and two workflows of one name found in two places are two; the order of frames is by path in byte order, and a file with a prompt file, a used workflow and a tool
+  configuration file hashes its frames as `w`, `p`, `u`, `q`, `c`, with a digest fixed in the test; a change to a workflow no file reaches changes nothing; the
   summary lists a used workflow's `run` check whole; a shipped workflow that reaches a Library entry with a `run`
   check (a test-only shipped store) needs confirmation, and one that reaches a `typed_input` stage, which the summary lists; `flow trust` on a user
   workflow that reaches a `run` check, which writes a record, and on one that reaches only workflows with neither, which
@@ -1896,7 +1898,8 @@ for the number of rules or tests in its row.
 - **Needs:** 7e5.
 - **Tests:** a resume that keeps a `uses` stage and one that runs it again, with the old child run untouched; a resume
   of a child run's id refused with the reason `child_run`; `flow verify` of the parent runs its own checks only, and
-  of a child run's id runs the used workflow's checks; a used workflow edited between the run and the resume, which is read again, asks the trust question and is not `workflow_changed`; a trust record that is unchanged; `flow verify` of a child run's id that asks the trust question for its own file.
+  of a child run's id runs the used workflow's checks; a used workflow edited between the run and the resume, which is read again, asks the trust question and is not `workflow_changed`; a trust record that is unchanged; `flow verify` of a child run's id that asks the trust question for its own file, and checks the
+  record of its `scope` and name when a project file and a user file share that name.
 - **Demo:** a test resumes a halted parent and sees the child start from its first stage.
 
 ### 7g: The contract
@@ -1966,7 +1969,7 @@ for the number of rules or tests in its row.
 - **Tests:** the cases of 7g3 against the real server, with their skips removed; a
   child run that waits and is answered by its id; typed input sent to a child stage by its id; `answerStage` on a
   waiting `uses` stage (409 `gate_unverified`); a stop by a child run's id; an answer by a child run's id to a server
-  that did not start the run at the top (403 `not_this_server`); a resume by a child run's id (409 `cannot_resume`).
+  that did not start the run at the top (403 `not_this_server`); a resume by a child run's id (409 `cannot_resume`), and an unknown id (404, not `child_run`).
 - **Demo:** `curl` answers a gate of a child run by its id on a run served by `flow view`.
 
 ### 7i: The Workflow stage in the Designer
