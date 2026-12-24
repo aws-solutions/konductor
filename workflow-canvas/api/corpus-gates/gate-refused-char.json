@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "INVALID_VALUE",
+      "column": 19,
+      "end_column": 36,
+      "end_line": 8,
+      "file": "gate-refused-char.yml",
+      "line": 8,
+      "path": "stages.ask.outputs.a",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}
