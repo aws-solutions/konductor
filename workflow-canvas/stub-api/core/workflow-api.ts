@@ -804,7 +804,7 @@ export class WorkflowApi {
 
   /**
    * Answers a gate that waits, in the order of the contract: the run and the stage, the server that started the run,
-   * that the stage is a waiting gate, that the body has the shape of the gate's kind, then the answer. The text is
+   * that the stage waits, that the server knows the gate (the stub knows every gate it holds), that the body has the shape of the gate's kind, then the answer. The text is
    * checked and dropped: the stub keeps the decision and nothing else, as the real server keeps the text only in the
    * files the gate declares.
    */

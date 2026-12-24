@@ -1225,7 +1225,7 @@ prompt, because a reference may not name an output of a later stage.
 - **The answer route.** `answerStage` is `POST /api/runs/{id}/stages/{stage}/answer`. A review takes `{ decision, note? }`
   and an input takes `{ answers: { <output>: <text> } }`, one text for each question. The route checks, in this order: a
   body that has neither shape, or both, or an unknown key, or a value of another type, or a text with a lone surrogate (400 `bad_request`), the run and the stage (404), that this server started the run (403
-  `not_this_server`), that the stage is a waiting gate (409 `not_waiting`), that the server knows the gate, from the kept
+  `not_this_server`), that the stage waits (409 `not_waiting`), that the server knows the gate, from the kept
   copy or from a saved file that hashes to the run (409 `gate_unverified`), that the body has the shape of the gate's
   kind (400 `bad_request`), and the answer (422 `bad_answer` for a text that [Typed text](#typed-text) refuses, a
   `decision` other than `approve` or `reject`, a missing or unknown question, or a `note` for a stage with no note

@@ -134,7 +134,7 @@ export function useGateAnswer({
                 const fromRead =
                   held.kind === 'unverified' && held.from === 'read';
                 const staleKind =
-                  held.kind !== 'unverified' &&
+                  held.kind === 'idle' &&
                   stageKindRef.current === UNVERIFIED_KIND;
                 if (fromRead || staleKind) {
                   setSendRef.current({ kind: 'idle' });

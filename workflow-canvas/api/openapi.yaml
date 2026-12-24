@@ -3810,8 +3810,8 @@ paths:
         both, or a key this document does not name, or a value of another
         type, or a text with a lone surrogate (400 `bad_request`), the
         run and the stage (404 `not_found`, for a malformed id as well), the
-        server that started the run (403 `not_this_server`), that the stage is
-        a gate that is waiting (409 `not_waiting`), that the server knows the
+        server that started the run (403 `not_this_server`), that the stage
+        waits (409 `not_waiting`), that the server knows the
         gate, from the kept copy of the workflow or from the saved file that
         hashes to the run (409 `gate_unverified`), that the body has the shape
         of the gate's kind (400 `bad_request`), and then the answer (422
