@@ -96,14 +96,27 @@ export const GATE_TABLE = {
     questions: 'forbidden',
     note_path: 'forbidden',
   },
+  // A waiting stage whose workflow the server could not check: it says when the wait ends and that it takes no answer.
+  unverified: {
+    wait_ends_at: 'required',
+    answer_open: 'required',
+    instruction: 'forbidden',
+    outcome: 'forbidden',
+    questions: 'forbidden',
+    note_path: 'forbidden',
+  },
   eventWaiting: { wait_ends_at: 'required' },
   // The contract forbids it here; the page reads a readable one and drops it, so one stray field does not end the follow.
   eventIdle: { wait_ends_at: 'allowed' },
 } as const satisfies Record<string, GateRow>;
 
+/** The kind of a waiting stage that the server could not check the workflow of. */
+export const UNVERIFIED_KIND = 'unknown';
+
 /** The row for a stage of a read: a waiting stage must be a gate, and only a gate waits. */
 export function stageRow(waiting: boolean, kind: unknown): GateRow | undefined {
   if (!waiting) return GATE_TABLE.idle;
+  if (kind === UNVERIFIED_KIND) return GATE_TABLE.unverified;
   return kind === 'human_review' || kind === 'human_input'
     ? GATE_TABLE[kind]
     : undefined;
@@ -136,7 +149,9 @@ export function gateFieldsOfRow(
   out.waiting = true;
   out.waitEndsAt = timestampMs(ends as string)!;
   out.answerOpen = fields.answer_open as boolean;
-  out.instruction = fields.instruction as string;
+  if (fields.instruction !== undefined) {
+    out.instruction = fields.instruction as string;
+  }
   if (fields.outcome !== undefined) out.outcome = fields.outcome as string;
   if (fields.questions !== undefined) {
     out.questions = (fields.questions as GateQuestion[]).map(

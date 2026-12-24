@@ -244,8 +244,10 @@ info:
     `kind`, `wait_ends_at`, `answer_open`, `instruction`, `outcome`,
     `questions` and `note_path` on a stage of a run, the stage reasons
     `REJECTED` and `NEEDS_PERSON`, the operation `answerStage` with the error
-    codes `not_waiting` and `bad_answer`, and `Stage.agent` that is required
-    only when `kind` is `agent`. The passages on the stage order, the
+    codes `not_waiting`, `bad_answer` and `gate_unverified`, the stage kind
+    `unknown` that a `waiting` stage has when the server cannot check the
+    workflow of its run, and `Stage.agent` that is required only when `kind`
+    is `agent`. The passages on the stage order, the
     statuses, the replay of events, a stop, a stop between two stages and the
     sweep of a dead owner say how a gate changes them. A client reads `kind`
     first, because a gate stage has no `agent`, and treats a stage kind or a
@@ -527,7 +529,15 @@ info:
     draws from: the `instruction`, the `outcome` of the stage, the
     `questions` of a `human_input` (each an output `name` and a `path`) and
     the `note_path` of a `human_review`. The server reads them from the
-    workflow copy that the run kept, not from the file as stored. A client
+    workflow copy that the run kept, not from the file as stored. When that
+    copy is gone or does not hash to the `workflow_hash` of the run, the
+    server reads the saved workflow of the run's `scope` instead, but only
+    when the bytes it reads from that file hash to the same `workflow_hash`;
+    a link, a file that cannot be read and a file with another hash give
+    nothing. When neither is the workflow the run used, a stage that waits has
+    the kind `unknown`, `answer_open` false and no form field, and every other
+    stage is read as it was, from the file rules that this paragraph names. A
+    client
     draws the form only when `answer_open` is true, and says where the run
     takes its answers when it is false, as when `konductor flow run` started
     the run in a terminal. The answer goes to `answerStage`. A gate passes
@@ -3799,7 +3809,9 @@ paths:
         type, or a text with a lone surrogate (400 `bad_request`), the
         run and the stage (404 `not_found`, for a malformed id as well), the
         server that started the run (403 `not_this_server`), that the stage is
-        a gate that is waiting (409 `not_waiting`), that the body has the shape
+        a gate that is waiting (409 `not_waiting`), that the server knows the
+        gate, from the kept copy of the workflow or from the saved file that
+        hashes to the run (409 `gate_unverified`), that the body has the shape
         of the gate's kind (400 `bad_request`), and then the answer (422
         `bad_answer`): a text that typed text refuses (over 2048 characters,
         or holding a control character other than tab and line feed, or a
@@ -3949,6 +3961,12 @@ paths:
             has not started, or it passed or was blocked, or a stop or the end
             of its owner came first. The events say what became of it, and
             `getRun` reads it again.
+
+            The workflow of the run cannot be checked (`gate_unverified`): its
+            kept copy is gone or is not the one the run hashed, and the saved
+            file is gone, is a link, or does not hash to the run. No answer is
+            taken and no file is written. A client says that the form is not
+            available and goes on following the run.
           content:
             application/json:
               schema:
@@ -5420,7 +5438,14 @@ components:
         `waiting` stage has the fields that its form draws from.
       properties:
         kind:
-          $ref: '#/components/schemas/StageKind'
+          oneOf:
+            - $ref: '#/components/schemas/StageKind'
+            - type: string
+              const: unknown
+              description: |
+                A `waiting` stage of a run whose workflow the server could not
+                check: it waits for a person, and the server cannot say what
+                it asks.
         status:
           $ref: '#/components/schemas/StageStatus'
         reason:
@@ -5536,7 +5561,7 @@ components:
               status:
                 const: waiting
           then:
-            required: [wait_ends_at, answer_open, instruction]
+            required: [wait_ends_at, answer_open]
             properties:
               wait_ends_at:
                 $ref: '#/components/schemas/Timestamp'
@@ -5551,6 +5576,29 @@ components:
               outcome: false
               questions: false
               note_path: false
+        - if:
+            properties:
+              status:
+                const: waiting
+              kind:
+                const: unknown
+            required: [status, kind]
+          then:
+            properties:
+              answer_open:
+                const: false
+              instruction: false
+              outcome: false
+              questions: false
+              note_path: false
+          else:
+            if:
+              properties:
+                status:
+                  const: waiting
+              required: [status]
+            then:
+              required: [instruction]
         - if:
             properties:
               status:
@@ -6237,6 +6285,7 @@ components:
         - input_limit
         - input_command
         - not_waiting
+        - gate_unverified
         - bad_answer
         - harness_unavailable
         - trust_required

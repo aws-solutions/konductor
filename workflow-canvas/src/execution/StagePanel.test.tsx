@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { WorkflowView } from '../api/types';
 import { HELLO_TEXT, HELLO_VIEW } from '../test-support/fixtures';
 import { StagePanel, STAGE_PANEL_FIRST_TAB } from './StagePanel';
+import { GATE_UNVERIFIED } from './core/gate-form';
 import type { CheckRow } from './core/run-checks';
 import type { FollowedStage } from './core/run-follow';
 import type { StageSpans } from './core/stage-clock';
@@ -156,6 +157,33 @@ describe('StagePanel', () => {
     expect(screen.getByTestId('run-gate-form')).toBeTruthy();
     expect(screen.getByTestId('run-gate-approve')).toBeTruthy();
     expect(screen.queryByTestId('run-stage-input')).toBeNull();
+  });
+
+  it('says the form is not available for a stage that waits and whose workflow the server could not check', () => {
+    const gate = {
+      ports: {
+        answer: vi.fn(),
+        readRunState: vi.fn(),
+        scheduler: { wait: () => Promise.resolve() },
+        onLeave: () => undefined,
+      },
+      nowMs: 0,
+    };
+    renderPanel({
+      stage: stageOf({
+        waiting: true,
+        kind: 'unknown',
+        answerOpen: false,
+        waitEndsAt: 100_000,
+      }),
+      gate: gate as never,
+    });
+
+    expect(screen.getByTestId('run-gate-unverified').textContent).toBe(
+      GATE_UNVERIFIED,
+    );
+    expect(screen.queryByTestId('run-gate-form')).toBeNull();
+    expect(gate.ports.readRunState).not.toHaveBeenCalled();
   });
 
   it('reads no output and draws no output box or pass choice for a gate the recipe declares', () => {

@@ -13,6 +13,7 @@ import {
   type GateSendState,
 } from './core/gate-form';
 import type { AnswerStage, GateAnswer } from './core/gate-answer';
+import { UNVERIFIED_KIND } from './core/gate-rules';
 import type { Scheduler } from './core/ports';
 import type { FollowedStage, GateFields } from './core/run-follow';
 import type { GateHeld } from './core/gate-form';
@@ -105,7 +106,7 @@ export function useGateAnswer({
           const of = reply.ok ? reply.state.stages[stage.name] : undefined;
           if (
             of?.waiting === true &&
-            of.instruction !== undefined &&
+            (of.instruction !== undefined || of.kind === UNVERIFIED_KIND) &&
             (of.iteration ?? 1) === (stage.iteration ?? 1)
           ) {
             if (!signal.aborted) setRead({ key, value: of });

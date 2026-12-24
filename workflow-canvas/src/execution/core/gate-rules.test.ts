@@ -96,4 +96,25 @@ describe('the table of gate fields', () => {
     expect(stageRow(true, undefined)).toBeUndefined();
     expect(stageRow(false, 'agent')).toBe(GATE_TABLE.idle);
   });
+
+  it('gives the row of a waiting stage the server could not check to the kind unknown, and only when it waits', () => {
+    expect(stageRow(true, 'unknown')).toBe(GATE_TABLE.unverified);
+    expect(stageRow(false, 'unknown')).toBe(GATE_TABLE.idle);
+    expect(
+      fitsRow(GATE_TABLE.unverified, {
+        wait_ends_at: '2026-10-24T05:12:05Z',
+        answer_open: false,
+      }),
+    ).toBe(true);
+    expect(
+      fitsRow(GATE_TABLE.unverified, {
+        wait_ends_at: '2026-10-24T05:12:05Z',
+        answer_open: false,
+        instruction: 'Look at it.',
+      }),
+    ).toBe(false);
+    expect(
+      fitsRow(GATE_TABLE.unverified, { wait_ends_at: '2026-10-24T05:12:05Z' }),
+    ).toBe(false);
+  });
 });

@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import {
   answerOf,
   GATE_NOT_OPEN,
+  GATE_UNVERIFIED,
   GATE_SENDING,
   GATE_SENT,
   gateTakesAnswer,
@@ -17,6 +18,7 @@ import {
   textProblem,
   type GateSendState,
 } from './core/gate-form';
+import { UNVERIFIED_KIND } from './core/gate-rules';
 import type { FollowedStage } from './core/run-follow';
 import { useGateAnswer, type GatePanelPorts } from './use-gate-answer';
 import './gate-form.css';
@@ -95,6 +97,10 @@ export function GateForm({
       {gate === undefined ? (
         <p className="wf-stage-note" data-testid="run-gate-reading">
           {readFailure ?? 'Reading what this gate asks.'}
+        </p>
+      ) : gate.kind === UNVERIFIED_KIND ? (
+        <p className="wf-stage-note" data-testid="run-gate-unverified">
+          {GATE_UNVERIFIED}
         </p>
       ) : (
         <>

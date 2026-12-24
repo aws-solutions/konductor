@@ -129,6 +129,28 @@ test('draws no controls and says where to answer when the server cannot take the
   await expect(page.getByTestId('run-gate-instruction')).toBeVisible();
 });
 
+test('says the form is not available when the server could not check the workflow of the run, and keeps following', async ({
+  page,
+}) => {
+  const calls = await answerGateRun(
+    page,
+    { kind: 'unknown', answer_open: false },
+    { gateStage: 'review' },
+  );
+  const canvas = await openWith(page, ['answerStage']);
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await canvas.stageCard('review').click();
+
+  await expect(page.getByTestId('run-gate-unverified')).toContainText(
+    'Waiting for a person. The form is not available',
+  );
+  await expect(page.getByTestId('run-gate-approve')).toHaveCount(0);
+  await expect(page.getByTestId('run-gate-reject')).toHaveCount(0);
+  await expect(canvas.runStatus).toContainText('Running review.');
+  expect(calls).toEqual([]);
+});
+
 test('goes on to the next stage once the answer is taken', async ({ page }) => {
   const calls = await startWaiting(page, REVIEW, {
     gateStage: 'draft',

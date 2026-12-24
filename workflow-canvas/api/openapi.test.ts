@@ -137,6 +137,7 @@ const ERROR_CODES_BY_STATUS: Record<string, string[]> = {
     'stage_ending',
     'input_limit',
     'not_waiting',
+    'gate_unverified',
     'harness_unavailable',
     'trust_required',
     'trust_pending',
@@ -3398,6 +3399,30 @@ describe('workflow canvas API contract', () => {
       ).toMatch(
         /If a stop, or the end of the owner, comes first, the stage has stopped waiting and the answer is 409 `not_waiting`, which has that one meaning\./,
       );
+    });
+
+    it('says what a gate is read from when the kept copy is gone, and refuses an answer it cannot check', () => {
+      const description = words(spec.info.description);
+      expect(description).toMatch(
+        /only when the bytes it reads from that file hash to the same `workflow_hash`/,
+      );
+      expect(description).toMatch(
+        /a stage that waits has the kind `unknown`, `answer_open` false and no form field/,
+      );
+      const answer = words(
+        String(
+          (
+            spec.paths['/api/runs/{id}/stages/{stage}/answer']!['post'] as {
+              description: string;
+            }
+          ).description,
+        ),
+      );
+      expect(answer).toMatch(/409 `gate_unverified`/);
+      const kind = spec.components.schemas['RunStage']!['properties'] as {
+        kind: { oneOf: { const?: string }[] };
+      };
+      expect(kind.kind.oneOf.map((one) => one.const)).toContain('unknown');
     });
 
     it('lists the gate keys as keys of slice 5 and does not reserve them', () => {

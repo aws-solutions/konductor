@@ -20,6 +20,7 @@ import {
   GATE_NOT_OPEN,
   GATE_READ_FAILED,
   GATE_SENT,
+  GATE_UNVERIFIED,
 } from './core/gate-form';
 import type { FollowedStage, GateFields } from './core/run-follow';
 import { GATE_READ_MS, type GatePorts } from './use-gate-answer';
@@ -424,6 +425,37 @@ describe('GateForm, what happens around an answer', () => {
     waiting: true,
     waitEndsAt: ENDS,
   } as FollowedStage;
+
+  it('says the form is not available when the read says the server could not check the workflow, and stops reading', async () => {
+    const read = vi.fn<GatePorts['readRunState']>(() =>
+      Promise.resolve({
+        ok: true,
+        state: {
+          stages: {
+            approve: {
+              kind: 'unknown',
+              waiting: true,
+              waitEndsAt: ENDS,
+              answerOpen: false,
+            },
+          },
+        },
+      } as unknown as RunStateReply),
+    );
+    const { ports, waits } = portsOf({ read });
+    drawn(WAITING_ONLY, ports);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-unverified').textContent).toBe(
+        GATE_UNVERIFIED,
+      ),
+    );
+    expect(screen.queryByTestId('run-gate-approve')).toBeNull();
+    expect(screen.queryByTestId('run-gate-not-open')).toBeNull();
+    expect(screen.queryByTestId('run-gate-instruction')).toBeNull();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(waits).toHaveLength(0);
+  });
 
   it('shows the sentence of the server for a read that failed, and reads again', async () => {
     const read = vi.fn<GatePorts['readRunState']>(() =>

@@ -11,7 +11,8 @@ import { KeptOutput } from './KeptOutput';
 import { StageInputBox } from './StageInputBox';
 import type { StageInputPorts } from './use-stage-input';
 import { GateForm } from './GateForm';
-import { GATE_NOT_ANSWERABLE } from './core/gate-form';
+import { GATE_NOT_ANSWERABLE, GATE_UNVERIFIED } from './core/gate-form';
+import { UNVERIFIED_KIND } from './core/gate-rules';
 import type { GatePanelPorts } from './use-gate-answer';
 import { StageDetail } from './StageDetail';
 import { StagesList } from './StagesList';
@@ -170,6 +171,15 @@ function AgentTab({
     stage,
     chosen,
   );
+  if (stage.waiting === true && stage.kind === UNVERIFIED_KIND) {
+    return (
+      <div className="wf-stage-agent">
+        <p className="wf-stage-note" data-testid="run-gate-unverified">
+          {GATE_UNVERIFIED}
+        </p>
+      </div>
+    );
+  }
   if (isGate && !asking && stage.waiting === true && !runFinished) {
     return (
       <div className="wf-stage-agent">

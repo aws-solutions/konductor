@@ -37,6 +37,10 @@ export const GATE_MAYBE_SENT =
 export const GATE_NOT_OPEN =
   'This run takes its answers in the window or terminal that started it. This page can only read it.';
 
+/** What a stage that waits says when the server could not check the workflow of its run, so it knows no form. */
+export const GATE_UNVERIFIED =
+  'Waiting for a person. The form is not available: the server could not check the workflow of this run.';
+
 /** What a gate that waits says when this page has stopped following its run: it can not read or answer the gate. */
 export const GATE_NOT_ANSWERABLE =
   'This page is not following this run, so it can not answer this gate. Follow the run again, or reload the page.';
