@@ -48,6 +48,26 @@ describe('blocks in a workflow with a loop', () => {
     }
   });
 
+  it('refuses an unwritten output on the tail', () => {
+    const text = LOOP.replace(
+      '    on_fail: draft\n',
+      '    on_fail: draft\n    outputs: { review: REVIEW.md }\n',
+    );
+    const withOutput = new WorkflowApi({
+      root: 'loop',
+      store: new WorkflowStore({ loop: text }),
+      runs: new RunSimulator({
+        clock: new FakeClock(),
+        suffix: countingSuffix(),
+      }),
+      behavior: { unwrittenOutput: { stage: 'review', output: 'review' } },
+      build: '4',
+    });
+    expect(() => withOutput.startRun('loop', { goal: 'Write it' })).toThrow(
+      /loop tail/,
+    );
+  });
+
   it('still blocks a stage that is not a tail', () => {
     const started = api({
       blocks: { stage: 0, reason: 'RESULT_FAILURE' },
