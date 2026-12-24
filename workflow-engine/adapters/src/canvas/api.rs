@@ -1144,6 +1144,8 @@ fn gate_workflow(shared: &Shared, store: &FileRunStore, run: &Run) -> Option<Str
     let recorded = recorded?;
     let only = match place_of(run.scope.as_deref()) {
         RunPlace::Unknown => return None,
+        // shortcut: a state with no place finds the nearest file by name, so a user file that a project file shadows is
+        // not tried; it fails closed and only an old state has no place. Try each place if one matters.
         RunPlace::NotRecorded => None,
         RunPlace::Known(scope) => Some(scope),
     };
