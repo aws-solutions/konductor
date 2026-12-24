@@ -2176,7 +2176,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   Because `workflow-canvas/stub-api/core/contract-drift.test.ts` compares `STAGE_FIELDS` itself with that example, 7g
   also adds the `uses` entry to `STAGE_FIELDS` and the optional `uses` key to `StageFields`, which `stageFieldsOf` in
   `stub-api/core/fields.ts` leaves out at every build until 7g4 serves it at build 7, the case of
-  `stub-api/http/gates.test.ts` that compares a build 5 stub with `STAGE_FIELDS` compares with `stageFieldsOf(5)`, and
+  `stub-api/http/gates.test.ts` that compares a build 5 stub with `STAGE_FIELDS` compares its kinds and fields with
+  `servedFields`, which 7k removes with the other filters, and
   `stub-api/http/ui-wire.test.ts`, which compares a served `GET /api/workflow` with `STAGE_FIELDS`, compares with
   `servedFields`.
 - **Needs:** 7b3.
@@ -2206,10 +2207,12 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `child_run`, `CHILD_FAILED`, the `child_run` reason of `cannot_resume`, the 404 `no_output` of a `uses` stage, and
   the run and action passages that the spec lists to amend. `CHILD_FAILED` joins `STAGE_REASONS`, which the drift test
   compares with the contract.
+  `workflow-canvas/stub-api/test-support/real-server-skips.ts` gains an entry for `/^a run blocked for CHILD_FAILED > /`,
+  because a fake reply cannot end a child run on the real server, as for `STOPPED`; 7j2 covers `CHILD_FAILED` there.
 - **Needs:** 7g2, 7c.
 - **Tests:** `npm run api:lint`, the `openapi.test.ts` cases for the version paragraph and `info.version`, the drift
   test with the
-  `it.each(STAGE_REASONS)` cases of `stub-api/core/runs.test.ts` and `stub-api/http/run.test.ts` passing with
+  `STAGE_REASONS` cases (`it.each` in `stub-api/core/runs.test.ts`, `describe.each` in `stub-api/http/run.test.ts`) passing with
   `CHILD_FAILED`, and schema cases for each field and code above, a waiting `uses` stage with no `instruction`, and an
   older reader that treats a run with `CHILD_FAILED` as unreadable.
 - **Demo:** the contract validates a fixture run with a `child_run` and a fixture child run.
