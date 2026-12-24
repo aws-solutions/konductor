@@ -10,9 +10,8 @@ import { HarnessOutput } from './HarnessOutput';
 import { KeptOutput } from './KeptOutput';
 import { StageInputBox } from './StageInputBox';
 import type { StageInputPorts } from './use-stage-input';
-import { GateForm, GateUnverified } from './GateForm';
+import { GateForm } from './GateForm';
 import { GATE_NOT_ANSWERABLE } from './core/gate-form';
-import { UNVERIFIED_KIND } from './core/gate-rules';
 import type { GatePanelPorts } from './use-gate-answer';
 import { StageDetail } from './StageDetail';
 import { StagesList } from './StagesList';
@@ -171,18 +170,6 @@ function AgentTab({
     stage,
     chosen,
   );
-  // With no way to answer, the page is not following the run, which is the truer thing to say.
-  if (
-    gate !== undefined &&
-    stage.waiting === true &&
-    stage.kind === UNVERIFIED_KIND
-  ) {
-    return (
-      <div className="wf-stage-agent">
-        <GateUnverified stage={stage} nowMs={gate.nowMs} />
-      </div>
-    );
-  }
   if (isGate && !asking && stage.waiting === true && !runFinished) {
     return (
       <div className="wf-stage-agent">

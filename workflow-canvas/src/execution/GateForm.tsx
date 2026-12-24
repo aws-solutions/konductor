@@ -38,40 +38,6 @@ function statusText(send: GateSendState): string {
 }
 
 /**
- * What a stage that waits says when the server could not check the workflow of its run: it waits for a person, and
- * this page has no form for it. The panel draws it when the followed stage has the kind `unknown`. A form that learns it
- * from its own read, or from a refused answer, draws the same words inside itself, with the keyboard on the note.
- */
-export function GateUnverified({
-  stage,
-  nowMs,
-}: {
-  readonly stage: FollowedStage;
-  /** The page's clock, or `undefined` when it has none, so no time is said. */
-  readonly nowMs: number | undefined;
-}) {
-  const timeLeft =
-    nowMs === undefined ? undefined : gateTimeLeft(stage.waitEndsAt, nowMs);
-  return (
-    <section
-      className="wf-gate-form"
-      aria-label={`Stage ${stage.name}, waiting for a person`}
-    >
-      <p className="wf-gate-pill">waiting for a person</p>
-      {/* Plain text, as it is read with the panel: a region that is added already full is not announced. */}
-      <p className="wf-stage-note" data-testid="run-gate-unverified">
-        {GATE_UNVERIFIED}
-      </p>
-      {timeLeft !== undefined && (
-        <p className="wf-stage-note" data-testid="run-gate-time">
-          {timeLeft}
-        </p>
-      )}
-    </section>
-  );
-}
-
-/**
  * What a stage that waits for a person asks, and the controls that answer it. A review shows Approve and Reject,
  * with a note field when the stage declares a note path. An input shows one field for each question. The controls
  * are drawn only when the server says it can take the answer. What was typed stays after a refusal, and goes only
@@ -121,7 +87,11 @@ export function GateForm({
     taken || problem !== undefined
       ? { disabled: true, disabledReason: taken ? GATE_SENT : problem }
       : {};
-  const unverified = gate?.kind === UNVERIFIED_KIND;
+  // The stage may already carry the kind from a read of the run; the form reads on, so a gate it can check later wins.
+  const unverified =
+    gate === undefined
+      ? stage.kind === UNVERIFIED_KIND
+      : gate.kind === UNVERIFIED_KIND;
   // A refused answer takes the buttons away, so the keyboard goes to the note that says why.
   const noted = useRef<HTMLParagraphElement>(null);
   const wasPressed = pressed !== undefined;
@@ -142,11 +112,7 @@ export function GateForm({
       <p className="wf-gate-pill">
         {unverified ? 'waiting for a person' : 'waiting for you'}
       </p>
-      {gate === undefined ? (
-        <p className="wf-stage-note" data-testid="run-gate-reading">
-          {readFailure ?? 'Reading what this gate asks.'}
-        </p>
-      ) : unverified ? (
+      {unverified ? (
         <p
           ref={noted}
           tabIndex={-1}
@@ -155,6 +121,10 @@ export function GateForm({
           data-testid="run-gate-unverified"
         >
           {GATE_UNVERIFIED}
+        </p>
+      ) : gate === undefined ? (
+        <p className="wf-stage-note" data-testid="run-gate-reading">
+          {readFailure ?? 'Reading what this gate asks.'}
         </p>
       ) : (
         <>

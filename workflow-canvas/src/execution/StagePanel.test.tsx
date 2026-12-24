@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { useState, type ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { WorkflowView } from '../api/types';
@@ -159,36 +165,49 @@ describe('StagePanel', () => {
     expect(screen.queryByTestId('run-stage-input')).toBeNull();
   });
 
-  it('says the form is not available for a stage that waits and whose workflow the server could not check', () => {
-    const gate = {
-      ports: {
-        answer: vi.fn(),
-        readRunState: vi.fn(),
-        scheduler: { wait: () => Promise.resolve() },
-        onLeave: () => undefined,
-      },
-      nowMs: 0,
-    };
-    renderPanel({
-      stage: stageOf({
-        waiting: true,
-        kind: 'unknown',
-        answerOpen: false,
-        waitEndsAt: 100_000,
-      }),
-      gate: gate as never,
+  it('says the form is not available for a stage that waits and whose workflow the server could not check, reads on, and draws the form when a read gives the gate', async () => {
+    const stage = stageOf({
+      waiting: true,
+      kind: 'unknown',
+      answerOpen: false,
+      waitEndsAt: 100_000,
     });
+    const readRunState = vi.fn(() =>
+      Promise.resolve({
+        ok: true,
+        state: {
+          stages: {
+            [stage.name]: {
+              kind: 'human_review',
+              waiting: true,
+              waitEndsAt: 100_000,
+              answerOpen: true,
+              instruction: 'Look at it.',
+            },
+          },
+        },
+      } as never),
+    );
+    const gate: GatePanelPorts = {
+      answer: vi.fn(),
+      readRunState,
+      scheduler: { wait: () => Promise.resolve() },
+      onLeave: () => undefined,
+      held: {},
+      hold: () => undefined,
+    };
+    renderPanel({ stage, gate });
 
     expect(screen.getByTestId('run-gate-unverified').textContent).toBe(
       GATE_UNVERIFIED,
     );
-    expect(screen.queryByTestId('run-gate-form')).toBeNull();
-    expect(gate.ports.readRunState).not.toHaveBeenCalled();
-    // The same pill and time as when the form learns it from its own read.
     expect(screen.getByText('waiting for a person')).toBeTruthy();
-    expect(screen.getByTestId('run-gate-time').textContent).toMatch(
-      /^Time left /,
+    expect(screen.queryByTestId('run-gate-approve')).toBeNull();
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-approve')).toBeTruthy(),
     );
+    expect(readRunState).toHaveBeenCalled();
+    expect(screen.queryByTestId('run-gate-unverified')).toBeNull();
   });
 
   it('says the page is not following the run, and no time left, for a wait of an unchecked workflow it cannot answer', () => {

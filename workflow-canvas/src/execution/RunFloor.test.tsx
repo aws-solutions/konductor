@@ -499,7 +499,7 @@ describe('RunFloor', () => {
     ['a refused answer', 2],
     ['its own read', 2],
   ] as const)(
-    'asks for no answer in its notice and on the card once the form learns the gate is not available by %s, on pass %s',
+    'asks for no answer in its notice once the form learns the gate is not available by %s, on pass %s',
     async (how, pass) => {
       const waiting = applyRunEvents(startFollowing(['draft', 'review']), [
         { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
