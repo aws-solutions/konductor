@@ -1446,9 +1446,9 @@ A repeat of a `uses` stage starts another child run from its first stage, and th
   stage that holds it and every run above it, and each `uses` stage on the way carries the `wait_ends_at` of the gate. They read `running` again when it
   ends. A waiting `uses` stage carries `answer_open` false and no form fields, and `answerStage` on it answers 409
   `gate_unverified`. A person answers a child's gate at the terminal prompt of `flow run`, which names the stage as `<stage>/<child stage>`, or through the canvas route, by the child run's id and its stage name.
-  After the trust check (exit 77), a `flow run` of a workflow whose used workflows hold a gate, with no terminal to ask
+  After the trust check (exit 77), a `flow run` of a workflow that holds or reaches a gate, with no terminal to ask
   at, exits 64 before it starts
-  anything, and the message names the first gate of a depth-first walk in file order with its path, as `<stage>/<gate>`, one part for each level, as the console names it. The fake harness is exempt, as for a gate.
+  anything, and the message names the first gate, of the file or of a workflow it reaches, in a depth-first walk in file order with its path, as `<stage>/<gate>`, one part for each level, as the console names it. The fake harness is exempt, as for a gate.
 - **Refusals at the start.** Every refusal that a run makes before it starts a stage (an agent that is not installed, a
   prompt or a param over its limit) applies to every workflow the run
   reaches, with the params each child run would get, so no session is spent on a run that a later child would refuse.

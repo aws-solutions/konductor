@@ -2002,7 +2002,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Needs:** 7e5.
 - **Tests:** functional: the console names, a grandchild's as `a/b/c`; a gate in a child answered at the terminal prompt of `flow run`, which names
   it `<stage>/<child stage>`, and the child going on; a run whose child halts, which exits 1; a `flow run` with no terminal and gates in two children, which
-  exits 64 with the path of the first in a depth-first walk, and on the fake harness the same file runs with no exit 64;
+  exits 64 with the path of the first in a depth-first walk; a parent gate after a `uses` stage whose child holds a
+  gate, where the message names `<stage>/<gate>` of the child; and on the fake harness the same file runs with no exit 64;
   the same file untrusted, with no terminal, which exits 77 and not 64.
 - **Demo:** in a build with `preview-slice-7`, `flow run ship-feature` runs the used workflow.
 
