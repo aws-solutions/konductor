@@ -1746,6 +1746,8 @@ canvas session's `harness` field reports the chosen value.
 `flow check` and `flow show` take `--json`. Their output is stable: keys sorted, except that a stage's `outputs` keep the order of
 the file (the stage prompt lists the files in that order), no machine paths, byte-identical for the same file whatever
 the YAML key order. The one exception is the `trust_hash` of `flow check`, which is the trust hash of [Trust](#trust).
+For a file with a `uses` stage, the `USES_` diagnostics and the `used` map also depend on the workflows it reaches, and
+the `params` of a `used` view keep the order of the used workflow's file.
 `flow run` takes `--json` too: it prints one object when the command ends, with `run_id`, `state` and `exit_code`, or on
 a refusal the `code`.
 

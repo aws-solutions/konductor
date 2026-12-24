@@ -2047,7 +2047,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   of `workflow-canvas/src/api/workflow-extras.test.ts` that uses `uses` as an unknown kind moves to `run`. Because
   `workflow-canvas/stub-api/core/contract-drift.test.ts` compares `STAGE_FIELDS` itself with that example, 7g also adds
   the `uses` entry to `STAGE_FIELDS` and the optional `uses` key to `StageFields`, which `stageFieldsOf` in
-  `stub-api/core/fields.ts` leaves out below build 7, and the case of `stub-api/http/gates.test.ts` that compares a
+  `stub-api/core/fields.ts` leaves out at every build until 7g3 serves it at build 7, and the case of `stub-api/http/gates.test.ts` that compares a
   build 5 stub with `STAGE_FIELDS` compares with `stageFieldsOf(5)`.
 - **Needs:** 7b3.
 - **Tests:** `npm run api:lint`, the `openapi.test.ts` cases for `StageKind` with `uses`, for the version paragraph and
@@ -2070,7 +2070,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 ### 7g3: The stub reads child runs
 
-- **Adds:** in the stub, the `uses` entry that 7g puts in `STAGE_FIELDS`, served at
+- **Adds:** in the stub, the `uses` entry that 7g puts in `STAGE_FIELDS`, which `stageFieldsOf` serves from here at
   `STUB_BUILD` 7, which `workflow-canvas/test-support/field-rules-contract.test.ts` and
   `workflow-canvas/test-support/workflow-extras-contract.test.ts`
   read as a kind the page does not draw before 7i, the place rule of `checkWorkflow` (the root's place, a project file for a root with no
