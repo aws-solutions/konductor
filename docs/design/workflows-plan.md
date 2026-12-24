@@ -1145,14 +1145,18 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
 A failed stage can send the run back to an earlier stage, with a limit. The rules are in the
 [spec](workflows-spec.md#loops-slice-4). The slice has six steps, each its own pull request. The pull requests are
 stacked, each based on the branch of the one before, and reach main in one merge with 4f, so no release holds the
-controls of 4e without the build slice of 4f. Steps 4a to 4e leave `BUILD_SLICE` at 3a, so a loop key reports
+controls of 4e without the build slice of 4f. The workflow CI runs only on a pull request into main or an
+`integration/`, `engine/` or `wc/` branch, so until the stack merges, each step lists the checks it ran by hand, and CI
+runs on the merge into main. Steps 4a to 4e leave `BUILD_SLICE` at 3a, so a loop key reports
 `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 4f raises the constant in the engine (`workflow-engine/core/src/keys.rs`)
 and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine key and the canvas control reach a user
 in the same release (D13). 4a adds a cargo feature, `preview-slice-4`, to the core crate. The adapters crate and the CLI
 crate forward it. With the feature on, the build slice is 4 and 3b stays skipped. The stub takes the same setting from
 the environment variable `KONDUCTOR_BUILD_SLICE`, read only by its test harness. Tests, demos and CI jobs of 4a to 4e
-build with the feature, and no release build enables it. A test on the release binary, run in CI before 4f, asserts that
-its build slice is 3a. 4a rewrites the doc comment of `check_text` that says no later slice can be checked.
+build with the feature, and no release build enables it. The merge keeps the controls out of a release, and the feature
+lets each step test the slice 4 rules before 4f moves the constant. A test on the release binary, run with each step
+before 4f, asserts that its build slice is 3a, so a release build that turned the feature on would fail. 4a rewrites the
+doc comment of `check_text` that says no later slice can be checked.
 
 Both files order slice 3b before 4, so raising the constant to 4 would also honor the 3b keys, which no engine or canvas
 control serves. 4a adds a list of slices that a build skips, holding 3b, to both files. A key is honored when its slice

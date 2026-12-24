@@ -89,7 +89,8 @@ Keys of later slices are reserved (D3). A build that does not know a key or chec
 `NOT_SUPPORTED_BY_THIS_BUILD` and names the slice. [Reserved keys](#reserved-keys) lists them, and
 [Planned keys](#planned-keys-slice-13) describes the slice 13 keys. A released key never changes meaning (D20). Every
 key belongs to exactly one slice, and a test checks it ([plan](workflows-plan.md#rules-for-every-slice)). A slice
-that ships in lettered steps tags a key with the step (`3a`).
+that ships in lettered steps tags a key with the step (`3a`), unless its steps reach main in one merge, as slice 4
+does: then each key has the tag of the slice (`4`).
 
 - **`intent`** is a mapping with `outcome`. The string form is planned, not supported.
 - **`intent.accept`** lists the checks that decide whether the workflow met its intent. A check has an `id` (a separate
