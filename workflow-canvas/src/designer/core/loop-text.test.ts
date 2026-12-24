@@ -99,6 +99,20 @@ describe('the loop keys a save writes', () => {
     expect(loopEditBlocker(TEXT, 1)).toBeUndefined();
   });
 
+  it('turns the controls off for a max_iterations the check refuses, which the view leaves out', () => {
+    const at = (value: string) =>
+      TEXT.replace(
+        '    agent: k-quality-assurance\n',
+        `    agent: k-quality-assurance\n    on_fail: write\n    max_iterations: ${value}\n`,
+      );
+    for (const value of ['50', '1', '2.5', 'three']) {
+      expect(loopEditBlocker(at(value), 1), value).toMatch(/2 to 20/);
+    }
+    for (const value of ['2', '20']) {
+      expect(loopEditBlocker(at(value), 1), value).toBeUndefined();
+    }
+  });
+
   it('takes out every loop key with on_fail, one the view left out included', () => {
     const bad = TEXT.replace(
       '    agent: k-quality-assurance\n',
@@ -136,7 +150,7 @@ describe('the loop keys a save writes', () => {
     ]);
     expect(result).toEqual({
       ok: false,
-      reason: '`max_iterations` must be a whole number from 2 to 20.',
+      reason: '`max_iterations` must be a whole number.',
     });
   });
 });
