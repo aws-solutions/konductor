@@ -1880,7 +1880,7 @@ stages:
   passing params by `with` alone, which makes the author of a review write each param the parent already has under the
   same name; and a `for_each` or advisory form, which need the conditions and per-item stages of slice 12. Consequences: the state
   of a run gains `parent`, a stage gains `child_run`, the lock names the run at the top, a child run settles, stops
-  and answers through it, and the `uses` stage and the runs above it read `waiting` while it waits. A resume starts a child run from its first stage. Reversible: `extends`, per-item `uses`
+  and answers through the run at the top, and the `uses` stage and the runs above it read `waiting` while it waits. A resume starts a child run from its first stage. Reversible: `extends`, per-item `uses`
   and an advisory failure can be added without changing a released key (D20).
 - **D145. A name resolves from the place of its file and farther, and the trust hash covers every workflow reached.** A
   project file reaches project, user and shipped workflows, a user file reaches user and shipped ones, and a shipped

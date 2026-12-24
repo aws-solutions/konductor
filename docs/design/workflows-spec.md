@@ -866,7 +866,7 @@ stages:
   its loop for an agent stage in a body, 0 for a gate, the worst case of its used workflow for a `uses` stage (times that
   `max_iterations` in a body, see [Reuse](#reuse-slice-7)) and 1 for any other stage. A worst case over 100 sessions is
   `LOOP_TOO_LONG`. A file has at most 40 stages, so only a loop or a `uses` stage can take the total over 100. Only a loop with no diagnostic has a body, and an agent stage of
-  a loop with a diagnostic counts 1, a gate 0. Add the stages in file order. The stage that takes the total over 100 sets the
+  a loop with a diagnostic counts 1, a gate 0, a `uses` stage its worst case once. Add the stages in file order. The stage that takes the total over 100 sets the
   position, which is the `uses` value of a `uses` stage, else the `on_fail` of its own loop, or of the nearest earlier loop with no diagnostic when it is in no
   body. `flow check` reports it, so no run starts on a file whose worst case is over the cap. The cap bounds sessions,
   not time: each pass keeps the 30 minute stage limit.
@@ -1347,19 +1347,26 @@ stages:
   no character of Unicode category Cc or Cf (a longer text is a file that the child reads), or else `INVALID_VALUE`, at the value. A value is read as
   a template with the reference pattern and the escape of [Stage prompts](#stage-prompts), and is either text with no
   reference or exactly one reference, `{run.<param>}` or `{<stage>.<output>}` of an earlier stage. A value with text
-  around a reference is `INVALID_VALUE` at the value, and an unknown reference, a later one and one to an output of this stage are `INVALID_VALUE` at the reference. A reference renders as the param's value, the empty string when the parent has none, or the output's path, never a
-  file's content, so text that an agent
+  around a reference is `INVALID_VALUE` at the value, and an unknown reference, a later one and one to an output of this stage are `INVALID_VALUE` at the reference. A reference renders as the param's value or the output's path, never a file's content, so text that an agent
   wrote cannot become a param.
-- **The child's params.** A child's goal is the parent's goal. A param of the used workflow that has the name of a param
-  the parent declares takes the value the parent has for it, given or by its default. A parent param with neither passes nothing, and the
-  child's own default applies. A `with` entry wins
-  over it. A param of the used workflow that is `required`, has no default, has no `with` entry and has no same-name
+- **The child's params.** A child's goal is the parent's goal. A child param gets its value in one of two ways, and a
+  `with` entry wins over the other:
+  - **A same-name param of the parent, with no `with` entry.** The parent's value passes, given or by its default. A
+    parent param with neither has no value to pass, so the child's own default applies. With `p` declared in both
+    files, unset in the parent and `p: { default: src/ }` in the child, the child gets `src/`.
+  - **A `with` entry.** The value renders as a prompt does, so `{run.p}` for a parent param with no value renders as the
+    empty string, as `Values::resolve` does in `workflow-engine/core/src/template.rs`. The child gets that string as a
+    given value, which wins over its default and satisfies `required` (see [Keys](#keys)). With `with: { p: '{run.p}' }`
+    and the same two files, the child gets the empty string.
+
+  A param of the used workflow that is `required`, has no default, has no `with` entry and has no same-name
   parent param that is `required` or has a default is `INVALID_VALUE` at the `uses` value, and the message names it.
 - **Where a name resolves.** A bare name resolves as in [Where workflows live](#where-workflows-live), from the place of
   the file that holds the stage and then farther from the project. A project file reaches project, user and shipped
   workflows. A user file reaches user and shipped workflows. A shipped workflow reaches shipped workflows only, and writes each `uses` value as `library/<name>`: a bare name there
   is `USES_TARGET_MISSING`, so a copy of it never binds a file of a repository. The
-  `checkWorkflow` operation checks a text at the place of the session's root workflow. A nearer file that the file rules
+  `checkWorkflow` operation checks a text at the place where the server found the root, for a `name` other than the root
+  at the place that the project-first lookup finds for it, and for a root with no file as a project file. A nearer file that the file rules
   treat as not there, beside a shipped workflow of that name, is `USES_TARGET_MISSING` at the `uses` value, and the
   message says to fix the file or write `library/<name>` (D104).
   `library/<name>` is always the shipped one. So a workflow outside a repository never runs a file of the repository,
@@ -1376,7 +1383,7 @@ stages:
   the file that is checked (that file and the used workflow included) is `USES_CYCLE`, at its `uses` value, and reports no other `USES_` code. The
   used workflow is not checked further, and the stage counts 1 in the worst case. A workflow is told apart by its place
   and name. A chain of `uses` has at most 3 levels below the workflow that is run, so a stage whose used workflow
-  already has a chain of 3 below it is `USES_TOO_DEEP`, at its `uses` value.
+  already has a chain of 3 below it is `USES_TOO_DEEP`, at its `uses` value. A level counts only a target that resolves.
 - **A run has a worst case, with its children.** The worst case of [Loops](#load-rules) counts a `uses` stage as the worst
   case of its used workflow: that file's own sum, its own `uses` stages included. Inside a body it is multiplied by the
   `max_iterations` of the loop, as any stage is. A total over 100
@@ -1420,7 +1427,7 @@ A repeat of a `uses` stage starts another child run from its first stage, and th
   A `flow run` of a workflow whose used workflows hold a gate, with no terminal to ask at, exits 64 before it starts
   anything, and the message names the first gate with its path, as `<stage>/<gate>`. The fake harness is exempt, as for a gate.
 - **Refusals at the start.** Every refusal that a run makes before it starts a stage (an agent that is not installed, a
-  tool configuration file that cannot be read, a prompt or a param over its limit, a required param with no value) applies to every workflow the run
+  tool configuration file that cannot be read, a prompt or a param over its limit) applies to every workflow the run
   reaches, with the params each child run would get, so no session is spent on a run that a later child would refuse.
 - **A child run that cannot be made.** If its folder, `workflow.yml` or `params.json` cannot be written, the `uses` stage
   is `blocked` with `SESSION_FAILED` and no child stage starts.
@@ -1464,7 +1471,8 @@ child. Its `workflow_hash` and `scope` are those of its own file.
   again starts a child run from its first stage, not a resume of the old child run, and the files the old one left are
   in the workspace as after any stage that did not pass. The used workflows are read again from their places, checked and
   covered by the trust check of the resume, and a change to one is not `workflow_changed`, which is about the file of
-  the old run. A child run's id is never resumed on its own: `resumeRun`
+  the old run. A kept `uses` stage points to the child run of the old run, whose `parent` names the old run. A child
+  run's id is never resumed on its own: `resumeRun`
   answers 409 `cannot_resume` with the reason `child_run`, and no command of the terminal resumes a run.
 - **Verify.** `flow verify <run-id>` runs the checks in `intent.accept` of the workflow of that run, and only those. It
   does not run the checks of a used workflow again. A child run's id is a run of the used workflow, so `flow verify` on it
@@ -1492,7 +1500,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
 
 - The Designer adds a stage of the kind Workflow. It offers the workflows that the root file may reach by [the name rule](#reuse-keys), other than itself (as
   `listWorkflows` and `listLibrary` give them, with the entries of `scope` project left out for a root in the user
-  place), writes `library/<name>` for a Library entry, and shows the used workflow's
+  place; a user workflow that a project file of the same name hides is not offered there and is written in the YAML
+  instead), writes `library/<name>` for a Library entry, and shows the used workflow's
   outcome, its stage count and its params. A param of the used workflow has a row for its `with` value, and a param the
   parent also declares says that it passes through. A row left empty writes no entry, and a stage with no entry writes no `with`.
   Changing the kind asks first, as for a gate, and clears the keys that the chosen kind does not take. The `on_fail` choice offers no
