@@ -1120,7 +1120,7 @@ fn place_of(scope: Option<&str>) -> RunPlace {
 /// link and the file opened with `O_NOFOLLOW`, then compared by device and inode with the file that was looked at, so a
 /// link, a directory or a pipe is not read, and nothing from a request reaches the file system. The hash is of the bytes
 /// that were read, and is compared before any field of the file is used.
-pub(super) fn gate_workflow(shared: &Shared, store: &FileRunStore, run: &Run) -> Option<String> {
+fn gate_workflow(shared: &Shared, store: &FileRunStore, run: &Run) -> Option<String> {
     let recorded = run.workflow_hash.as_deref();
     // A copy that does not hash to what the run recorded is not the workflow the run used.
     if let Ok(Some(text)) = store.read_workflow(&run.run_id) {

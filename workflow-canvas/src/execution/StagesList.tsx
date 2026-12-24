@@ -23,7 +23,9 @@ function RowCopy({ row }: { row: StageRow }) {
           {/* The same words as the ribbon on the stage's card, so the list
               and the drawing read as one thing. */}
           {row.waiting && (
-            <span className="wf-stages-waiting">waiting for you</span>
+            <span className="wf-stages-waiting">
+              {row.pill ?? 'waiting for you'}
+            </span>
           )}
         </span>
         <span className="wf-stages-latest" title={row.latest}>

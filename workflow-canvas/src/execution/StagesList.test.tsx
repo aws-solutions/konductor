@@ -102,6 +102,16 @@ describe('StagesList', () => {
     expect(row('draft').textContent).not.toContain('waiting for you');
   });
 
+  it('names a waiting stage with the words of the reason it waits for', () => {
+    drawList([
+      { ...ROWS[1]!, waiting: true, pill: 'waiting for a person' },
+      ROWS[0]!,
+    ]);
+
+    expect(row('review').textContent).toContain('waiting for a person');
+    expect(row('review').textContent).not.toContain('waiting for you');
+  });
+
   it('leaves the rows as plain items when nothing can be picked', () => {
     render(
       <StagesList

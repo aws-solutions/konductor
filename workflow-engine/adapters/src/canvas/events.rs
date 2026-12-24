@@ -322,17 +322,8 @@ fn heal(shared: &Shared, store: &FileRunStore, run: &Run) -> Result<(), ApiError
         return Ok(());
     }
     let log = store.read_events(&run.run_id).map_err(io_error)?;
-    // The loops and the gates come from the workflow that the run used: its kept copy, or a saved file that hashes to it.
-    let used = super::api::gate_workflow(shared, store, run);
-    let loops = used
-        .as_deref()
-        .map(workflow_core::events::loop_spans)
-        .unwrap_or_default();
-    let gates = used
-        .as_deref()
-        .map(workflow_core::events::gate_names)
-        .unwrap_or_default();
-    let to = Progress::from_run(run).with_gates(gates);
+    let loops = store.loop_spans(run);
+    let to = Progress::from_run(run).with_gates(store.gate_names(run));
     if missing_with_loops(&Progress::replay(&log), &to, &loops).is_empty() {
         return Ok(());
     }
