@@ -8,6 +8,7 @@ import {
   isBuiltIn,
   isStageKind,
   KEY_TABLES,
+  SKIPPED_SLICES,
   SLICES,
   STAGE_KEYS,
   TOP_KEYS,
@@ -77,6 +78,26 @@ describe('what a build reads', () => {
     for (const slice of SLICES.slice(3)) {
       expect(isBuiltIn(slice), slice).toBe(false);
     }
+  });
+
+  it('skips slice 3b in a build past it, so its keys stay unread', () => {
+    expect(SKIPPED_SLICES).toEqual(['3b']);
+    expect(isBuiltIn('3b', '4')).toBe(false);
+    expect(isBuiltIn('4', '4')).toBe(true);
+    expect(isBuiltIn('3a', '4')).toBe(true);
+    expect(builtInKeys(STAGE_KEYS, '4')).toEqual([
+      'name',
+      'agent',
+      'prompt',
+      'prompt_file',
+      'outcome',
+      'outputs',
+      'done_when',
+      'typed_input',
+      'on_fail',
+      'max_iterations',
+      'on_exhausted',
+    ]);
   });
 
   it('knows the keys that name the kind of a stage', () => {

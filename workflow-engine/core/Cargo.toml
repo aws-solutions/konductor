@@ -13,6 +13,11 @@ name = "workflow_core"
 [lints]
 workspace = true
 
+[features]
+# Makes the build slice 4, so the loop keys can be tested before the canvas can edit them. Tests, demos and CI jobs
+# turn it on. No release build does.
+preview-slice-4 = []
+
 [dependencies]
 saphyr-parser = "=0.3.3"
 # SHA-256 for the trust hash. Pure computation, no IO.

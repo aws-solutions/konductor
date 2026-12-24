@@ -32,8 +32,18 @@ export const PARAM_TYPE_SLICE: Slice = '13';
 /** The slice that gives references like `{plan.design}` a meaning. */
 export const REFERENCE_SLICE: Slice = '2';
 
-export function isBuiltIn(slice: Slice): boolean {
-  return SLICES.indexOf(slice) <= SLICES.indexOf(BUILD_SLICE);
+/**
+ * The slices a build skips even when its slice is past them, because no
+ * engine code or canvas control serves their keys.
+ */
+export const SKIPPED_SLICES: readonly Slice[] = ['3b'];
+
+/** Whether a build at `build` reads the keys of `slice`. */
+export function isBuiltIn(slice: Slice, build: Slice = BUILD_SLICE): boolean {
+  return (
+    SLICES.indexOf(slice) <= SLICES.indexOf(build) &&
+    !SKIPPED_SLICES.includes(slice)
+  );
 }
 
 export interface KeyRule {
@@ -150,8 +160,13 @@ export function sliceOf(table: KeyTable, key: string): Slice | undefined {
 }
 
 /** The keys this build reads, in table order. */
-export function builtInKeys(table: KeyTable): string[] {
-  return table.keys.filter((rule) => isBuiltIn(rule.slice)).map((r) => r.key);
+export function builtInKeys(
+  table: KeyTable,
+  build: Slice = BUILD_SLICE,
+): string[] {
+  return table.keys
+    .filter((rule) => isBuiltIn(rule.slice, build))
+    .map((r) => r.key);
 }
 
 /** Whether a key of a stage names the kind of the stage. */

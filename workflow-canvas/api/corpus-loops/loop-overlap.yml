@@ -1,0 +1,13 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: Two loops that share a stage.
+stages:
+  - name: write
+    agent: k-developer
+  - name: review
+    agent: k-quality-assurance
+    on_fail: write
+  - name: polish
+    agent: k-developer
+    on_fail: review

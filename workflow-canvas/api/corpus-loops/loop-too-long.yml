@@ -1,0 +1,27 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A run that can start more than 100 sessions.
+stages:
+  - name: first
+    agent: k-developer
+  - name: s0
+    agent: k-developer
+    on_fail: s0
+    max_iterations: 20
+  - name: s1
+    agent: k-developer
+    on_fail: s1
+    max_iterations: 20
+  - name: s2
+    agent: k-developer
+    on_fail: s2
+    max_iterations: 20
+  - name: s3
+    agent: k-developer
+    on_fail: s3
+    max_iterations: 20
+  - name: s4
+    agent: k-developer
+    on_fail: s4
+    max_iterations: 20

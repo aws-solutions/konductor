@@ -1,0 +1,10 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: Send a stage back to a stage that is not there.
+stages:
+  - name: write
+    agent: k-developer
+  - name: review
+    agent: k-quality-assurance
+    on_fail: nowhere

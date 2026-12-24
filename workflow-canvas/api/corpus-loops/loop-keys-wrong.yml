@@ -1,0 +1,13 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: Loop keys with values that do not fit.
+stages:
+  - name: write
+    agent: k-developer
+    on_fail: write
+    max_iterations: 21
+    on_exhausted: stop
+  - name: review
+    agent: k-quality-assurance
+    on_fail: 7

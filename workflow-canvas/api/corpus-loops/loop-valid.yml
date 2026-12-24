@@ -1,0 +1,14 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: Write a feature and get it through review.
+stages:
+  - name: write
+    agent: k-developer
+  - name: review
+    agent: k-quality-assurance
+    on_fail: write
+    max_iterations: 4
+    on_exhausted: continue
+  - name: report
+    agent: k-developer

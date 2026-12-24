@@ -11,6 +11,12 @@ pub const MAX_OUTCOME_CHARS: usize = 300;
 pub const MIN_STAGES: usize = 1;
 /// A workflow has at most this many stages.
 pub const MAX_STAGES: usize = 40;
+/// `max_iterations` is at least this many passes.
+pub const MIN_ITERATIONS: u32 = 2;
+/// `max_iterations` is at most this many passes.
+pub const MAX_LOOP_ITERATIONS: u32 = 20;
+/// A workflow can start at most this many sessions in one run, the passes of its loops counted.
+pub const MAX_LOOP_SESSIONS: usize = 100;
 /// `prompt` and the text of `prompt_file` have 1 to this many characters (code points).
 pub const MAX_PROMPT_CHARS: usize = 32_768;
 /// The goal text of a run has at most this many characters (code points). A longer goal is a usage error.

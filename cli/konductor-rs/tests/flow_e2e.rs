@@ -318,7 +318,7 @@ fn check_of_broken_files_exits_65_with_the_expected_codes() {
             "later-slice",
             good.replace(
                 "    agent: k-architect\n",
-                "    agent: k-architect\n    on_fail: stop\n",
+                "    agent: k-architect\n    parallel: stop\n",
             ),
             vec!["NOT_SUPPORTED_BY_THIS_BUILD"],
         ),
@@ -348,6 +348,26 @@ fn check_of_broken_files_exits_65_with_the_expected_codes() {
             stdout(&text_mode)
         );
     }
+}
+
+/// A build without the `preview-slice-4` feature, which every release is, does not read the loop keys.
+#[cfg(not(feature = "preview-slice-4"))]
+#[test]
+fn a_loop_key_is_not_supported_by_a_build_without_the_preview_feature() {
+    let project = Project::new("loop-key");
+    let text = hello_plan().replace(
+        "    agent: k-architect\n",
+        "    agent: k-architect\n    on_fail: plan\n",
+    );
+    project.write("hello-plan.yml", &text);
+    let output = project.flow(&["check", "hello-plan", "--json"]);
+    assert_eq!(exit(&output), 65, "{}", stdout(&output));
+    assert_eq!(
+        codes_of(&output),
+        ["NOT_SUPPORTED_BY_THIS_BUILD"],
+        "{}",
+        stdout(&output)
+    );
 }
 
 #[test]

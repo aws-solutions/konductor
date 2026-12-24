@@ -233,6 +233,7 @@ fn stages_of(text: &str) -> Vec<Stage> {
             outputs: Vec::new(),
             done_when: Vec::new(),
             typed_input: false,
+            on_fail: None,
             template: None,
         })
         .collect()

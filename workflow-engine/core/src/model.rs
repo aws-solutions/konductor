@@ -103,6 +103,37 @@ pub struct Stage {
     pub typed_input: bool,
     /// `prompt` parsed for references, when it holds any. The runner renders it with the params of the run.
     pub template: Option<Template>,
+    /// The loop this stage ends, when the file gives it `on_fail`. The stage is the tail of the loop.
+    pub on_fail: Option<LoopRule>,
+}
+
+/// What a failed tail does: where the run goes back to, how many passes the body may have, and what happens when the
+/// last pass fails. A key the file leaves out has its default.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoopRule {
+    /// The name of the entry stage: the tail itself or an earlier stage.
+    pub target: String,
+    pub max_iterations: u32,
+    pub on_exhausted: OnExhausted,
+}
+
+/// The default of `max_iterations`.
+pub const DEFAULT_MAX_ITERATIONS: u32 = 3;
+
+/// What an exhausted loop does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OnExhausted {
+    Halt,
+    Continue,
+}
+
+impl OnExhausted {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            OnExhausted::Halt => "halt",
+            OnExhausted::Continue => "continue",
+        }
+    }
 }
 
 impl Workflow {
@@ -171,6 +202,11 @@ impl Workflow {
                 }
                 if stage.typed_input {
                     object.insert("typed_input", Json::Bool(true));
+                }
+                if let Some(rule) = &stage.on_fail {
+                    object.insert("on_fail", Json::str(&rule.target));
+                    object.insert("max_iterations", Json::number(rule.max_iterations as usize));
+                    object.insert("on_exhausted", Json::str(rule.on_exhausted.as_str()));
                 }
                 object
             })

@@ -8,7 +8,8 @@ use std::collections::BTreeMap;
 
 use common::{check, codes, VALID};
 use workflow_core::keys::{
-    is_stage_kind, status, KeyStatus, Slice, ALL_SLICES, BUILD_SLICE, INTENT_STRING_FORM, KEY_TABLE,
+    is_honored, is_stage_kind, status, KeyStatus, Slice, ALL_SLICES, BUILD_SLICE,
+    INTENT_STRING_FORM, KEY_TABLE, SKIPPED_SLICES,
 };
 use workflow_core::Code;
 
@@ -117,7 +118,7 @@ fn a_build_at_each_slice_honors_the_keys_up_to_it_and_names_the_slice_of_the_res
     for build in ALL_SLICES {
         for entry in KEY_TABLE {
             let (prefix, name) = split(entry.path);
-            let expected = if entry.slice <= build {
+            let expected = if is_honored(entry.slice, build) {
                 KeyStatus::Honored
             } else {
                 KeyStatus::Later(entry.slice)
@@ -233,7 +234,10 @@ fn with_key(path: &str) -> String {
 
 #[test]
 fn a_key_of_a_later_slice_is_not_supported_and_the_diagnostic_carries_its_slice() {
-    for entry in KEY_TABLE.iter().filter(|e| e.slice > BUILD_SLICE) {
+    for entry in KEY_TABLE
+        .iter()
+        .filter(|e| !is_honored(e.slice, BUILD_SLICE))
+    {
         let checked = check(&with_key(entry.path));
         let reported: Vec<_> = checked
             .diagnostics
@@ -269,7 +273,10 @@ fn a_key_of_a_later_slice_is_not_supported_and_the_diagnostic_carries_its_slice(
 
 #[test]
 fn a_key_of_this_slice_is_never_reported_as_not_supported() {
-    for entry in KEY_TABLE.iter().filter(|e| e.slice <= BUILD_SLICE) {
+    for entry in KEY_TABLE
+        .iter()
+        .filter(|e| is_honored(e.slice, BUILD_SLICE))
+    {
         let checked = check(&with_key(entry.path));
         assert!(
             !codes(&checked).contains(&"NOT_SUPPORTED_BY_THIS_BUILD")
@@ -285,7 +292,7 @@ fn a_key_of_this_slice_is_never_reported_as_not_supported() {
 fn a_later_key_is_not_read_into_so_nothing_inside_it_is_reported() {
     let text = VALID.replacen(
         "    agent: k-architect",
-        "    agent: k-architect\n    on_fail:\n      Bad-Name: [not, a, path]\n      other: {a: 1}",
+        "    agent: k-architect\n    parallel:\n      Bad-Name: [not, a, path]\n      other: {a: 1}",
         1,
     );
     assert_eq!(codes(&check(&text)), ["NOT_SUPPORTED_BY_THIS_BUILD"]);
@@ -294,10 +301,10 @@ fn a_later_key_is_not_read_into_so_nothing_inside_it_is_reported() {
 #[test]
 fn the_slice_of_the_diagnostic_matches_the_reserved_keys_table_of_the_spec() {
     // A key that this build reads has no such diagnostic.
-    for (path, tag) in SPEC_KEYS
-        .iter()
-        .filter(|(_, tag)| !matches!(*tag, "1" | "2" | "3a"))
-    {
+    for (path, tag) in SPEC_KEYS.iter().filter(|(path, _)| {
+        let entry = KEY_TABLE.iter().find(|e| e.path == *path).unwrap();
+        !is_honored(entry.slice, BUILD_SLICE)
+    }) {
         let checked = check(&with_key(path));
         let slice = checked
             .diagnostics
@@ -436,6 +443,9 @@ fn with_effective_key(path: &str) -> String {
         "stages[].prompt_file" => stage("    prompt_file: plan.md\n"),
         "stages[].outcome" => stage("    outcome: A plan.\n"),
         "stages[].typed_input" => stage("    typed_input: true\n"),
+        "stages[].on_fail" => stage("    on_fail: plan\n"),
+        "stages[].max_iterations" => stage("    on_fail: plan\n    max_iterations: 5\n"),
+        "stages[].on_exhausted" => stage("    on_fail: plan\n    on_exhausted: continue\n"),
         "stages[].outputs" | "stages[].outputs.<name>" => {
             stage("    outputs:\n      design: DESIGN.md\n")
         }
@@ -447,7 +457,10 @@ fn with_effective_key(path: &str) -> String {
 fn every_key_this_build_honors_changes_the_resolved_workflow() {
     let base = check(VALID).workflow.expect("the base workflow");
     let source = common::MemorySource::with("plan.md", b"Plan it.\n");
-    for entry in KEY_TABLE.iter().filter(|e| e.slice <= BUILD_SLICE) {
+    for entry in KEY_TABLE
+        .iter()
+        .filter(|e| is_honored(e.slice, BUILD_SLICE))
+    {
         if NO_EFFECT_ON_ITS_OWN.contains(&entry.path) {
             continue;
         }
@@ -465,6 +478,14 @@ fn every_key_this_build_honors_changes_the_resolved_workflow() {
             "stages[].done_when" => check(&with_checks_only())
                 .workflow
                 .expect("a base with a check"),
+            // The two keys of a loop differ from the defaults of a loop that has only `on_fail`.
+            "stages[].max_iterations" | "stages[].on_exhausted" => check(&VALID.replacen(
+                "    agent: k-architect",
+                "    agent: k-architect\n    on_fail: plan",
+                1,
+            ))
+            .workflow
+            .expect("a base with a loop"),
             _ => base.clone(),
         };
         assert_ne!(
@@ -473,4 +494,27 @@ fn every_key_this_build_honors_changes_the_resolved_workflow() {
             entry.path
         );
     }
+}
+
+#[test]
+fn a_build_skips_the_slices_of_the_list_even_when_it_is_past_them() {
+    assert_eq!(SKIPPED_SLICES, [Slice::step(3, 'b')]);
+    let at_four = Slice::whole(4);
+    assert!(!is_honored(Slice::step(3, 'b'), at_four));
+    assert_eq!(
+        status("intent.", "writes", at_four),
+        KeyStatus::Later(Slice::step(3, 'b'))
+    );
+    assert_eq!(
+        status("stages[].", "run", at_four),
+        KeyStatus::Later(Slice::step(3, 'b'))
+    );
+    assert_eq!(status("stages[].", "on_fail", at_four), KeyStatus::Honored);
+    assert!(is_honored(Slice::step(3, 'a'), at_four));
+}
+
+#[cfg(not(feature = "preview-slice-4"))]
+#[test]
+fn a_build_without_the_preview_feature_is_slice_3a() {
+    assert_eq!(BUILD_SLICE, Slice::step(3, 'a'));
 }

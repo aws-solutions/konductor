@@ -316,9 +316,14 @@ tests read too.
 ## Keys and slices
 
 `core/src/keys.rs` has the one table that tags every key with the slice that adds it. A build at slice N honors the keys
-of slices 1 to N. A key of a later slice is `NOT_SUPPORTED_BY_THIS_BUILD`, and a key that no slice plans is
+of slices 1 to N, except the slices in `SKIPPED_SLICES`, which hold keys that no engine code or canvas control serves
+(3b). A key of a later or skipped slice is `NOT_SUPPORTED_BY_THIS_BUILD`, and a key that no slice plans is
 `UNKNOWN_KEY`. The message is plain, and the slice is in the `slice` field of the diagnostic. `BUILD_SLICE` is the slice
 of this build. To add a slice, raise `BUILD_SLICE` and add the code that reads its keys.
+
+The `preview-slice-4` feature of `workflow-core` (forwarded by `workflow-adapters` and by the CLI crate) makes the build
+slice 4, so the loop keys can be tested before the canvas can edit them: `cargo test --features
+preview-slice-4`. The CI job runs the tests both ways. No release build enables the feature.
 
 ## Reading agent definitions
 

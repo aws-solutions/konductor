@@ -367,8 +367,15 @@ describe('keys', () => {
     expect(far.diagnostics[0]).not.toHaveProperty('suggestion');
   });
 
+  it('names a key of a skipped slice in a build past it', () => {
+    const text = `${HEAD}${STAGES}    run: [make]\n`;
+    const found = checkWorkflowText(text, 'hello', '4').diagnostics;
+    expect(found.map((d) => d.code)).toContain('NOT_SUPPORTED_BY_THIS_BUILD');
+    expect(found.map((d) => d.code)).not.toContain('UNKNOWN_KEY');
+  });
+
   it('suggests only a key that this version reads', () => {
-    const text = `${HEAD}${STAGES}    on_faill: x\n    prompt_fil: x.md\n`;
+    const text = `${HEAD}${STAGES}    paralle: x\n    prompt_fil: x.md\n`;
     const found = checkWorkflowText(text, 'hello').diagnostics;
     expect(found.map((d) => [d.code, d.suggestion])).toEqual([
       ['UNKNOWN_KEY', undefined],
