@@ -1582,14 +1582,15 @@ build with the feature, and the release-binary test asserts the build slice of 5
   `resumeRun` answers the reason `child_run`. The contract takes the next minor version.
 - **Not doing:** `extends` and layers (slice 8); `for_each` and conditions on a `uses` stage, an advisory failure that
   the parent reads as a value, and a budget for a tree (slice 12); a `uses` stage inside a parallel stage (slice 6
-  decides); outputs of a used workflow named by the parent in a reference (the parent declares the `outputs` it needs);
+  decides); calling the adversarial review from `library/k-code-review-workflow`, whose Step 6 stays out until a later
+  port decides what the call passes (slice 11b); outputs of a used workflow named by the parent in a reference (the parent declares the `outputs` it needs);
   editing a used workflow in place from the parent's canvas; a resume that continues a child run.
 
 ### 7a: The feature, the key rows and the refusals
 
 - **Adds:** the `preview-slice-7` feature and its skipped-slice list; the keys `stages[].with` and `stages[].with.<name>`
-  in the key table (tag 7, a sub-key takes its parent's tag, as `outputs.<name>` does). `flow run` of a file with a
-  `uses` stage exits 64, `startRun` answers 422 `not_available`, and the real server's workflow routes refuse a `uses`
+  in the key table and in `keys::find` (tag 7, a sub-key takes its parent's tag, as `outputs.<name>` does). `flow run` of a file with a
+  `uses` stage exits 64, `startRun` answers 422 `not_available` (a preview-only answer outside the contract, checked after `invalid_workflow`), and the real server's workflow routes refuse a `uses`
   file the same way, with the message "this build does not run used workflows here". The cases of
   `workflow-engine/core/tests/codes.rs`, `workflow-canvas/stub-api/core/validator.test.ts` and
   `cli/konductor-rs/tests/flow_e2e.rs` that use `uses` as an unsupported key move to `run` for the stage-kind cases (a
@@ -1634,17 +1635,17 @@ build with the feature, and the release-binary test asserts the build slice of 5
 - **Tests:** unit, one for each rule and code of the spec, each with its position:
   - a workflow reached twice is read and checked once;
   - `with` keys: the key `goal` and an unknown key (`INVALID_VALUE` at the key);
-  - params: a pass-through (an unset optional parent param passes the empty string), a `with` that wins, and a required
+  - params: a pass-through, an unset optional parent param that leaves the child's default in force, a `with` that wins, and a required
     param with no source, with a default and with a parent param;
   - resolution: a project file reaching a project, a user and a shipped workflow, a user file reaching a project one
     (`USES_TARGET_MISSING`), a shipped file reaching a bare name that only a project file has, a planned Library row, and a
     project file that is a link beside a shipped workflow of that name (`USES_TARGET_MISSING`);
   - `USES_TARGET_INVALID` with the first code by position and its line in the message and no value from the file, and no
-    `with` or param diagnostic beside a missing or invalid target;
+    `with` key or param diagnostic beside a missing or invalid target;
   - `USES_CYCLE` for a self use, a two-file cycle, a three-file cycle and a chain that enters a cycle without being on it
     (A to B to C to B), reported at the stage in the checked file that enters it, with no other code beside it and the
-    stage counting 1; the same name in two places is no cycle; `USES_TOO_DEEP` for a chain of 4 and clean for a chain of
-    3; a chain of 5, which reports one code at the stage in the checked file, in the order of the spec;
+    stage counting 1; the same name in two places is no cycle; `USES_TOO_DEEP` at A's stage for A to B to C to D to E and
+    clean for A to B to C to D; one code for a stage that has two causes, in the order of the spec;
   - worst case: a `uses` stage outside a body, in a body of 3 passes and as a tail, a used workflow that has a loop, a
     total of exactly 100 and of 101 with the position at the `uses` value, and a stage with a `USES_` code counting 1;
   - loops: a `uses` stage that reaches a `human_input` stage at depth 1 and at depth 3, in a body and as a tail
@@ -1653,7 +1654,9 @@ build with the feature, and the release-binary test asserts the build slice of 5
 
 ### 7b: The stub validator
 
-- **Adds:** the same rules of 7a and 7a2 in `workflow-canvas/stub-api/core`, a resolver over the stub's own workflow store and the
+- **Adds:** the rules of 7a1 and 7a2 in `workflow-canvas/stub-api/core`, the two `with` rows in `stub-api/core/keys.ts` and in the
+  key table of `workflow-canvas/api/openapi.yaml` (the slice 7 row of its reserved-keys table), the skipped list of the stub (`3b`, and 6 when slice 6 has not shipped) when the
+  build parameter is 7, a resolver over the stub's own workflow store and the
   Library, the corpus check against the stub loader and the build parameter (read only by its test harness).
 - **Needs:** 7a2.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders.
@@ -1664,7 +1667,9 @@ build with the feature, and the release-binary test asserts the build slice of 5
 - **Adds:** `parent` on a run state and `child_run` on a stage state and on a pass, the reason `CHILD_FAILED` with the
   code of that name in `core/src/result.rs` (it repeats under `on_fail`), the `child_run` field of `stage_state` events
   and its replay from the state, the reading of a missing field as `null`, and the changes to the run-state table and
-  the dead-owner sweep text. No child run starts.
+  the text of the dead-owner sweep that reads a `uses` stage. `CONTRACT_REASONS` in
+  `workflow-engine/core/tests/stage_result.rs` gains `CHILD_FAILED` with a comment that the contract lists it from 7g.
+  No child run starts.
 - **Needs:** 7a.
 - **Tests:** a state with `parent` and a stage with `child_run` reads back, and a state with neither reads as a run at
   the top and a stage with `null`; a pass keeps its `child_run`; a replay where the log lags by one `stage_state` event
@@ -1680,7 +1685,7 @@ build with the feature, and the release-binary test asserts the build slice of 5
   `typed_input` stage, and the sentence about the tag in the doc comment of `workflow-engine/core/src/trust.rs` that ties the tag to the layout. The
   loader keeps the bytes it read for the run to use.
 - **Needs:** 7a2.
-- **Tests:** unit: a file with no `uses` stage hashes to the digest that the build before this step gives (fixed in the test); a used workflow's bytes and its prompt file change the hash; a workflow reached twice is one
+- **Tests:** unit: a file with no `uses` stage hashes to a digest fixed in the test from the layout of [Trust](workflows-spec.md#trust); a used workflow's bytes and its prompt file change the hash; a workflow reached twice is one
   frame, and two workflows of one name found in two places are two; the order of frames is by path in byte order; a change to a workflow no file reaches changes nothing; the
   summary lists a used workflow's `run` check whole; a shipped workflow that reaches a Library entry with a `run`
   check needs confirmation. Functional: a trusted file whose used workflow is edited asks again, and a `y` records the
@@ -1730,7 +1735,7 @@ build with the feature, and the release-binary test asserts the build slice of 5
   and then `running` again, and a log that lags by one mirror event; a gate in a grandchild; a stop during a child
   session, one asked by the id of the child and one during a wait; an owner killed while a grandchild runs, with each
   run settled and each session group swept; a reader that finds the lock held by the run at the top and does not settle
-  the child; checks of a parent and a child that share the hour, and a gate wait that does not count; 21 runs with child runs among them, which keep `stages/` for the newest 20, and a top run with 21 child runs that loses no record of its own tree.
+  the child; checks of a parent and a child that share the hour, and a gate wait that does not count; 21 runs with child runs among them, which keep `stages/` of the newest 20 trees, a tree removed whole, and a top run with 21 child runs that loses no record of its own tree.
 - **Demo:** a test stops a parent from the id of its child run and reads both runs `halted`.
 
 ### 7f: Resume and verify
@@ -1779,7 +1784,7 @@ build with the feature, and the release-binary test asserts the build slice of 5
   (`DesignView.test.tsx`, `edit-reducer.test.ts` and `build-graph.test.ts`).
 - **Needs:** 7g, 7h.
 - **Tests:** Playwright: add a Workflow stage, pick a workflow, fill and clear a `with` row and read the saved file, change
-  the kind and see the keys clear, open a Library entry and a project workflow from the node, and an `on_fail` choice that skips a body holding a Workflow stage that reaches a `human_input` stage. Real screenshots of the
+  the kind and see the keys clear, change it and answer no to the question and see the keys kept, open a Library entry and a project workflow from the node, and an `on_fail` choice that skips a body holding a Workflow stage that reaches a `human_input` stage. Real screenshots of the
   Designer and the node, light and dark, go in the pull request.
 - **Demo:** you can draw a Workflow stage in the canvas and read the YAML it writes.
 
@@ -1801,9 +1806,9 @@ build with the feature, and the release-binary test asserts the build slice of 5
   section and an example pair (`workflow-engine/examples/hello-reuse.yml`, `hello-review.yml` and a fake script), in the
   Markdown guide and in `tools/build-user-guide/html_workflow_edits.py`, and the reuse line of
   `docs/guides/your-first-workflow.md`. It updates `cli/README.md`, `workflow-engine/README.md` (the `BUILD_SLICE`
-  paragraph) and the slice 7 row of the reserved-keys table of `workflow-canvas/api/openapi.yaml`, adds the canvas guide
+  paragraph), adds the canvas guide
   screenshots, and removes the `preview-slice-7` feature and the stub setting, so the release-binary test asserts the
-  slice 7 build. It adds an `### Added` line to `CHANGELOG.md` under `[Unreleased]` that says reuse is supported.
+  slice 7 build. It adds an `### Added` line to `CHANGELOG.md` under `[Unreleased]` that says reuse is supported, and removes the design-docs line under `### Changed` if it is still there.
 - **Library rows:** the planned rows in `workflow-engine/adapters/src/shipped.rs`, `workflow-canvas/api/library.json` and
   the stub's `library.ts` are re-checked. The `waits` text of a row keeps only the capabilities the build lacks, such as the
   conditions and per-item stages of slice 12. A row turns ready only when its text checks clean.
