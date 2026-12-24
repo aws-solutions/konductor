@@ -1673,7 +1673,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Canvas:** a Workflow stage kind with a picker and one row for each param of the used workflow, a node in the graph
   with the used workflow's outcome and stage count and an Open action, a link from a `uses` stage to its child run in the
   Execution tab, and a line on a child run that names its parent.
-- **API rows:** `getWorkflow`, `openWorkflow`, `createWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys, the `used` map and the four
+- **API rows:** the workflow documents of `getWorkflow`, `openWorkflow` and `createWorkflow`, the `SaveResponse` of `saveWorkflow`
+  and the answer of `checkWorkflow` carry the keys, the `used` map and the four
   diagnostics. `getRun` carries `parent`, `child_run` and the reason `CHILD_FAILED`. `getRunEvents` carries `child_run`.
   `resumeRun` answers the reason `child_run`. `listRuns` leaves out child runs. `getStageOutput` answers 404
   `no_output` for a `uses` stage. `answerStage` answers 409 `gate_unverified` on a waiting `uses` stage, and it,

@@ -1567,8 +1567,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     `with` cases;
   - the `stage_fields` entry of `uses`, with `name` as for the other kinds, `uses` of type `name`, required, with the pattern `^(library/)?[a-z0-9][a-z0-9-]{0,63}$` and `max_length` 72, and `outcome`, and `with`
     left to the `used` view, sent only by a server whose build reads slice 7;
-  - a `used` map on every answer that carries a workflow document (`getWorkflow`, `openWorkflow`, `createWorkflow`,
-    `saveWorkflow`) and on `checkWorkflow`, beside the view and present when
+  - a `used` map on the workflow documents of `getWorkflow`, `openWorkflow` and `createWorkflow`, on the
+    `SaveResponse` of `saveWorkflow` and on the answer of `checkWorkflow`, beside the view and present when
     the file has errors, with one entry for each `uses` stage by its name: a `used` view,
     `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, or `null` when the server cannot
     read the used workflow or the stage has a `USES_` code, where `scope` is `project`, `user` or `shipped`, as a run's state names the place, each param
@@ -1579,8 +1579,9 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     events;
   - the reason `CHILD_FAILED` and the reason `child_run` of the `cannot_resume` answer;
   - the 404 `no_output` of `getStageOutput` for a `uses` stage, as for a gate;
-  - `scope` (`project` or `user`) on a workflow document, the place where the server found the root, and `project`
-    for a root with no file, which the Designer's picker reads;
+  - `scope`, a `WorkflowScope` (`project` or `user`), on the workflow documents of `getWorkflow`, `openWorkflow` and
+    `createWorkflow` and not on `SaveResponse`: the place where the server found the root, and `project` for a root with
+    no file, which the Designer's picker reads;
   - the place of a text that `checkWorkflow` checks: the place where the server found the root, and a project file
     for a root with no file (a request whose `name` is not the root stays 403 `read_only_workflow`, before any check);
   - `answerStage`, `sendStageInput` and `stopRun` taking a child run's id, and a child run counting as started by the
