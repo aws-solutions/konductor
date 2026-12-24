@@ -825,6 +825,7 @@ intent:
 stages:
   - name: write
     agent: k-developer
+    prompt: Write src/feature.py. On a later pass, read REVIEW.md first and fix what it lists.
     outputs: { code: src/feature.py }
   - name: review
     agent: k-quality-assurance
@@ -873,7 +874,8 @@ A stage with `on_fail` is a tail. A pass of the tail fails when the stage would 
 `RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`, `OUTPUT_MISSING`, `OUTPUT_UNCHANGED` and `CHECK_FAILED`. Each one
 says the agent's work missed the stage's own bar, which another pass can change. `SESSION_FAILED`, `TIMEOUT` and
 `STOPPED` halt the run at once with no repeat, as they do for any stage. So does a check that cannot start, such as a
-missing program, although its reason is `CHECK_FAILED`. A stage of a body that is not the tail halts the run when it is
+program that the runner does not find on the `PATH` before it starts it, although its reason is `CHECK_FAILED`.
+A stage of a body that is not the tail halts the run when it is
 blocked, whatever the reason.
 
 When the result and the output evidence of a tail pass, the runner runs every `done_when` check of the tail and does not
