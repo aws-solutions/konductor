@@ -1697,7 +1697,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | 7c   | engine         | State of a child run: the state of a run and of a `uses` stage, `child_run` on events         | 6 / 120 / 120              |
 | 7c2  | engine         | State of a child run: the lock, the folders kept                                              | 4 / 80 / 100               |
 | 7d   | engine         | Resume, verify and trust: the trust hash                                                      | 4 / 110 / 200              |
-| 7d2  | engine         | Resume, verify and trust: the summary and confirmation                                        | 4 / 100 / 220              |
+| 7d2  | engine         | Resume, verify and trust: the summary and confirmation                                        | 4 / 130 / 260              |
 | 7d3  | engine         | What a used workflow does: refusals at the start                                              | 3 / 80 / 120               |
 | 7e   | engine         | What a used workflow does: starting a child run                                               | 5 / 180 / 200              |
 | 7e2  | engine         | What a used workflow does: params, bytes and outcome                                          | 3 / 80 / 170               |
@@ -1953,10 +1953,13 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   store, then the user store, then the Library. The corpus test runs the cases of `corpus-uses` for the rules of 7a,
   7a1, 7a2, 7a3 and 7a4 against the stub loader, and skips the rest, each skip naming 7b3. For a folder case, the stub corpus
   test builds its resolver from the case's `project/`, `user/` and `library/` folders, with a test-only Library from
-  `library/`, finds `root.yml` as the project workflow `root`, and compares with `<case>/root.json`.
+  `library/`, finds `root.yml` as the project workflow `root`, and compares with `<case>/root.json`. As a guard until
+  7g6, the stub's `startRun` answers 422 `not_available` for a `uses` file at `STUB_BUILD` 7, as the real server does
+  until 7h3.
 - **Needs:** 7b.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders, with a folder case
-  whose cycle goes back to `root.yml`, which is `USES_CYCLE` in the stub loader too.
+  whose cycle goes back to `root.yml`, which is `USES_CYCLE` in the stub loader too, and the 422 `not_available` of the stub's `startRun` on a
+  `uses` file.
 - **Demo:** the stub refuses and accepts the same one-file and `USES_` cases as `flow check`.
 
 ### 7b3: The stub reads the used workflow
@@ -1986,11 +1989,13 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 ### 7c2: The lock and the folders of a tree
 
-- **Adds:** the lock that names the run at the top (a run is live when the lock names it or an ancestor of it), and the
+- **Adds:** the lock that names the run at the top (a reader that finds the lock held only reads a child run, and the
+  stop rules read the lock's run id as the run at the top), and the
   rule that keeps `stages/` for the newest 20 trees, with a tree as one entry and no removal at the start of a child
   run.
 - **Needs:** 7c.
-- **Tests:** a reader that finds the lock held by the run at the top and does not settle a fixture child run; 21 fixture
+- **Tests:** a reader that finds the lock held by the run at the top and does not settle a fixture child run; one that
+  finds it held by an unrelated run, which leaves the child run unsettled too; 21 fixture
   runs with child runs among them, which keep `stages/` of the newest 20 trees, a tree removed whole; and a start of a
   child run that removes nothing.
 - **Demo:** a test reads a fixture child run under a live lock of its parent as `running`.
@@ -2016,9 +2021,12 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 - **Adds:** the summary lines for each used workflow (its place, agents, `run` checks and `typed_input` stages), and
   the rule that a user or shipped workflow needs confirmation when a workflow it reaches has a `run` check or a
-  `typed_input` stage.
+  `typed_input` stage, and for a Run from the page the stage texts and outcomes of each reached workflow in the
+  question of `flow view`, within its 200 rows and 16 KiB.
 - **Needs:** 7d.
-- **Tests:** unit: the summary lists each used workflow's place and agents, a grandchild's included, and a used
+- **Tests:** unit: the question of a Run from the page for a root that reaches a project workflow, which shows that
+  workflow's stage prompt and `outcome` under its place and name, and one over 200 rows with the reached texts,
+  which is not asked; the summary lists each used workflow's place and agents, a grandchild's included, and a used
   workflow's `run` check whole; a shipped workflow that reaches a Library entry with a `run` check (a test-only
   shipped store) needs confirmation, and one that reaches a `typed_input` stage, which the summary lists; `flow trust`
   on a user workflow that reaches a `run` check, which writes a record, and on one that reaches only workflows with
@@ -2247,7 +2255,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 ### 7g6: The stub runs and acts on child runs
 
-- **Adds:** the stub run model: a `uses` stage that starts a child run, a repeat that starts another, a child that
+- **Adds:** the lift of 7b2's guard on the stub's `startRun`, the stub run model: a `uses` stage that starts a child run, a repeat that starts another, a child that
   waits, `stopRun`, `answerStage` and `sendStageInput` that take a child run's id, the 409 `gate_unverified` and
   `answer_open` false of a waiting `uses` stage, and the `cannot_resume` reason `child_run` ahead of `not_halted`.
 - **Needs:** 7g5.

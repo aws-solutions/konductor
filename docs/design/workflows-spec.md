@@ -1536,7 +1536,10 @@ child. Its `workflow_hash` and `scope` are those of its own file.
   - **Bytes.** The hash is taken from the bytes the load read, and the child runs take their workflow text and their prompt files from
     those bytes.
   - **Summary.** It lists each used workflow with its place and, for each, the agents, the `run` checks and the stages
-    with `typed_input` that it lists for the file itself.
+    with `typed_input` that it lists for the file itself. For a Run from the page, the question also shows the text of
+    each stage of each reached workflow, with its references left unfilled and its `outcome`, under that workflow's
+    place and name, because script in the page can write a workflow that the root then uses. Those rows count toward
+    the 200 rows and 16 KiB of D135.
   - **Confirmation.** A project workflow needs it, as it does with no `uses`. A user or shipped workflow needs it when it,
     or a workflow it reaches, has a `run` check or a `typed_input` stage, or when the repo carries tool configuration
     files.
