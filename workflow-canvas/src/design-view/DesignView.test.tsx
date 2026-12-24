@@ -41,6 +41,7 @@ import { BLANK_OUTCOME } from '../designer/core/outcome-text';
 import { NO_OUTCOME } from '../graph';
 import { DATA_IN_HINT } from '../canvas/port-hints';
 import { DesignView, type StageFieldsByKind } from './DesignView';
+import { bareInstructionNote } from './view-stage';
 import { FINDINGS_PER_PAGE, FINDINGS_SHOWN_MOST } from './findings';
 
 const settle = () => act(async () => {});
@@ -261,12 +262,12 @@ function stagesOf(text: string) {
     return [
       {
         name,
-        kind:
-          review !== undefined
-            ? 'human_review'
-            : input !== undefined
-              ? 'human_input'
-              : 'agent',
+        // A gate key with no value still names the kind, and gives no instruction.
+        kind: body.some((one) => /^ {4}human_review:/.test(one))
+          ? 'human_review'
+          : body.some((one) => /^ {4}human_input:/.test(one))
+            ? 'human_input'
+            : 'agent',
         agent: keyed('agent') ?? '',
         ...(review === undefined ? {} : { human_review: review }),
         ...(input === undefined ? {} : { human_input: input }),
@@ -3940,6 +3941,35 @@ describe('DesignView, gates in the file', () => {
 
     expect(instruction('human_input').value).toBe(
       'Which part should it touch?',
+    );
+  });
+
+  it('shows the instruction of a gate whose file has none as read-only, with why', async () => {
+    const bare: WorkflowDocument = {
+      ...GATES,
+      text: GATES_TEXT.replace(
+        'human_review: Look at the draft.',
+        'human_review:',
+      ),
+      view: {
+        ...GATES.view!,
+        stages: GATES.view!.stages.map((stage) =>
+          stage.name === 'approve'
+            ? { ...stage, human_review: undefined }
+            : stage,
+        ),
+      },
+    };
+    drawn({ document: bare, stageFields: GATE_FIELDS });
+    await settle();
+    await pick('approve');
+
+    const properties = panelOf('Properties');
+    expect(
+      within(properties).queryByRole('textbox', { name: 'human_review' }),
+    ).toBeNull();
+    expect(properties.textContent).toContain(
+      bareInstructionNote('human_review'),
     );
   });
 

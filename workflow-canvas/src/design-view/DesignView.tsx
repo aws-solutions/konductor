@@ -112,6 +112,7 @@ import {
 } from './findings';
 import {
   SAVABLE_KEYS,
+  bareInstructionNote,
   fieldValuesOf,
   markedStageOf,
   sourceStageOf,
@@ -904,10 +905,18 @@ export function DesignView({
   // editor; every other key is shown read-only, and a prompt it cannot read
   // is one of them. A save keeps each of their bytes, but nothing on the
   // page can change them yet.
+  // A gate whose file has no text under its key has no value to write over, so its instruction is read-only, with why.
+  const bareGate =
+    picked?.kind !== undefined && picked.instruction === undefined
+      ? picked.kind
+      : undefined;
   const readOnlyKeys = rules
     .map((rule) => rule.key)
     .filter(
-      (key) => !SAVABLE_KEYS.includes(key) || (key === 'prompt' && !promptRead),
+      (key) =>
+        !SAVABLE_KEYS.includes(key) ||
+        (key === 'prompt' && !promptRead) ||
+        key === bareGate,
     );
   const outputSourceBlocker = picked
     ? outputsBlocker(state, picked.id)
@@ -936,6 +945,9 @@ export function DesignView({
   const notes = {
     ...(renameNote === undefined ? {} : { name: renameNote }),
     ...(prompt?.kind === 'blocked' ? { prompt: prompt.reason } : {}),
+    ...(bareGate === undefined
+      ? {}
+      : { [bareGate]: bareInstructionNote(bareGate) }),
   };
   // The reasons that a kind is off for the picked stage. The writer is asked, so it is asked once for a draft.
   const kindRefusals = useMemo(
