@@ -16,7 +16,7 @@ import { checkWorkflowText as checkStubText } from './validator.ts';
 /** The stub's check, with its view typed as the client's: every file here has agent stages only, so each stage has its agent. */
 function checkWorkflowText(text: string, workflowName: string) {
   const result = checkStubText(text, workflowName);
-  return { ...result, view: result.view as WorkflowView | undefined };
+  return { ...result, view: result.view as WorkflowView | null };
 }
 
 const TEXT = [
