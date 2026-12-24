@@ -343,7 +343,7 @@ describe('useRunController, why a halted run stopped', () => {
     expect(result.current.lifecycle.detail).toBeUndefined();
   });
 
-  it('gives none for a run drawn against a later file', async () => {
+  it('gives none for a run drawn against the file saved now', async () => {
     const { events, result, started } = following(
       {
         start: vi.fn(() =>
