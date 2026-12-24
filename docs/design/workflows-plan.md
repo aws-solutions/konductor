@@ -1596,9 +1596,8 @@ and `with` report `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 7k raises the c
 and the canvas control reach a user in the same release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
 crate, and the adapters and CLI crates forward it. With the feature on, the build slice is 7 and the skipped slices are
 3b and 6, because no engine code or canvas control serves the keys of slice 6. If slice 6 ships first, the list holds 3b
-only, and 7a leaves it so. The stub has no build setting at the #736 head: its build is the constant `BUILD_SLICE` in
-  `workflow-canvas/stub-api/core/keys.ts`. 7b adds the setting `STUB_BUILD`, read only by its test harness, with the
-  name that `workflow-canvas/stub-api/build.ts` gave it in slices 4 and 5. Tests, demos and CI jobs of 7a to 7j
+only, and 7a leaves it so. The stub has no build setting: its build is the constant `BUILD_SLICE` in
+`workflow-canvas/stub-api/core/keys.ts`. 7b adds the test-only setting `STUB_BUILD`, read only by its test harness. Tests, demos and CI jobs of 7a to 7j
 build with the feature, and the release-binary test asserts the released slice (5, or 6 if slice 6 ships first) until 7k.
 
 **Step size.** Each step changes one layer: the engine (the core and adapters crates and the `flow` commands), the
@@ -1824,7 +1823,8 @@ for the number of rules or tests in its row.
   that halts is 7e2's, so the tests of 7e use passing children only. The refusal of
   7a stays on `flow run`, so the tests call the runner below it.
 - **Needs:** 7a3, 7c2, 7d2.
-- **Tests:** functional, on the fake harness: the `running` event of the `uses` stage carries the child's id; a child run
+- **Tests:** functional, on the fake harness: the `running` event of the `uses` stage carries the child's id; a child
+  session started with the parent's harness and goal; a child run
   records the `scope` and `workflow_hash` of the used workflow; a parent and a child that pass, with the `with` value and
   a pass-through param in the child's prompt; a grandchild that passes; a `with` reference to a parent param that has no
   value, which gives the child the empty string over its default; a used workflow edited during the run, and a prompt
@@ -1859,7 +1859,8 @@ for the number of rules or tests in its row.
   lines in a child stage; a parent `on_fail` over a child whose check could not start, which halts with no second child
   run; a session of a child run that times out, which gives `TIMEOUT` on the `uses` stage; a child run that runs past 30
   minutes in all on the fake clock, where the `uses` stage is not `TIMEOUT`; checks of a parent and a
-  child that share the hour.
+  child that share the hour; a child `human_review` rejected on the first child run and approved on the second, from
+  one script list under its child key.
 - **Demo:** a test repeats a child run twice under a parent loop.
 
 ### 7e4: Waiting
@@ -1950,7 +1951,8 @@ for the number of rules or tests in its row.
 
 - **Adds:** `scope` on a workflow document, the lift of 7a's refusal on the workflow routes, the `used`
   view and `stage_fields` entry from the core, `parent` and `child_run` in `getRun` and `getRunEvents`, the 404
-  `no_output` for a `uses` stage, a `listRuns` that does not list a child run, and the place of `checkWorkflow`.
+  `no_output` for a `uses` stage, a `listRuns` that does not list a child run, the place of `checkWorkflow`, and `GET /api/runs/{id}/workflow` of a child
+  run.
 - **Needs:** 7f, 7g2.
 - **Tests:** the cases of 7g2 against the real server, with their skips removed; the 404
   `no_output` of a `uses` stage; a `listRuns` that leaves out a child run; a `used` view that is `null` for a target the

@@ -1284,8 +1284,8 @@ run exits 1.
 
 A `uses` stage runs another workflow as one stage. The workflow it names is the **used workflow**, and its run is a
 **child run** of the run that holds the stage. A team writes a review once and calls it from each workflow that needs
-it (D144). A build that does not read slice 7 reports `NOT_SUPPORTED_BY_THIS_BUILD` for each key below, as
-[Reserved keys](#reserved-keys) says. A key only adds (D20),
+it (D144). A build whose key table lists a key below and that does not read slice 7 reports
+`NOT_SUPPORTED_BY_THIS_BUILD` for it, and a build whose table lacks `with` reports `UNKNOWN_KEY`, as [Keys](#keys) says. A key only adds (D20),
 and the canvas edits each key with a control in the same slice (D13). The keys carry the tag `7`, because they ship
 together.
 
@@ -1389,7 +1389,7 @@ stages:
   checked once.
 - **One `USES_` code for a stage.** A stage reports `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else
   `USES_TARGET_INVALID`. A stage with a `USES_` code counts 1 in the worst case, and the `with` key rule (a param of the used workflow, not
-  `goal`), the param rule above and the `human_input` and `human_review` reach rules are not checked for it. The shape, value and reference rules of `with` are checked. A chain A to B to C to D is clean, and A to B to C to D to E is `USES_TOO_DEEP` at the `uses` value of A's stage.
+  `goal`), the param rule above and the `human_input` and `human_review` reach rules are not checked for it. The shape, key-pattern, value and reference rules of `with` are checked. A chain A to B to C to D is clean, and A to B to C to D to E is `USES_TOO_DEEP` at the `uses` value of A's stage.
 - **Cycles and depth.** A `uses` stage whose used workflow reaches, through `uses`, a workflow on the chain that starts at
   the checked file (the checked file and the used workflow included) is `USES_CYCLE`, at its `uses` value, and reports no other `USES_` code. The
   used workflow is not checked further, and the stage counts 1 in the worst case. A workflow is told apart by its place
@@ -1439,7 +1439,7 @@ A repeat of a `uses` stage starts another child run from its first stage, and th
   ends. A waiting `uses` stage carries `answer_open` false and no form fields, and `answerStage` on it answers 409
   `gate_unverified`. A person answers a child's gate at the terminal prompt of `flow run`, which names the stage as `<stage>/<child stage>`, or through the canvas route, by the child run's id and its stage name.
   A `flow run` of a workflow whose used workflows hold a gate, with no terminal to ask at, exits 64 before it starts
-  anything, and the message names the first gate of a depth-first walk in file order with its path, as `<stage>/<gate>`. The fake harness is exempt, as for a gate.
+  anything, and the message names the first gate of a depth-first walk in file order with its path, as `<stage>/<gate>`, one part for each level, as the console names it. The fake harness is exempt, as for a gate.
 - **Refusals at the start.** Every refusal that a run makes before it starts a stage (an agent that is not installed, a
   tool configuration file that cannot be read, a prompt or a param over its limit) applies to every workflow the run
   reaches, with the params each child run would get, so no session is spent on a run that a later child would refuse.
@@ -1454,7 +1454,8 @@ A repeat of a `uses` stage starts another child run from its first stage, and th
   gate waits.
 - **Console and scripts.** The terminal shows a child's stage as `<stage>/<child stage>`, and each deeper level adds
   one more part. The fake harness takes the entry for that stage from the script under the same key, so two used
-  workflows with a stage of one name need two entries.
+  workflows with a stage of one name need two entries. A list entry under a child key is taken in the order the tree
+  reaches that stage, across child runs, for sessions and gates alike.
 
 ### State of a child run
 
@@ -1557,6 +1558,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     server that started the run at the top;
   - `listRuns` listing the runs of the root workflow that have no `parent`, so a child run is not listed and a client
     opens it through `child_run`;
+  - `GET /api/runs/{id}/workflow` of a child run serving the child's kept `workflow.yml`, with `changed` computed
+    against the child's own `workflow_hash`, by its `scope` and name;
   - every passage of the contract that states the rules below, amended to match: a stage is `passed` before the one that
     is `running`, `waiting` or `blocked`, a run is `waiting` while a stage waits, the replay of events into the state of
     `getRun`, the stop and dead-owner rules, `listRuns`, the `RunStage` rule that a waiting stage not of kind
