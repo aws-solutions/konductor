@@ -1379,7 +1379,8 @@ the release-binary test asserts slice 4 until 5n.
   the stage name with the fields of the route body or `defer: true`. Approve and reject without a loop.
 - **Needs:** 5a, 5c.
 - **Tests:** functional, on the fake harness and the fake clock: approve; reject with a halted run; a timeout; a stop
-  during the wait; an owner killed while waiting. Each asserts that no session started for the gate.
+  during the wait; an owner killed while waiting; a gate that waits most of an hour, then a check that still has the
+  whole shared hour. Each asserts that no session started for the gate.
 - **Demo:** a functional test with a fake script that approves passes a review stage.
 
 ### 5e: Answers and files
