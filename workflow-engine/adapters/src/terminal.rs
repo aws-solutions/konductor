@@ -157,12 +157,20 @@ fn discard_stdin() -> bool {
 #[cfg(unix)]
 fn drop_stdin_within(window: Duration) -> bool {
     clear_carry();
+    drop_within(rustix::stdio::stdin(), window)
+}
+
+/// [`drop_stdin_within`] on `fd`.
+#[cfg(unix)]
+fn drop_within<Fd: AsFd + Copy>(fd: Fd, window: Duration) -> bool {
     // shortcut: an unfinished line that is still being typed is flushed with no note, as the flush of the trust
     // question does it. Only a finished line or a Ctrl-D chunk is seen. Upgrade when a terminal API reports the line
     // buffer.
-    let waiting = rustix::io::ioctl_fionread(rustix::stdio::stdin()).is_ok_and(|count| count > 0);
-    let arrived = discard_input(rustix::stdio::stdin(), window);
-    waiting || arrived
+    // The reads come before any flush. A count and then a flush would drop, with no note, a line that the terminal
+    // hands over between the two, which a pty does a moment after the line is written.
+    let dropped = drain_input(fd, window);
+    flush_input(fd);
+    dropped
 }
 
 #[cfg(unix)]
@@ -826,7 +834,7 @@ mod tests {
         use std::time::{Duration, Instant};
         use workflow_core::ports::Reply;
 
-        use super::super::{flush_input, read_line_within, MAX_ANSWER};
+        use super::super::{drop_within, flush_input, read_line_within, MAX_ANSWER};
 
         /// A bound on the time a test may take, there only to end a hang. What the tests assert is the order of events.
         const HANG_GUARD: Duration = Duration::from_secs(10);
@@ -853,6 +861,25 @@ mod tests {
             );
             flush_input(&slave);
             assert!(!readable(&slave), "the flush dropped it");
+        }
+
+        /// A line typed just before the drop is counted, whenever the terminal hands it to the reader: the drop reads
+        /// what is there and what arrives before it flushes, so no finished line is flushed without a note. A pty hands
+        /// a written line over a moment later, which is the gap a count taken before a flush missed.
+        #[test]
+        fn a_line_typed_just_before_the_drop_is_always_counted() {
+            let (master, slave) = terminal();
+            for attempt in 0..50 {
+                rustix::io::write(&master, b"early\n").expect("type");
+                assert!(
+                    drop_within(&slave, Duration::from_millis(30)),
+                    "attempt {attempt}: the line was dropped with no note"
+                );
+                assert!(
+                    !readable(&slave),
+                    "attempt {attempt}: the line is still there"
+                );
+            }
         }
 
         /// A terminal in line mode, as the master that types into it and the slave that is read.
