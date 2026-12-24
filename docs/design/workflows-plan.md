@@ -84,10 +84,11 @@ Claude native files. Those exports are slice 14.
 | 7g4  | The stub runs and acts on child runs                                               | Answer a gate of a child run by its id on the stub                                                      | 7g3                                  |
 | 7h   | The real server's workflow routes                                                  | Read the `used` view of a `uses` stage from `flow view`                                                 | 7a4, 7g3                             |
 | 7h2  | The real server reads child runs                                                   | Read a child run from `flow view`                                                                       | 7e6, 7f, 7h                          |
-| 7h3  | The real server acts on child runs                                                 | Answer and stop a child run by its id from `flow view`                                                  | 7g4, 7h2                             |
+| 7h3  | The real server starts and resumes reuse runs                                      | Start a run of a workflow that uses another from `flow view`                                            | 7h2                                  |
+| 7h4  | The real server acts on child runs                                                 | Answer and stop a child run by its id from `flow view`                                                  | 7g4, 7h3                             |
 | 7i   | The Workflow stage in the Designer                                                 | Add a Workflow stage in the canvas                                                                      | 7g, 7h                               |
 | 7i2  | Loop choices, the graph node and Open                                              | Draw a loop over a Workflow stage and open its used workflow                                            | 7i                                   |
-| 7j   | The run view                                                                       | Follow a stage into its child run in the canvas                                                         | 7g, 7h3, 7i                          |
+| 7j   | The run view                                                                       | Follow a stage into its child run in the canvas                                                         | 7g, 7h4, 7i                          |
 | 7k   | The release build                                                                  | Run one workflow from a stage of another                                                                | 7e6, 7i2, 7j                         |
 | 7k2  | The release guides                                                                 | Read reuse in the user guide and the canvas guide                                                       | 7k                                   |
 | 8    | Layers and patches                                                                 | Change a shipped workflow without copying it                                                            | 7k                                   |
@@ -172,10 +173,11 @@ flowchart LR
     s7g3 --> s7g4["7g4"]
     s7a4 & s7g3 --> s7h["7h"]
     s7e6 & s7f & s7h --> s7h2["7h2"]
-    s7g4 & s7h2 --> s7h3["7h3"]
+    s7h2 --> s7h3["7h3"]
+    s7g4 & s7h3 --> s7h4["7h4"]
     s7g & s7h --> s7i["7i"]
     s7i --> s7i2["7i2"]
-    s7g & s7h3 & s7i --> s7j["7j"]
+    s7g & s7h4 & s7i --> s7j["7j"]
     s7e6 & s7i2 & s7j --> s7k["7k"]
     s7k --> s7k2["7k2"]
     s7k --> s8["8"]
@@ -254,10 +256,11 @@ flowchart LR
 | 7g4  | 7g3                                  | Runs and actions need the read side.                                                                                                                           |
 | 7h   | 7a4, 7g3                             | The workflow routes serve the `used` view that 7a5 builds and lift 7a4's refusal, as 7g3's stub cases show.                                                    |
 | 7h2  | 7e6, 7f, 7h                          | The server serves real child runs, which `flow run` starts from 7e6, and the runs that resume reads.                                                           |
-| 7h3  | 7g4, 7h2                             | Actions by a child run's id need the server to read child runs and the stub cases of 7g4.                                                                      |
+| 7h3  | 7h2                                  | Starting and resuming read the child runs that 7h2 serves.                                                                                                     |
+| 7h4  | 7g4, 7h3                             | Actions by a child run's id need the server to read child runs and the stub cases of 7g4.                                                                      |
 | 7i   | 7g, 7h                               | The Designer reads the `used` view that the server gives.                                                                                                      |
 | 7i2  | 7i                                   | The loop choices and the node read the stage that 7i adds.                                                                                                     |
-| 7j   | 7g, 7h3, 7i                          | The run view reads a child run from the real server and draws the node that 7i adds.                                                                           |
+| 7j   | 7g, 7h4, 7i                          | The run view reads a child run from the real server and draws the node that 7i adds.                                                                           |
 | 7k   | 7e6, 7i2, 7j                         | The constant moves once, when the engine and the canvas honor the keys (D13).                                                                                  |
 | 7k2  | 7k                                   | The guides describe the build that 7k releases, and ship in the same release.                                                                                  |
 | 11a  | 2, 3a                                | The port uses params, outputs and checks.                                                                                                                  |
@@ -1614,7 +1617,7 @@ the release-binary test asserts slice 4 until 5n.
 ## Slice 7: Reuse
 
 A stage can run another workflow as a child run. The rules are in the [spec](workflows-spec.md#reuse-slice-7). The
-slice has thirty-two steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
+slice has thirty-three steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
 and `with` report as the spec's [Keys](workflows-spec.md#keys) rule says until 7k raises the constant in the engine
 (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine key
 and the canvas control reach a user in the same release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
@@ -1666,7 +1669,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | 7g4  | stub           | Reuse canvas: the contract list, runs and actions by a child run's id, served by the stub     |
 | 7h   | server         | Reuse canvas: the contract list, the workflow routes, served by the real server                  |
 | 7h2  | server         | Reuse canvas: the contract list, the read side of child runs, served by the real server          |
-| 7h3  | server         | Reuse canvas: the contract list, `startRun` and actions by a child run's id, real server      |
+| 7h3  | server         | Reuse canvas: the contract list, `startRun` and `resumeRun`, real server                      |
+| 7h4  | server         | Reuse canvas: the contract list, actions by a child run's id, real server                     |
 | 7i   | canvas         | Reuse canvas: the Designer                                                                    |
 | 7i2  | canvas         | Reuse canvas: the loop choices and the graph                                                  |
 | 7j   | canvas         | Reuse canvas: the Execution tab                                                               |
@@ -2106,7 +2110,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Tests:** the stub suite, with cases for a run that starts a child run, a repeat that starts another child run, a
   waiting child answered by its id, typed input sent to a running child stage by its id, a stop by a child run's id and by a passed child's id (409 `not_running`), the 409 `gate_unverified` and `answer_open` false for a
   waiting `uses` stage, and the `child_run` reason of `cannot_resume` for a running child run's id, ahead of
-  `not_halted`. The cases for the real server are skipped against it, each skip naming 7h3.
+  `not_halted`. The cases for the real server are skipped against it, each skip naming 7h4.
 - **Demo:** `curl` on the stub answers a gate of a child run by its id.
 
 ### 7h: The real server's workflow routes
@@ -2143,23 +2147,30 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Demo:** on a run that `flow run` started, `curl` to the server of `flow view` shows a `uses` stage, its `child_run`
   and the child run.
 
-### 7h3: The real server acts on child runs
+### 7h3: The real server starts and resumes reuse runs
 
 - **Adds:** the resolver passed by `startRun` and `resumeRun`, so their check and their trust state read the reach,
-  the lift of 7a4's refusal on `startRun` and `resumeRun`, a child run counted as started by the server that started the run at the top, `stopRun`, `answerStage` and
-  `sendStageInput` by a child run's id, the 409 `gate_unverified` and `answer_open` false of a waiting `uses` stage, and
-  the 409 `cannot_resume` reason `child_run`.
-- **Needs:** 7g4, 7h2.
-- **Tests:** the cases of 7g4 against the real server, with their skips removed; a
-  child run that waits and is answered by its id; typed input sent to a child stage by its id; `answerStage` on a
-  waiting `uses` stage (409 `gate_unverified`); `getRun` of a parent while a child gate waits, where the `uses` stage and the run read `waiting`,
-  `answer_open` is false and `wait_ends_at` is the gate's; a stop by a child run's id; an answer by a child run's id to a server
-  that did not start the run at the top (403 `not_this_server`); a resume by a child run's id (409 `cannot_resume`), and an unknown id (404, not `child_run`); a used workflow broken between run and resume, where
-  `resumeRun` answers 422 `invalid_workflow` with its diagnostic; `startRun` of a trusted project workflow whose used
-  workflow was edited, which answers 409 `trust_required`, with `trusted` false from `getWorkflow`; `startRun` of a file
-  whose used workflow is broken, which answers 422 `invalid_workflow` with `USES_TARGET_INVALID`; `resumeRun` of a halted parent, which starts a child
-  run from its first stage, reads the used workflow again and is not `workflow_changed` after an edit to it; a stop by
-  the id of a passed child (409 `not_running`).
+  the lift of 7a4's refusal on `startRun` and `resumeRun`, and the 409 `cannot_resume` reason `child_run`.
+- **Needs:** 7h2.
+- **Tests:** a resume by a child run's id (409 `cannot_resume`), and an unknown id (404, not `child_run`); a used
+  workflow broken between run and resume, where `resumeRun` answers 422 `invalid_workflow` with its diagnostic;
+  `startRun` of a trusted project workflow whose used workflow was edited, which answers 409 `trust_required`, with
+  `trusted` false from `getWorkflow`; `startRun` of a file whose used workflow is broken, which answers 422
+  `invalid_workflow` with `USES_TARGET_INVALID`; `resumeRun` of a halted parent, which starts a child run from its first
+  stage, reads the used workflow again and is not `workflow_changed` after an edit to it.
+- **Demo:** `curl` starts a run of `ship-feature` on the server of `flow view`.
+
+### 7h4: The real server acts on child runs
+
+- **Adds:** a child run counted as started by the server that started the run at the top, `stopRun`, `answerStage` and
+  `sendStageInput` by a child run's id, and the 409 `gate_unverified` and `answer_open` false of a waiting `uses` stage.
+- **Needs:** 7g4, 7h3.
+- **Tests:** the cases of 7g4 against the real server, with their skips removed; a child run that waits and is answered
+  by its id; typed input sent to a child stage by its id; `answerStage` on a waiting `uses` stage (409
+  `gate_unverified`); `getRun` of a parent while a child gate waits, where the `uses` stage and the run read `waiting`,
+  `answer_open` is false and `wait_ends_at` is the gate's; a stop by a child run's id; an answer by a child run's id to
+  a server that did not start the run at the top (403 `not_this_server`); a stop by the id of a passed child (409
+  `not_running`).
 - **Demo:** `curl` answers a gate of a child run by its id on a run served by `flow view`.
 
 ### 7i: The Workflow stage in the Designer
@@ -2199,7 +2210,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Adds:** the link from a `uses` stage to its child run, the line on a child run that names its parent with a way back,
   the `waiting` text that sends a person to the child run, one plain sentence for `CHILD_FAILED`, the `detail` in place of the agent sentence for any other reason, and the end to end
   cases on the real server.
-- **Needs:** 7g, 7h3, 7i.
+- **Needs:** 7g, 7h4, 7i.
 - **Tests:** Playwright against the real server and the fake harness: run `ship-feature` and follow the link to the child
   run and back; a child that waits for an answer, answered in the child run; a child that fails and the parent's
   repeat; a `uses` stage with no loop blocked with `CHILD_FAILED`, which shows its sentence and its `detail`; a
