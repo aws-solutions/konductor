@@ -13,6 +13,8 @@ import {
   MAX_INTENT_CHARS,
   MAX_PARAM_CHARS,
   MAX_DONE_WHEN_IDS,
+  MAX_GATE_TEXT_CHARS,
+  MAX_QUESTIONS,
   MAX_LOOP_ITERATIONS,
   MAX_LOOP_SESSIONS,
   MAX_RUN_ARGV,
@@ -29,6 +31,7 @@ import {
   SUGGESTED_VERSION,
   VERSION_PATTERN,
 } from './contract.ts';
+import { gatePathProblem, hasRefusedChar } from './gate-paths.ts';
 import { Reporter, type Segment, type Span } from './diagnostics.ts';
 import {
   BUILD_SLICE,
@@ -52,6 +55,7 @@ import {
 import type {
   Check,
   CheckResult,
+  GateKind,
   Intent,
   LineRange,
   Param,
@@ -96,6 +100,20 @@ interface Context {
   build: Slice;
   // Each `on_fail` as read, checked once every stage is known.
   loops: LoopInfo[];
+  // The kind of each gate by the place of its stage, whether or not it is read without a report.
+  gates: Map<number, GateKind>;
+  // The paths that the stages declare as outputs, for the paths of the gates.
+  outputPaths: OutputPath[];
+}
+
+/** One declared output path of a stage, to be compared with the paths of the others once every stage is read. */
+interface OutputPath {
+  stage: number;
+  gate: boolean;
+  /** The path in lower case, which is how two paths are compared. */
+  lower: string;
+  path: Segment[];
+  span: Span;
 }
 
 /**
@@ -115,6 +133,8 @@ export function checkWorkflowText(
     source,
     build,
     loops: [],
+    gates: new Map(),
+    outputPaths: [],
   });
   const diagnostics = reporter.diagnostics();
   const errors = diagnostics.length;
@@ -799,6 +819,7 @@ function readStages(
   });
   checkReferences(read, declared.params, ctx);
   checkLoops(stageNamesOf(root), ctx);
+  checkGatePaths(ctx);
   return read.map(({ stage }) => stage);
 }
 
@@ -807,6 +828,8 @@ interface ReadStage {
   stage: Stage;
   index: number;
   prompt?: MapEntry;
+  /** The output names that a reference may use, when the stage's own `outputs` is not what they are read from. */
+  referable?: Set<string>;
 }
 
 function readStage(
@@ -827,13 +850,28 @@ function readStage(
   const nameEntry = entries.get('name');
   if (!nameEntry) reportMissing(item, path, 'name', ctx);
   const name = nameEntry && readStageName(nameEntry, path, used, ctx);
+  const gateKind = gateKindOf(entries);
+  if (gateKind === 'both') {
+    // Reported as ambiguous and read no further, but the stage still has its outputs for the references to them.
+    if (!name) return undefined;
+    const stage: Stage = {
+      name,
+      kind: 'human_review',
+      range: lineRangeOf(item, ctx.source),
+    };
+    return { stage, index, referable: wellFormedOutputNames(entries) };
+  }
+  if (gateKind)
+    return readGate(item, entries, path, index, name, gateKind, ctx);
   const agentEntry = entries.get('agent');
   const agent = agentEntry && readName(agentEntry, [...path, 'agent'], ctx);
   const prompts = readPrompts(entries, path, ctx);
   const outcomeEntry = entries.get('outcome');
   const outcome =
     outcomeEntry && readOutcome(outcomeEntry, [...path, 'outcome'], ctx);
-  const outputs = readOutputs(entries.get('outputs'), path, ctx);
+  const read = readOutputs(entries.get('outputs'), path, ctx);
+  const outputs = read.outputs;
+  noteOutputs(read, index, false, [...path, 'outputs'], ctx);
   const doneWhen = readDoneWhen(entries.get('done_when'), path, checkIds, ctx);
   const typedEntry = entries.get('typed_input');
   const typedInput =
@@ -891,6 +929,7 @@ function readLoop(
   path: Segment[],
   index: number,
   ctx: Context,
+  review = false,
 ): LoopKeys {
   const onFail = entries.get('on_fail');
   const maxEntry = entries.get('max_iterations');
@@ -909,9 +948,22 @@ function readLoop(
     exhaustedEntry &&
     readOnExhausted(exhaustedEntry, [...path, 'on_exhausted'], ctx);
   if (target === undefined) return {};
+  let exhaustedKept = exhausted;
+  // No limit lets a run go on after a person said no.
+  if (review && exhaustedEntry && exhausted === 'continue') {
+    const message = '`on_exhausted` of a `human_review` stage must be `halt`.';
+    const span = valueSpanOf(exhaustedEntry);
+    ctx.reporter.report(
+      'INVALID_VALUE',
+      [...path, 'on_exhausted'],
+      span,
+      message,
+    );
+    exhaustedKept = undefined;
+  }
   const clean =
     (maxEntry === undefined || max !== undefined) &&
-    (exhaustedEntry === undefined || exhausted !== undefined);
+    (exhaustedEntry === undefined || exhaustedKept !== undefined);
   ctx.loops.push({
     index,
     path: at,
@@ -922,7 +974,7 @@ function readLoop(
   return {
     on_fail: target,
     ...(max === undefined ? {} : { max_iterations: max }),
-    ...(exhausted === undefined ? {} : { on_exhausted: exhausted }),
+    ...(exhaustedKept === undefined ? {} : { on_exhausted: exhaustedKept }),
   };
 }
 
@@ -993,6 +1045,15 @@ function checkLoops(names: readonly (string | undefined)[], ctx: Context) {
       ctx.reporter.report('LOOP_OVERLAP', path, span, message);
       continue;
     }
+    // A repeat would ask the same questions again, so a body holds reviews and agent stages only.
+    const input = range(entry, tail).find(
+      (stage) => ctx.gates.get(stage) === 'human_input',
+    );
+    if (input !== undefined) {
+      const message = `The loop of \`${label(tail)}\` holds the \`human_input\` stage \`${label(input)}\`, and a loop body cannot hold one.`;
+      ctx.reporter.report('INVALID_VALUE', path, span, message);
+      continue;
+    }
     bodies.push(body);
   }
   checkLoopSessions(bodies, Math.min(names.length, MAX_STAGES), ctx);
@@ -1008,7 +1069,9 @@ function checkLoopSessions(
 ): void {
   const holder = (stage: number) =>
     bodies.find((body) => body.entry <= stage && stage <= body.tail);
-  const passes = (stage: number) => holder(stage)?.maxIterations ?? 1;
+  // A gate starts no session.
+  const passes = (stage: number) =>
+    ctx.gates.has(stage) ? 0 : (holder(stage)?.maxIterations ?? 1);
   let total = 0;
   let crossing: number | undefined;
   for (let stage = 0; stage < stages; stage++) {
@@ -1024,23 +1087,252 @@ function checkLoopSessions(
   ctx.reporter.report('LOOP_TOO_LONG', body.path, body.span, message);
 }
 
+/** The places from `from` to `to`, both included. */
+function range(from: number, to: number): number[] {
+  return Array.from({ length: to - from + 1 }, (_, i) => from + i);
+}
+
+/**
+ * The gate kind of a stage: the key that names it. A stage with `agent` is an
+ * agent stage whatever other kind keys it has, and two gate keys are only
+ * ambiguous.
+ */
+function gateKindOf(
+  entries: Map<string, MapEntry>,
+): GateKind | 'both' | undefined {
+  if (entries.has('agent')) return undefined;
+  const review = entries.has('human_review');
+  const input = entries.has('human_input');
+  if (review && input) return 'both';
+  if (review) return 'human_review';
+  return input ? 'human_input' : undefined;
+}
+
+/** The output names that are well formed, whether or not another entry of `outputs` is wrong. */
+function wellFormedOutputNames(entries: Map<string, MapEntry>): Set<string> {
+  const outputs = entries.get('outputs');
+  if (!outputs || !isMap(outputs.value)) return new Set();
+  return new Set(
+    entriesOf(outputs.value)
+      .map((e) => e.keyText)
+      .filter(isOutputName),
+  );
+}
+
+/** Records the paths that a stage declares, so a gate's path can be compared with the others once every stage is read. */
+function noteOutputs(
+  read: ReadOutputs,
+  stage: number,
+  gate: boolean,
+  outputsPath: Segment[],
+  ctx: Context,
+): void {
+  for (const [name, entry] of read.entries) {
+    const { value } = entry;
+    if (!isScalar(value) || typeof value.value !== 'string') continue;
+    if (!PATH_PATTERN.test(value.value)) continue;
+    ctx.outputPaths.push({
+      stage,
+      gate,
+      lower: value.value.toLowerCase(),
+      path: [...outputsPath, name],
+      span: valueSpanOf(entry),
+    });
+  }
+}
+
+/**
+ * A gate's path is a path of no other output of its stage and of no other
+ * stage. Two gates that share a path are reported at the later one, and a gate
+ * and an agent stage at the gate.
+ */
+function checkGatePaths(ctx: Context): void {
+  const paths = ctx.outputPaths;
+  paths.forEach((found, place) => {
+    if (!found.gate) return;
+    const clash = paths.some(
+      (other, otherPlace) =>
+        otherPlace !== place &&
+        other.lower === found.lower &&
+        (other.stage === found.stage
+          ? otherPlace < place
+          : !other.gate || other.stage < found.stage),
+    );
+    if (!clash) return;
+    const message =
+      'The output path of a gate is the output path of another stage or of another entry of this one.';
+    ctx.reporter.report('INVALID_VALUE', found.path, found.span, message);
+  });
+}
+
+/** The instruction of a gate: 1 to 2048 characters, and none that typed text cannot hold. */
+function readInstruction(
+  entry: MapEntry,
+  path: Segment[],
+  ctx: Context,
+): string | undefined {
+  const text = readString(entry, path, ctx);
+  if (text === undefined) return undefined;
+  const length = codePointLength(text);
+  if (length < 1 || length > MAX_GATE_TEXT_CHARS) {
+    const message = `\`${entry.keyText}\` must have 1 to ${MAX_GATE_TEXT_CHARS} characters.`;
+    ctx.reporter.report('INVALID_VALUE', path, valueSpanOf(entry), message);
+    return undefined;
+  }
+  if (hasRefusedChar(text)) {
+    const message = `\`${entry.keyText}\` holds a character that typed text cannot hold.`;
+    ctx.reporter.report('INVALID_VALUE', path, valueSpanOf(entry), message);
+    return undefined;
+  }
+  return text;
+}
+
+/** A stage that has `human_review` or `human_input`. */
+function readGate(
+  item: YAMLMap,
+  entries: Map<string, MapEntry>,
+  path: Segment[],
+  index: number,
+  name: string | undefined,
+  kind: GateKind,
+  ctx: Context,
+): ReadStage | undefined {
+  ctx.gates.set(index, kind);
+  const review = kind === 'human_review';
+  const instructionEntry = entries.get(kind);
+  const instruction =
+    instructionEntry && readInstruction(instructionEntry, [...path, kind], ctx);
+  const outcomeEntry = entries.get('outcome');
+  const outcome =
+    outcomeEntry && readOutcome(outcomeEntry, [...path, 'outcome'], ctx);
+  // A gate starts no session, so it takes no prompt, checks or typed input, and only a review takes loop keys.
+  for (const [key, entry] of entries) {
+    const loopKey =
+      key === 'on_fail' || key === 'max_iterations' || key === 'on_exhausted';
+    const allowed =
+      key === 'name' ||
+      key === 'outcome' ||
+      key === 'outputs' ||
+      isStageKind(key) ||
+      (loopKey && review);
+    if (allowed) continue;
+    const why = loopKey
+      ? 'an answer is not a failure, so a `human_input` stage has no loop keys'
+      : 'a gate starts no session';
+    const message = `\`${key}\` cannot be used in a \`${kind}\` stage: ${why}.`;
+    const span = valueSpanOf(entry);
+    ctx.reporter.report('INVALID_VALUE', [...path, key], span, message);
+  }
+  const outputs = readGateOutputs(
+    kind,
+    item,
+    entries.get('outputs'),
+    path,
+    index,
+    name,
+    ctx,
+  );
+  const loop = review ? readLoop(item, entries, path, index, ctx, true) : {};
+  if (!name) return undefined;
+  const stage: Stage = {
+    name,
+    kind,
+    [kind]: instruction ?? '',
+    ...(outcome === undefined ? {} : { outcome }),
+    ...(outputs === undefined ? {} : { outputs }),
+    ...loop,
+    range: lineRangeOf(item, ctx.source),
+  };
+  return { stage, index, referable: wellFormedOutputNames(entries) };
+}
+
+/**
+ * The `outputs` of a gate: the questions of a `human_input`, 1 to 8, or the one
+ * note file of a `human_review`. Each path is a file the runner writes a
+ * person's text to.
+ */
+function readGateOutputs(
+  kind: GateKind,
+  item: YAMLMap,
+  entry: MapEntry | undefined,
+  path: Segment[],
+  index: number,
+  name: string | undefined,
+  ctx: Context,
+): Record<string, string> | undefined {
+  if (!entry) {
+    if (kind === 'human_input') {
+      const suggestion = `outputs: { answer: ${name ?? 'answer'}.md }`;
+      reportMissing(item, path, 'outputs', ctx, suggestion);
+    }
+    return undefined;
+  }
+  const outputsPath = [...path, 'outputs'];
+  const read = readOutputs(entry, path, ctx);
+  if (!read.complete || !read.outputs) return undefined;
+  const limit = kind === 'human_input' ? MAX_QUESTIONS : 1;
+  if (kind === 'human_input' && read.entries.size === 0) {
+    const message = `\`outputs\` of a \`human_input\` stage needs 1 to ${MAX_QUESTIONS} entries.`;
+    ctx.reporter.report(
+      'INVALID_VALUE',
+      outputsPath,
+      valueSpanOf(entry),
+      message,
+    );
+    return undefined;
+  }
+  if (read.entries.size > limit) {
+    const over = [...read.entries.entries()][limit];
+    if (!over) return undefined;
+    const message =
+      kind === 'human_input'
+        ? `A \`human_input\` stage asks at most ${MAX_QUESTIONS} questions.`
+        : 'A `human_review` stage has at most one output, the note file.';
+    const [overName, overEntry] = over;
+    const at = [...outputsPath, overName];
+    ctx.reporter.report('INVALID_VALUE', at, valueSpanOf(overEntry), message);
+    return undefined;
+  }
+  let clean = true;
+  for (const [outputName, found] of read.entries) {
+    const file = read.outputs[outputName];
+    const problem = file === undefined ? undefined : gatePathProblem(file);
+    if (problem === undefined) continue;
+    const message = `The output path ${quoteValue(file ?? '')} ${problem}.`;
+    const at = [...outputsPath, outputName];
+    ctx.reporter.report('INVALID_VALUE', at, valueSpanOf(found), message);
+    clean = false;
+  }
+  if (!clean) return undefined;
+  noteOutputs(read, index, true, outputsPath, ctx);
+  return read.outputs;
+}
+
+/** `outputs` as read: the paths by name, whether every entry was clean, and the entries themselves. */
+interface ReadOutputs {
+  outputs?: Record<string, string>;
+  complete: boolean;
+  entries: Map<string, MapEntry>;
+}
+
 // `outputs` maps an output name to a file the stage must leave behind. The
 // name is checked at its key and the path by the path rules.
 function readOutputs(
   entry: MapEntry | undefined,
   path: Segment[],
   ctx: Context,
-): Record<string, string> | undefined {
-  if (!entry) return undefined;
+): ReadOutputs {
+  if (!entry) return { complete: true, entries: new Map() };
   const outputsPath = [...path, 'outputs'];
   if (!isMap(entry.value)) {
     const message = '`outputs` must be a mapping of names to paths.';
     const span = valueSpanOf(entry);
     ctx.reporter.report('WRONG_TYPE', outputsPath, span, message);
-    return undefined;
+    return { complete: false, entries: new Map() };
   }
   const entries = readEntries(entry.value, outputsPath, OUTPUT_KEYS, ctx);
   const outputs: Record<string, string> = {};
+  let complete = true;
   for (const [name, found] of entries) {
     if (!isOutputName(name)) {
       const message = `The output name ${quoteValue(name)} ${OUTPUT_NAME_RULE}.`;
@@ -1051,12 +1343,14 @@ function readOutputs(
         span,
         message,
       );
+      complete = false;
       continue;
     }
     const file = readPath(found, [...outputsPath, name], ctx, quoteValue(name));
     if (file !== undefined) outputs[name] = file;
+    else complete = false;
   }
-  return outputs;
+  return { outputs, complete, entries };
 }
 
 // `done_when` lists the check ids that must pass before the stage does. An id
@@ -1232,8 +1526,11 @@ function checkReferences(
 ): void {
   const outputsBefore = new Map<string, Set<string>>();
   const stagesAhead = new Set(read.map(({ stage }) => stage.name));
-  for (const { stage, index, prompt } of read) {
-    outputsBefore.set(stage.name, new Set(Object.keys(stage.outputs ?? {})));
+  for (const { stage, index, prompt, referable } of read) {
+    outputsBefore.set(
+      stage.name,
+      referable ?? new Set(Object.keys(stage.outputs ?? {})),
+    );
     stagesAhead.delete(stage.name);
     if (!prompt) continue;
     const text = isScalar(prompt.value) ? prompt.value.value : undefined;

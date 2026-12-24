@@ -89,3 +89,40 @@ describe('the loop corpus at slice 4', () => {
     expect(comparable(checkWorkflowText(text, name, '4'))).toEqual(expected);
   });
 });
+
+// The gate cases, which the Rust loader checks when it is built with the gate keys. The stub reads them as a build of
+// slice 5.
+const GATE_DIR = fileURLToPath(
+  new URL('../../api/corpus-gates/', import.meta.url),
+);
+const gateCases = readdirSync(GATE_DIR)
+  .filter((file) => file.endsWith('.yml'))
+  .map((file) => file.slice(0, -'.yml'.length))
+  .sort();
+
+describe('the gate corpus at slice 5', () => {
+  it('has a .json for each .yml and no other .json', () => {
+    const json = readdirSync(GATE_DIR)
+      .filter((file) => file.endsWith('.json'))
+      .map((file) => file.slice(0, -'.json'.length))
+      .sort();
+    expect(gateCases.length).toBeGreaterThan(0);
+    expect(json).toEqual(gateCases);
+  });
+
+  it.each(gateCases)('gives the expected result for %s', (name) => {
+    const text = readFileSync(`${GATE_DIR}${name}.yml`, 'utf8');
+    const expected = JSON.parse(
+      readFileSync(`${GATE_DIR}${name}.json`, 'utf8'),
+    );
+    expect(comparable(checkWorkflowText(text, name, '5'))).toEqual(expected);
+  });
+
+  it('is not read by a build of slice 4, which names the gate keys', () => {
+    const text = readFileSync(`${GATE_DIR}gate-valid.yml`, 'utf8');
+    const result = checkWorkflowText(text, 'gate-valid', '4');
+    expect(result.diagnostics.map((d) => d.code)).toContain(
+      'NOT_SUPPORTED_BY_THIS_BUILD',
+    );
+  });
+});

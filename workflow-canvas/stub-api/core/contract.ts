@@ -29,6 +29,10 @@ export const MAX_DONE_WHEN_IDS = 64;
 export const MAX_INTENT_CHARS = 300;
 export const MAX_PROMPT_CHARS = 32_768;
 export const MAX_STAGES = 40;
+/** The most characters (code points) in the instruction of a gate. */
+export const MAX_GATE_TEXT_CHARS = 2048;
+/** The most questions, which are the entries of `outputs`, that a `human_input` stage asks. */
+export const MAX_QUESTIONS = 8;
 /** The fewest and the most passes of a loop, and the passes a loop takes when the file sets none. */
 export const MIN_LOOP_ITERATIONS = 2;
 export const MAX_LOOP_ITERATIONS = 20;

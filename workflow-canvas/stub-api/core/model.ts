@@ -75,6 +75,9 @@ export interface Intent {
 /** The key that names the kind of a stage. This build knows one. */
 export type StageKind = 'agent';
 
+/** The kind of a stage that waits for a person: the key that names it. */
+export type GateKind = 'human_review' | 'human_input';
+
 /** The lines of the text that a stage takes up, counted from 1, both included. */
 export interface LineRange {
   line: number;
@@ -83,8 +86,12 @@ export interface LineRange {
 
 export interface Stage {
   name: string;
-  kind: StageKind;
-  agent: string;
+  kind: StageKind | GateKind;
+  /** Left out for a gate, which starts no session. */
+  agent?: string;
+  /** The instruction of a gate, under the key that names its kind. */
+  human_review?: string;
+  human_input?: string;
   prompt?: string;
   prompt_file?: string;
   /** One line saying what this stage should produce. */
