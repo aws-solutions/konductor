@@ -1209,7 +1209,8 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
   `halt` and with `continue`, two state writes for a repeat, a per-pass prompt built at run time, an output baseline
   before every pass, every `done_when` check of the tail run once the result and outputs pass, the reason precedence for
   mixed check ends, the change to the dead-owner sweep in `end_abandoned` (with no stage running, the next `pending`
-  stage is blocked unless a stage is `blocked` with a reason other than `LOOP_EXHAUSTED`; a test covers an exhausted `continue` loop followed by a
+  stage is blocked unless a stage is `blocked` with a reason other than `LOOP_EXHAUSTED`, and a run with a `blocked`
+  stage never reads as `passed`; a test covers an exhausted `continue` loop followed by a
   later loop), the tail gate that runs every check (`gate_stage` in `core/src/checks.rs` returns the failed check
   ids and whether a check could not start), the reason `LoopExhausted` with the code `LOOP_EXHAUSTED` in
   `core/src/result.rs`, a check that ran and failed set back to `deferred`, and fake harness scripts where a stage entry
@@ -1219,7 +1220,8 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
 - **Tests:** functional, on the fake harness: a loop that passes on its second pass; a loop that is exhausted with
   `halt` and with `continue`; `SESSION_FAILED`, `TIMEOUT` and `STOPPED` that never repeat; a stop between a failed tail
   and the entry; a tail with one check that fails and one that cannot start; a run whose owner is killed on each side of
-  the state write; a resume from inside a body, with the kept pass recorded in `passes` when the body repeats; unchanged
+  the state write; an owner killed after an exhausted `continue` tail, with the run `halted` and not `passed`; a resume
+  from inside a body, with the kept pass recorded in `passes` when the body repeats; unchanged
   outputs on a repeat; and the one hour of checks across passes. Every functional test asserts that the session count is
   at most the worst case of the file.
 - **Demo:** in a build with `preview-slice-4`, `flow run` on a write and review recipe with a fake script whose review
@@ -1587,6 +1589,10 @@ A step is done when all of these hold:
 - Docs and an example file ship in the same change.
 - Contract tests pass: `npm run api:lint`, the drift test, and the stub test suite against the real server once 1g
   exists. The #327 CI job runs the HTTP suite; `scripts/e2e-real.sh` joins it with #356 (D94).
+
+A slice whose steps build behind a preview cargo feature, as slice 4 does from 4a to 4e, meets the first, third and
+fifth of these, and the rules above on canvas controls and on docs, in its last step: that step moves the build slice
+constant, and only then do the controls, the docs and the example reach a user. Each earlier step meets the rest.
 
 ## Open questions
 
