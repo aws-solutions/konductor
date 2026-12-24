@@ -1386,7 +1386,7 @@ stages:
   checked once.
 - **One `USES_` code for a stage.** A stage reports `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else
   `USES_TARGET_INVALID`. A stage with a `USES_` code counts 1 in the worst case, and the `with` key rule (a param of the used workflow, not
-  `goal`), the param rule above and the `human_input` and `human_review` reach rules are not checked for it. The shape, value and reference rules of `with` still are. A chain A to B to C to D is clean, and A to B to C to D to E is `USES_TOO_DEEP` at the `uses` value of A's stage.
+  `goal`), the param rule above and the `human_input` and `human_review` reach rules are not checked for it. The shape, value and reference rules of `with` are checked. A chain A to B to C to D is clean, and A to B to C to D to E is `USES_TOO_DEEP` at the `uses` value of A's stage.
 - **Cycles and depth.** A `uses` stage whose used workflow reaches, through `uses`, a workflow already on the chain from
   the file that is checked (that file and the used workflow included) is `USES_CYCLE`, at its `uses` value, and reports no other `USES_` code. The
   used workflow is not checked further, and the stage counts 1 in the worst case. A workflow is told apart by its place
@@ -1590,7 +1590,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
 | `USES_TARGET_INVALID` | diagnostic   | The used workflow has an error diagnostic                                       |
 | `USES_CYCLE`          | diagnostic   | A chain of `uses` from the checked file returns to a workflow on it      |
 | `USES_TOO_DEEP`       | diagnostic   | A chain of `uses` has more than 3 levels below the checked file |
-| `CHILD_FAILED`        | stage reason | The child run halted, no blocked stage of it has a reason that halts at once, and the first blocked stage in file order has a reason that a loop repeats, or `LOOP_EXHAUSTED` |
+| `CHILD_FAILED`        | stage reason | The child run halted, no blocked stage of it has a reason that halts at once, and the first blocked stage in file order has a reason that a loop repeats, or `LOOP_EXHAUSTED` (a grandchild's `CHILD_FAILED` included) |
 
 Reuse adds no exit code. A halted run, a child run's failure included, exits 1.
 

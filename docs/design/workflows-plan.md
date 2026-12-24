@@ -66,7 +66,7 @@ Claude native files. Those exports are slice 14.
 | 7c2  | The lock and the folders of a tree                                                 | Read a child run as live under its parent's lock                                                        | 7c                                   |
 | 7d   | Trust for reached workflows                                                        | See the used workflow in the trust summary                                                              | 7a2                                  |
 | 7d2  | Refusals over the reach                                                            | Refuse a run at the start for a problem in a used workflow                                              | 7a3, 7d                              |
-| 7e   | The runner starts a child run                                                      | Run a workflow that uses another on the fake harness                                                    | 7a3, 7c2, 7d2                        |
+| 7e   | The runner starts a child run                                                      | Read a parent and a passing child run from a test on the fake harness                                   | 7a3, 7c2, 7d2                        |
 | 7e2  | How a child run ends                                                               | Read why a child run halted on the parent's stage                                                       | 7e                                   |
 | 7e3  | Repeats and the time limits                                                        | Repeat a child run under a parent loop                                                                  | 7e2                                  |
 | 7e4  | Waiting                                                                            | Read a parent as waiting while its child's gate waits                                                   | 7e3                                  |
@@ -230,7 +230,7 @@ flowchart LR
 | 7g   | 7b, 7c                               | The contract and the stub carry what the checks and the state add.                                                                                             |
 | 7g2  | 7g                                   | The stub serves the fields that the contract defines.                                                                                                          |
 | 7g3  | 7g2                                  | Runs and actions need the read side.                                                                                                                           |
-| 7h   | 7f, 7g2                              | The server serves the runs and the contract.                                                                                                                   |
+| 7h   | 7f, 7g2                              | The server serves the child runs that resume and verify read, and the stub cases of 7g2.                                                                       |
 | 7h2  | 7g3, 7h                              | Actions by a child run's id need the server to read child runs and the stub cases of 7g3.                                                                      |
 | 7i   | 7g, 7h                               | The Designer reads the `used` view that the server gives.                                                                                                      |
 | 7i2  | 7i                                   | The loop choices and the node read the stage that 7i adds.                                                                                                     |
@@ -1795,7 +1795,8 @@ for the number of rules or tests in its row.
   summary lists a used workflow's `run` check whole; a shipped workflow that reaches a Library entry with a `run`
   check (a test-only shipped store) needs confirmation, and one that reaches a `typed_input` stage, which the summary lists; `flow trust` on a user
   workflow that reaches a `run` check, which writes a record, and on one that reaches only workflows with neither, which
-  prints that no trust is needed, exits 0 and writes no record. Functional: a trusted file whose used workflow is edited asks again, and a `y` records the
+  prints that no trust is needed, exits 0 and writes no record; `flow check --json` of a file with a `uses` stage,
+  whose `trust_hash` covers the whole set and changes when a used workflow's bytes change. Functional: a trusted file whose used workflow is edited asks again, and a `y` records the
   hash of the whole set.
 - **Demo:** `flow trust ship-feature` lists `review-code` and its agent.
 
@@ -1837,8 +1838,8 @@ for the number of rules or tests in its row.
   `STOPPED` is in 7e5), and the `detail` line of each; a grandchild whose check cannot start, which halts the parent
   with no repeat; a child with an exhausted `continue` tail and a later stage blocked with `SESSION_FAILED`, which gives
   `SESSION_FAILED` and no repeat; a grandchild that fails, which gives `CHILD_FAILED` on the child's `uses` stage and
-  again on the parent's; a declared output that the child did not leave (`OUTPUT_MISSING`) and a `done_when` check that
-  fails (`CHECK_FAILED`) on the `uses` stage; a reserve that fails, which blocks the stage with no `running` write and
+  again on the parent's; a declared output that the child did not leave (`OUTPUT_MISSING`), one it left as it was
+  (`OUTPUT_UNCHANGED`) and a `done_when` check that fails (`CHECK_FAILED`) on the `uses` stage; a reserve that fails, which blocks the stage with no `running` write and
   keeps the earlier `child_run`; a `workflow.yml` or `params.json` write that fails after the reserve, which discards the
   folder and keeps the id, each with the `detail` `Child <name> could not be started.`
 - **Demo:** a test halts a child run and reads `CHILD_FAILED` and its `detail` on the parent's stage.
@@ -1883,7 +1884,7 @@ for the number of rules or tests in its row.
   on `flow run`, with the exit 64 for a reached gate and no terminal, and the matching lines of `cli/README.md` and
   `workflow-engine/README.md`.
 - **Needs:** 7e5.
-- **Tests:** functional: the console names; a gate in a child answered at the terminal prompt of `flow run`, which names
+- **Tests:** functional: the console names, a grandchild's as `a/b/c`; a gate in a child answered at the terminal prompt of `flow run`, which names
   it `<stage>/<child stage>`, and the child going on; a run whose child halts, which exits 1; a `flow run` with no terminal and gates in two children, which
   exits 64 with the path of the first in a depth-first walk, and on the fake harness the same file runs with no exit 64.
 - **Demo:** in a build with `preview-slice-7`, `flow run ship-feature` runs the used workflow.
@@ -1907,22 +1908,22 @@ for the number of rules or tests in its row.
   `cannot_resume`, and the 404 `no_output` of a `uses` stage. The `used` view is
   `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, with `params` leaving out `goal`, and the `stage_fields` entry of `uses` has `name`, `uses` of type
   `name`, required, with the pattern of the spec and `max_length` 72, and `outcome`, with `with` left to the `used` view,
-  sent only when the build reads slice 7. `STAGE_REASONS` and the stage kinds of `workflow-canvas/stub-api/core/model.ts` gain `CHILD_FAILED` and `uses`, which
-  the drift test compares with the contract. The canvas case of `workflow-canvas/src/api/workflow-extras.test.ts` that uses
+  sent only when the build reads slice 7. The canvas case of `workflow-canvas/src/api/workflow-extras.test.ts` that uses
   `uses` as an unknown kind moves to `run`.
 - **Needs:** 7b, 7c.
-- **Tests:** `npm run api:lint` and the drift test, with schema cases for each field and code above, `stages[].uses` as a key-table row and no reserved row 7, a waiting `uses` stage with no `instruction`, and an older
+- **Tests:** `npm run api:lint`, with schema cases for each field and code above, `stages[].uses` as a key-table row and no reserved row 7, a waiting `uses` stage with no `instruction`, and an older
   reader that treats a run with `CHILD_FAILED` as unreadable.
 - **Demo:** the contract validates a fixture run with a `child_run` and a fixture child run.
 
 ### 7g2: The stub reads child runs
 
-- **Adds:** in the stub, the place rule of `checkWorkflow` (the root's place, the project-first lookup for another
+- **Adds:** in the stub, `CHILD_FAILED` and the kind `uses` in `STAGE_REASONS` and the stage kinds of
+  `workflow-canvas/stub-api/core/model.ts`, which the drift test compares with the contract, the place rule of `checkWorkflow` (the root's place, the project-first lookup for another
   `name`, a project file for a root with no file), `scope` on a workflow document, the `used` view, the `stage_fields` entry of `uses` at build 7,
   `parent` and `child_run` on fixture runs read through `getRun` and `getRunEvents`, a `listRuns` that leaves out child
   runs, and the 404 `no_output` of a `uses` stage.
 - **Needs:** 7g.
-- **Tests:** the stub suite, with one case for each: each place rule of `checkWorkflow`, `scope` on a project and a user root, a `used` view with each field
+- **Tests:** the drift test and the stub suite, with one case for each: each place rule of `checkWorkflow`, `scope` on a project and a user root, a `used` view with each field
   and one that is `null`, the `stage_fields` entry of `uses`, a fixture run whose `uses` stage has a `child_run` and the
   child run itself, a `listRuns` that leaves out a child run, and the 404 `no_output`. The cases for the real server are
   skipped against it, each skip naming 7h.
