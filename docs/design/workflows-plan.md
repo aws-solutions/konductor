@@ -1149,10 +1149,10 @@ A failed stage can send the run back to an earlier stage, with a limit. The rule
 engine (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The
 engine key and the canvas control reach a user in the same release (D13). 4a adds a cargo feature, `preview-slice-4`, to
 the core crate. The adapters crate and the CLI crate forward it. With the feature on, the build slice is 4 and 3b stays
-skipped. The stub takes the same setting from the environment variable `KONDUCTOR_BUILD_SLICE`, read only by its test
-harness. Tests, demos and CI jobs of 4a to 4e build with the feature, and no release build enables it. A test on the
-release binary, run in CI before 4f, asserts that its build slice is 3a. 4a rewrites the doc comment of `check_text`
-that says no later slice can be checked.
+skipped. The stub takes the same setting from the environment variable `KONDUCTOR_BUILD_SLICE`, which only the test
+harnesses set: the stub suite, and from 4e the stub that Playwright starts. Tests, demos and CI jobs of 4a to 4e build
+with the feature, and no release build enables it. A test on the release binary, run in CI before 4f, asserts that its
+build slice is 3a. 4a rewrites the doc comment of `check_text` that says no later slice can be checked.
 
 Both files order slice 3b before 4, so raising the constant to 4 would also honor the 3b keys, which no engine or canvas
 control serves. 4a adds a list of slices that a build skips, holding 3b, to both files. A key is honored when its slice
@@ -1234,7 +1234,7 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
   `loop_repeat`, the reason `LOOP_EXHAUSTED` and the `getStageOutput` parameter with its 400 for a bad `iteration` and the `stageOutputIteration` capability, and
   the same on the real server, whose served events take the `detail` and the outputs of their own pass (by stage and
   `iteration`), not those of the stage's latest pass. The `diagnostics` example in `openapi.yaml` that uses `on_fail` moves to a key that stays
-  unsupported. The stub reads `KONDUCTOR_BUILD_SLICE` in its test harness only, and its tests check the loop corpus
+  unsupported. The stub suite sets `KONDUCTOR_BUILD_SLICE` for the stub, and its tests check the loop corpus
   folder, which the Rust loader checks from 4a. The stub renders no stage prompt, so only the real server refuses a
   prompt over 94208 bytes in a body.
 - **Needs:** 4a for the contract and the stub, and 4b and 4c for the real server.
