@@ -2007,6 +2007,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   twice is one frame, and two workflows of one name found in two places are two; the order of frames is by path in
   byte order, and a file with a prompt file, a used workflow and a tool configuration file hashes its frames as `w`,
   `p`, `u`, `q`, `c`, with a digest fixed in the test; a change to a workflow no file reaches changes nothing; a
+  test-only shipped store whose text changes, which changes the hash of a file that reaches it; a
   grandchild's bytes and its prompt file change the hash; `flow check --json` of a file with a `uses` stage, whose
   `trust_hash` covers the whole set and changes when a used workflow's bytes change.
 - **Demo:** `flow check --json ship-feature` prints a `trust_hash` that changes when `review-code` is edited.
@@ -2355,7 +2356,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   the Workflow kind in the tray, and `workflow-canvas/test-support/field-rules-contract.test.ts` and
   `workflow-canvas/test-support/workflow-extras-contract.test.ts` read `uses` as a kind the page draws.
 - **Needs:** 7g, 7h, 7i.
-- **Tests:** Playwright: add a Workflow stage, pick a workflow and read the saved file; pick a Library entry and read
+- **Tests:** Playwright: a Workflow stage with the outputs, `done_when` and loop controls of an Agent stage; a change from Agent to
+  Workflow that keeps `outputs`, `done_when` and the loop keys, and one to a gate kind that clears them; add a Workflow stage, pick a workflow and read the saved file; pick a Library entry and read
   `uses: library/<name>` in the saved file; change the kind and see the keys clear, and answer no to the question and
   see the keys kept; a picker that leaves out the root itself for a project root, and project entries and the root
   itself for a root in the user place, a user workflow that a project file of the same name hides, which it does not

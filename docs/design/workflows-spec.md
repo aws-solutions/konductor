@@ -576,7 +576,7 @@ A project workflow runs only after the user confirms it, once per workflow (D14)
 trust, unless the repo carries tool configuration files (see below) or the workflow, or a workflow it reaches through `uses`, has a `run` check or a stage with `typed_input: true`. A workflow with
 at least one `run` check needs confirmation in every scope, shipped included, because the check starts a program of the
 repo with the user's rights. The summary lists each argv whole, never cut, and the hash covers the commands (D109, D121). Other content that
-comes from the Konductor binary is not a trust question. Content written by a model or taken from a repository is not
+comes from the Konductor binary is not a trust question, except a shipped workflow that a `uses` stage reaches. Content written by a model or taken from a repository is not
 trusted until the user confirms it. No setting turns trust off.
 
 **What the trust hash covers.** The trust hash is a SHA-256 over the bytes of the workflow file, the bytes of every
@@ -1540,7 +1540,8 @@ child. Its `workflow_hash` and `scope` are those of its own file.
   - **Confirmation.** A project workflow needs it, as it does with no `uses`. A user or shipped workflow needs it when it,
     or a workflow it reaches, has a `run` check or a `typed_input` stage, or when the repo carries tool configuration
     files.
-  - **Change.** A change to a used workflow changes the hash of every workflow that reaches it, and a change to a workflow
+  - **Change.** An upgrade that changes a shipped workflow that a file reaches changes that file's hash, so it is
+    confirmed again. A change to a used workflow changes the hash of every workflow that reaches it, and a change to a workflow
     that no file reaches changes nothing.
 
 ### Reuse canvas
@@ -1553,7 +1554,9 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   and a root in the user place reaches it by its name written in the YAML), writes `library/<name>` for a Library entry, and shows the used workflow's
   outcome, its stage count and its params. A param of the used workflow other than `goal` has a row for its `with` value, and a param the
   parent also declares says that it passes through. A row left empty writes no entry, and a stage with no entry writes no `with`.
-  Changing the kind asks first, as for a gate, and clears the keys that the chosen kind does not take. The `on_fail` choice offers no
+  Changing the kind asks first, as for a gate, and clears the keys that the chosen kind does not take. A Workflow stage
+  shows the outputs, `done_when` and loop controls of an Agent stage, so a change between Agent and Workflow keeps
+  `outputs`, `done_when` and the loop keys, and a change to or from a gate kind clears them as for a gate. The `on_fail` choice offers no
   target whose body holds a Workflow stage that reaches a `human_input` stage, and `on_exhausted` offers `halt` alone
   for a Workflow stage that reaches a `human_review` stage. After a pick, the Designer reads the stage's entry of the
   `used` map, which the check gives even while the file has errors: a workflow with `asks_input` picked for a stage in a

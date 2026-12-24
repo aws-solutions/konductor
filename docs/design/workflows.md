@@ -1887,7 +1887,8 @@ stages:
   repository would run it with none. Rejected: one lookup order for every file, which gives that hole; and a trust
   record for each used workflow, which asks again for a file the user already read in the summary of the top file.
   Consequences: the hash adds frames `u` and `q`, and a file with no `uses` stage hashes to the digest it has with no slice 7 code, so the tag stays
-  and no record is lost. This amends the sentence of [Trust](workflows-spec.md#trust) that ties the tag to the layout. Reversible: a
+  and no record is lost. An upgrade that changes a shipped workflow that a file reaches changes that file's hash, so it
+  is confirmed again. This amends the sentence of [Trust](workflows-spec.md#trust) that ties the tag to the layout. Reversible: a
   later slice can add a way to name a file of another place with its own trust.
 - **D146. A child run that missed its bar is `CHILD_FAILED` and repeats, and every other end keeps its reason.** The
   reason is set when no blocked stage of the child run has a reason that halts at once and the first blocked stage has
