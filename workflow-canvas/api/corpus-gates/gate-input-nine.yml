@@ -1,0 +1,8 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A gate case.
+stages:
+  - name: ask
+    human_input: What?
+    outputs: { q1: q1.md, q2: q2.md, q3: q3.md, q4: q4.md, q5: q5.md, q6: q6.md, q7: q7.md, q8: q8.md, q9: q9.md }

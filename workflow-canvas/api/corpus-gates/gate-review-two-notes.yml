@@ -1,0 +1,8 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A gate case.
+stages:
+  - name: approve
+    human_review: Look.
+    outputs: { note: NOTE.md, other: OTHER.md }

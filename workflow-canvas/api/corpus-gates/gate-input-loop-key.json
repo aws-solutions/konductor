@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "INVALID_VALUE",
+      "column": 21,
+      "end_column": 22,
+      "end_line": 9,
+      "file": "gate-input-loop-key.yml",
+      "line": 9,
+      "path": "stages.ask.max_iterations",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

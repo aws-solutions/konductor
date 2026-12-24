@@ -1,0 +1,11 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A gate case.
+stages:
+  - name: write
+    agent: k-developer
+  - name: approve
+    human_review: Look.
+    on_fail: write
+    on_exhausted: continue
