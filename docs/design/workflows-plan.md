@@ -302,8 +302,8 @@ later parts are not in the first release. Slice 14 is cut into 14a Kiro, 14b Cla
 - **The canvas shows only what the engine honors.** A control ships in the same step as the engine feature behind it
   (D13). Until then the canvas reports the key as `NOT_SUPPORTED_BY_THIS_BUILD`.
 - **The subset rule.** A build at slice N validates the keys of slices 1 to N, except a slice in the list of skipped
-  slices (3b, from 4a). A key of a later slice is a named error,
-  `NOT_SUPPORTED_BY_THIS_BUILD`, that says which slice adds it (D3). The build slice is one constant. A test lists every
+  slices (3b, from 4a). A key of a later slice that the key table lists is a named error,
+  `NOT_SUPPORTED_BY_THIS_BUILD`, that says which slice adds it (D3), and one the table does not list is `UNKNOWN_KEY`. The build slice is one constant. A test lists every
   key in the wire types with exactly one slice tag, and fails when a key has none, two, or a tag that no slice has.
 - **Tests per step.** Unit tests for the core, functional tests with the fake harness through the real adapters,
   and Playwright tests for any canvas change.
@@ -1910,7 +1910,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Needs:** 7e5.
 - **Tests:** functional: the console names, a grandchild's as `a/b/c`; a gate in a child answered at the terminal prompt of `flow run`, which names
   it `<stage>/<child stage>`, and the child going on; a run whose child halts, which exits 1; a `flow run` with no terminal and gates in two children, which
-  exits 64 with the path of the first in a depth-first walk, and on the fake harness the same file runs with no exit 64.
+  exits 64 with the path of the first in a depth-first walk, and on the fake harness the same file runs with no exit 64;
+  the same file untrusted, with no terminal, which exits 77 and not 64.
 - **Demo:** in a build with `preview-slice-7`, `flow run ship-feature` runs the used workflow.
 
 ### 7f: Resume and verify

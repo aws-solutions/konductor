@@ -2195,7 +2195,7 @@ does not read, is `NOT_SUPPORTED_BY_THIS_BUILD` and names the slice ([Keys](#key
 | 4     | `stages[].on_fail`, `stages[].max_iterations`, `stages[].on_exhausted`                                                                                     |
 | 5     | the stage kinds `stages[].human_review` and `stages[].human_input`                                                                                         |
 | 6     | `stages[].parallel`                                                                                                                                        |
-| 7     | the stage kind `stages[].uses`, and the keys `stages[].with` and `stages[].with.<name>`, which are `UNKNOWN_KEY` in a build whose key table does not list them |
+| 7     | the stage kind `stages[].uses`, and, once the key table lists them, the keys `stages[].with` and `stages[].with.<name>` (before that, `UNKNOWN_KEY`) |
 | 8     | `stages[].renamed_from`, `stages[].required`                                                                                                               |
 | 11b   | `fallback_sop`                                                                                                                                             |
 | 12    | `runner_options`                                                                                                                                           |
