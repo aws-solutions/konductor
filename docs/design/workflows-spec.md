@@ -1033,7 +1033,7 @@ The canvas edits the three keys with controls and shows them in the graph and th
 - The Execution tab shows `pass <k> of <n>` on a stage of a body, lists the earlier passes with their reasons, and lets
   the output view pick a pass. A stage blocked with `LOOP_EXHAUSTED` shows its `detail`, which starts with `Last pass
   ended with <reason>.`
-- The canvas API contract takes the next minor version. The version carries the three keys on the stage, `iteration` and
+- The canvas API contract takes version 1.40.0. The version carries the three keys on the stage, `iteration` and
   `passes` on a run stage, the `loop_repeat` event, `iteration` on `stage_state` and as a `getStageOutput` parameter,
   the three diagnostic codes, and the stage reason `LOOP_EXHAUSTED` under [Stage result](#stage-result). Every passage
   of the contract that states the rules below is amended to match: a stage is `passed` before the one that is `running`
@@ -1444,7 +1444,7 @@ needs the changes below.
   `project_root` to the session. They are not a step of the plan: the server and the page ship them on the integration
   branch (#622, #623). `openWorkflow` makes a bare name from the project or user folder the session root and writes
   nothing; a shipped workflow is not found by it, and a Library copy opens it.
-- **Later versions.** The contract is at 1.39.0. Contract 1.28.0 (#296) adds `kiro-cli-acp` and `claude-acp` to
+- **Later versions.** The contract is at 1.40.0. Contract 1.28.0 (#296) adds `kiro-cli-acp` and `claude-acp` to
   `Harness`, the names `flow run` records for a run through an ACP adapter. No request takes them, because `flow view`
   takes no ACP harness. Contract 1.29.0 (#640) adds the wait of `POST /api/run` while a person answers in the terminal
   of `flow view` (up to 12 seconds, and a client allows at least 15) and the codes `trust_pending` and `trust_declined`.
@@ -1472,6 +1472,7 @@ needs the changes below.
   adds an optional `reason` to `trust_required` and `trust_declined` (`timed_out`, `cooldown`, `capped`, `declined`,
   `ended`, `stopping`, `cannot_ask` or `locked`), gives `trust_declined` a `fix` that names the command, and lets a
   question about the same reference and trust hash be asked again at once after one that timed out (D141).
+  Contract 1.40.0 adds the loops of slice 4, as [Loop canvas](#loop-canvas) lists them.
 - **Stub and tests.** The stub validator, its fixtures and the example texts in the contract change in the same change
   as the contract, so the stub never accepts or refuses a file that the contract does not.
 - **Unchanged.** The base contract matches this design on these points:

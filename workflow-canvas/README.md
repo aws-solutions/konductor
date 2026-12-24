@@ -575,7 +575,9 @@ It is a `hello` workflow with an `accept` check, a `goal` param, a
 saved change lasts until the stub stops. `GET /api/agents` lists the same
 eight agents that the Design view offers. The stub reads no files, so for a
 `prompt_file` it checks only the path rules: it accepts a path to a file that
-does not exist. A run is faked and calls no agent: its stages run for 3 seconds
+does not exist. It renders no stage prompt either, so it does not refuse a
+rendered prompt over 102400 bytes, or over 94208 in a loop body, with the 422
+`bad_params` of the real server. A run is faked and calls no agent: its stages run for 3 seconds
 each, one after the other, each prints two scripted console lines, and all of
 them pass. `GET /api/runs` lists the runs it played since it started. It runs
 one run at a time and
