@@ -84,14 +84,14 @@ fn on_fail_must_be_a_string() {
 
 #[test]
 fn max_iterations_is_a_whole_number_from_2_to_20() {
-    for value in ["2", "20", "+5"] {
+    for value in ["2", "20", "+5", "0x5", "0o3", "0x14"] {
         let checked = check(&workflow(&[(
             "fix",
             &format!("on_fail: fix\nmax_iterations: {value}"),
         )]));
         assert_eq!(checked.diagnostics, vec![], "{value}");
     }
-    for value in ["1", "21", "-3", "0x5"] {
+    for value in ["1", "21", "-3", "0x15", "0o1"] {
         let checked = check(&workflow(&[(
             "fix",
             &format!("on_fail: fix\nmax_iterations: {value}"),

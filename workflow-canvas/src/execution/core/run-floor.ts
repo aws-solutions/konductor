@@ -106,7 +106,11 @@ export function runEndText(
     ];
     return paths.length === 0 ? undefined : pathsText(paths);
   }
-  const stopped = run.stages.find((stage) => stage.status === 'blocked');
+  // The last blocked stage halted the run: after a loop exhausted with
+  // `continue`, a later stage can block after the tail.
+  const stopped = run.stages
+    .filter((stage) => stage.status === 'blocked')
+    .at(-1);
   if (stopped === undefined) return undefined;
   return blockedText(
     stopped,
