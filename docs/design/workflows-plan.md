@@ -1771,7 +1771,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `USES_TOO_DEEP`, one `USES_` code for a stage. A bare `uses` value in a shipped workflow is `USES_TARGET_MISSING`. 7a2
   adds the corpus `workflow-canvas/api/corpus-uses/`: a case is one `.yml` and one `.json`, and a case that needs several
   files is a folder `<case>/` with the checked file `root.yml`, checked as a project file, the subfolders `project/`, `user/` and `library/` for
-  the files of each place, and its `.json` inside the folder. `workflow-engine/adapters/tests/corpus.rs` reads
+  the files of each place, and its result `<case>/root.json` inside the folder. `workflow-engine/adapters/tests/corpus.rs` reads
   `corpus-uses/` too, a folder case through a resolver over its place folders, and its every-code test counts the folder.
   The resolver of a folder case finds `root.yml` as the project workflow `root`, so a cycle back to the root is
   `USES_CYCLE` in both loaders.
@@ -1874,7 +1874,9 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   changed as in 7a (the kind table row drops `uses`, and the `STAGE_KIND_AMBIGUOUS` case moves to `run`). It adds a
   resolver from the place of the checked file and farther (a user root skips the project store), over the project
   store, then the user store, then the Library. The corpus test runs the cases of `corpus-uses` for the rules of 7a,
-  7a1 and 7a2 against the stub loader, and skips the rest, each skip naming 7b3.
+  7a1 and 7a2 against the stub loader, and skips the rest, each skip naming 7b3. For a folder case, the stub corpus
+  test builds its resolver from the case's `project/`, `user/` and `library/` folders, with a test-only Library from
+  `library/`, finds `root.yml` as the project workflow `root`, and compares with `<case>/root.json`.
 - **Needs:** 7b.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders.
 - **Demo:** the stub refuses and accepts the same one-file and `USES_` cases as `flow check`.
@@ -2076,7 +2078,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Tests:** `npm run api:lint`, the `openapi.test.ts` cases for `StageKind` with `uses`, for the version paragraph and
   `info.version` and for a key listed once, the stub's `workflow.test.ts` and `ui-wire.test.ts` and the engine's `workflow.rs` with the
   filter above, the drift
-  test, `openapi.test.ts` cases for the amended `StageFields` description, Trust passage and `trusted` description,
+  test, `openapi.test.ts` cases for the amended `StageFields` description, Trust passage and `trusted` description and
+  for the `checkWorkflow` place passage,
   and schema cases for each field above, `stages[].uses` as a key-table row and no reserved row 7, and a `uses`
   stage that also carries `agent`, which the `kind: uses` branch refuses.
 - **Demo:** the contract validates a workflow document with a `uses` stage, its `used` map and its `scope`.
