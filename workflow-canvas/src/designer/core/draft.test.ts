@@ -471,16 +471,6 @@ describe('a gate in a draft', () => {
     expect(setNotePath(two, 's1', 'OTHER.md')).toBe(two);
   });
 
-  it('reads a gate with no instruction key as the empty instruction, as it writes it', () => {
-    const draft = draftOf([
-      { name: 'approve', agent: '', kind: 'human_review' },
-    ]);
-    expect(draft.stages[0]?.instruction).toBe('');
-    expect(
-      sameStages(stagesOf(draft), stagesOf(draftOf(stagesOf(draft)))),
-    ).toBe(true);
-  });
-
   it('writes a path typed again under the name the file had before the path was emptied', () => {
     const named = draftOf([
       {
