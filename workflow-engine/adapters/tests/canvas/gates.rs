@@ -781,3 +781,28 @@ fn a_kept_copy_is_used_for_a_run_that_recorded_no_hash() {
     assert_eq!(text_of(&gate, "kind").as_deref(), Some("human_review"));
     stop(&f, &run_id);
 }
+
+#[test]
+fn a_kept_copy_that_does_not_name_the_waiting_stage_a_gate_reads_as_unknown_and_takes_no_answer() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = start_at_gate(&f, REVIEW);
+    // The run recorded no hash, so its copy is taken as it is, and this copy has an agent stage where the gate waits.
+    record(&f, &run_id, |run| run.workflow_hash = None);
+    fs::write(
+        kept_copy(&f, &run_id),
+        REVIEW.replace(
+            "    outcome: The change is read.\n    human_review: Look at it.\n    outputs: { note: NOTE.md }\n",
+            "    agent: k-developer\n",
+        ),
+    )
+    .unwrap();
+    let gate = stage_of(&run_of(&f, &run_id), "approve");
+    assert_eq!(text_of(&gate, "kind").as_deref(), Some("unknown"));
+    assert_eq!(gate.get("answer_open"), Some(&Json::Bool(false)));
+    assert!(gate.get("instruction").is_none());
+    assert!(text_of(&gate, "wait_ends_at").is_some_and(|at| at.ends_with('Z')));
+    let refused = answer(&f, &run_id, "approve", "{\"decision\":\"approve\"}");
+    assert_eq!(code_of(&refused), (409, "gate_unverified".to_string()));
+    stop(&f, &run_id);
+}

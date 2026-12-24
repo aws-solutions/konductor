@@ -846,7 +846,8 @@ fn stages_json(
             .collect();
         entry.insert("outputs", Json::Array(paths));
         let gate = gates.as_ref().and_then(|gates| gates.get(&stage.name));
-        let unverified = gates.is_none() && stage.status == StageStatus::Waiting;
+        // A stage that waits and that no verified workflow names as a gate is as unknown as one with no workflow.
+        let unverified = gate.is_none() && stage.status == StageStatus::Waiting;
         entry.insert(
             "kind",
             Json::str(if unverified {
