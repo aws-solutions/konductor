@@ -1154,7 +1154,8 @@ The run waits for one answer:
   text and, when the text is not empty, one line feed, over a file that is there. The note file is written on approve
   and on reject, empty when no note was typed. A path is written under the [path rules](#rules-for-every-file), never through a link, and a missing parent folder is not created. When the gate starts, before it writes `waiting`, the runner checks that each
   declared path has a writable parent folder, no folder on the path is a link, and the path is no link or directory, and a failed check logs `blocked` with `SESSION_FAILED`, which
-  never repeats (the name is reused, a gate has no session), with nothing asked. A file that cannot be written later has the same result. The runner wrote these files
+  never repeats (the stage reason of [Stage result](#stage-result) for a stage that could not do its work, which for a gate
+  has no session in it), with nothing asked. A file that cannot be written later has the same result. The runner wrote these files
   itself, so the evidence rule of [Stage result](#stage-result) does not apply. The runner records the hash of each file it wrote when the gate passes, as for any stage with outputs, so a resume can keep the gate.
 - **No workflow key answers.** On a real harness, no key of the file, param, flag or environment variable answers a gate. A
   run takes its answers where it was started: at the prompt of the terminal that runs `flow run`, or through the canvas
