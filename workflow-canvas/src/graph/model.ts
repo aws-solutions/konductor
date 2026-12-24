@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
+/** The passes a loop takes when the file sets no `max_iterations`, as the contract has it. */
+export const DEFAULT_PASSES = 3;
+
 /** Where one stage of a run is, as its card draws it. */
 export interface StageRunCard {
   /**
