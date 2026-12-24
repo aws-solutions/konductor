@@ -1593,7 +1593,35 @@ is one rule group of the spec, with the tests that name it, and it is one pull r
 sitting. Three things may cross a layer: moving an existing test case that the step would break, a guard that keeps
 another layer refusing the behavior until its own step lands, and the doc lines that describe the step's own behavior.
 The release step raises the build slice in the engine and the stub together (D13) and is the one step that touches
-every layer. A step that breaks the rule is split, and a finding that a step is too large is checked against this rule.
+every layer. A step that breaks the rule is split.
+
+The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reuse-slice-7):
+
+| Step | Layer          | Rule group                                                                                    |
+| ---- | -------------- | --------------------------------------------------------------------------------------------- |
+| 7a   | engine         | Reuse keys, one file: stage kind, the keys a `uses` stage takes, `with` values, loop keys      |
+| 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds, checks clean, cycles and depth |
+| 7a3  | engine         | Reuse keys, the used workflow: the child's params, the worst case, the `human_input` reach     |
+| 7b   | stub           | The rules of 7a to 7a3, in the stub                                                           |
+| 7c   | engine         | State of a child run: the state of a run and of a `uses` stage, events                        |
+| 7c2  | engine         | State of a child run: the lock, the folders kept                                              |
+| 7d   | engine         | Resume, verify and trust: trust                                                               |
+| 7d2  | engine         | What a used workflow does: refusals at the start                                              |
+| 7e   | engine         | What a used workflow does: steps 1 to 3, the mapping table, a child run that cannot be made   |
+| 7e1  | engine         | What a used workflow does: repeats, time                                                      |
+| 7e2  | engine         | What a used workflow does: waiting                                                            |
+| 7e3  | engine         | State of a child run: stop, a dead owner                                                      |
+| 7e4  | engine         | What a used workflow does: console, scripts and the terminal                                  |
+| 7f   | engine         | Resume, verify and trust: resume, verify                                                      |
+| 7g   | contract       | Reuse canvas: the contract list                                                               |
+| 7g2  | stub           | Reuse canvas: the contract list, served by the stub                                           |
+| 7h   | server         | Reuse canvas: the contract list, served by the real server                                    |
+| 7i   | canvas         | Reuse canvas: the Designer and the graph                                                      |
+| 7j   | canvas         | Reuse canvas: the Execution tab                                                               |
+| 7k   | every layer    | The release                                                                                   |
+
+A finding that a step is too large is answered by this table: a step is split when it holds more than its row, and not
+for the number of rules or tests in its row.
 
 - **Why:** a review or a plan that many workflows need should be written once, with its own loops, gates and checks.
 - **YAML keys:** `stages[].uses` and `stages[].with`, and the loop keys, `outputs` and `done_when` on a `uses` stage.
@@ -1691,8 +1719,9 @@ every layer. A step that breaks the rule is split, and a finding that a step is 
 
 ### 7b: The stub validator
 
-- **Adds:** the rules of 7a, 7a2 and 7a3 in `workflow-canvas/stub-api/core`, the `uses` case of
-  `workflow-canvas/stub-api/core/validator.test.ts` moved to `run`, the two `with` rows in `stub-api/core/keys.ts` and, for the drift test, in the key table of
+- **Adds:** the rules of 7a, 7a2 and 7a3 in `workflow-canvas/stub-api/core`, both `uses` cases of
+  `workflow-canvas/stub-api/core/validator.test.ts` (the kind table row and the `STAGE_KIND_AMBIGUOUS` case) moved to
+  `run`, the two `with` rows in `stub-api/core/keys.ts` and, for the drift test, in the key table of
   `workflow-canvas/api/openapi.yaml` (the slice 7 row of its reserved-keys table stays the stage kind `stages[].uses`
   until 7g moves it, so the drift test counts each key once), and the four diagnostic codes, under a
   contract minor version, the skipped list of the stub (`3b`, and 6 when slice 6 has not shipped) when the
@@ -1741,7 +1770,8 @@ every layer. A step that breaks the rule is split, and a finding that a step is 
   frame, and two workflows of one name found in two places are two; the order of frames is by path in byte order; a change to a workflow no file reaches changes nothing; the
   summary lists a used workflow's `run` check whole; a shipped workflow that reaches a Library entry with a `run`
   check needs confirmation, and one that reaches a `typed_input` stage, which the summary lists; `flow trust` on a user
-  workflow that reaches a `run` check, which writes a record. Functional: a trusted file whose used workflow is edited asks again, and a `y` records the
+  workflow that reaches a `run` check, which writes a record, and on one that reaches only workflows with neither, which
+  prints that no trust is needed, exits 0 and writes no record. Functional: a trusted file whose used workflow is edited asks again, and a `y` records the
   hash of the whole set.
 - **Demo:** `flow trust ship-feature` lists `review-code` and its agent.
 
@@ -1775,7 +1805,7 @@ every layer. A step that breaks the rule is split, and a finding that a step is 
   the child's prompts do not hold; a child with an exhausted `continue` tail and a later stage blocked with `SESSION_FAILED`,
   which gives `SESSION_FAILED` and no repeat; a grandchild that fails, which gives `CHILD_FAILED` on the child's `uses`
   stage and again on the parent's; a declared output that the child did not leave (`OUTPUT_MISSING`) and a `done_when`
-  check that fails (`CHECK_FAILED`) on the `uses` stage; every functional test asserts that the sessions started are at most the worst case.
+  check that fails (`CHECK_FAILED`) on the `uses` stage; two used workflows with a stage of one name, which take two script entries; every functional test asserts that the sessions started are at most the worst case.
 - **Demo:** a test runs `ship-feature` on the fake harness and leaves two runs in `.konductor/runs/`.
 
 ### 7e1: Repeats and the time limits
@@ -1818,7 +1848,7 @@ every layer. A step that breaks the rule is split, and a finding that a step is 
   `workflow-engine/README.md`.
 - **Needs:** 7e3.
 - **Tests:** functional: the console names; a gate in a child answered at the terminal prompt of `flow run`, which names
-  it `<stage>/<child stage>`, and the child going on; a `flow run` with no terminal and gates in two children, which
+  it `<stage>/<child stage>`, and the child going on; a run whose child halts, which exits 1; a `flow run` with no terminal and gates in two children, which
   exits 64 with the path of the first in a depth-first walk, and the same on the fake harness, which does not.
 - **Demo:** in a build with `preview-slice-7`, `flow run ship-feature` runs the used workflow.
 
