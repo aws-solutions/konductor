@@ -1386,9 +1386,8 @@ stages:
     the file or write `library/<name>`;
   - a name that matches no workflow the file may reach, or only a planned Library row, is `USES_TARGET_MISSING`.
 
-  The diagnostics are at the `uses` value. `checkWorkflow` checks a text as a file of the place where the server found the root. A request whose `name` is not the
-  root is checked as a file of the place where the project-first lookup finds that name. A request whose `name` the lookup
-  finds nowhere, the root included, is checked as a project file.
+  The diagnostics are at the `uses` value. The place of a text that `checkWorkflow` checks is in [Reuse
+  canvas](#reuse-canvas).
 - **A used workflow checks clean.** `flow check` checks each used workflow, as the build checks any file. If it has an
   error diagnostic, the parent has `USES_TARGET_INVALID` at the `uses` value, and the message names the used workflow, the
   code of its first error by position and the line, and no value from it. Each distinct used workflow is read and
@@ -1562,7 +1561,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   - in the first version, the `LOOP_TOO_LONG` row of the diagnostics table (the used workflow's worst case in the sum,
     the position at the `uses` value) and the `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses` and
     `with` cases;
-  - the `stage_fields` entry of `uses`, with `name`, `name` as for the other kinds, `uses` of type `name`, required, with the pattern `^(library/)?[a-z0-9][a-z0-9-]{0,63}$` and `max_length` 72, and `outcome`, and `with`
+  - the `stage_fields` entry of `uses`, with `name` as for the other kinds, `uses` of type `name`, required, with the pattern `^(library/)?[a-z0-9][a-z0-9-]{0,63}$` and `max_length` 72, and `outcome`, and `with`
     left to the `used` view, sent only by a server whose build reads slice 7;
   - a `used` view on a stage, `{ name, scope, outcome, stage_count, params, asks_input, asks_review }` or `null` when the server cannot
     read the used workflow, where `scope` is `project`, `user` or `shipped`, as a run's state names the place, each param
@@ -1574,8 +1573,10 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   - the reason `CHILD_FAILED`, the reason `child_run` of the `cannot_resume` answer and the four diagnostic codes;
   - the 404 `no_output` of `getStageOutput` for a `uses` stage, as for a gate;
   - `scope` (`project` or `user`) on a workflow document, the place where the server found the root, and `project`
-    for a root with no file, the place `checkWorkflow` checks it as, which the
-    Designer's picker reads;
+    for a root with no file, which the Designer's picker reads;
+  - the place of a text that `checkWorkflow` checks: the place where the server found the root; for a request whose
+    `name` is not the root, the place where the project-first lookup finds that name; and a project file for a
+    request whose `name` the lookup finds nowhere, the root included;
   - `answerStage`, `sendStageInput` and `stopRun` taking a child run's id, and a child run counting as started by the
     server that started the run at the top;
   - `listRuns` listing the runs of the root workflow that have no `parent`, so a child run is not listed and a client
@@ -1621,7 +1622,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
 | `USES_TARGET_INVALID` | diagnostic   | The used workflow has an error diagnostic                                       |
 | `USES_CYCLE`          | diagnostic   | A chain of `uses` from the checked file returns to a workflow on it      |
 | `USES_TOO_DEEP`       | diagnostic   | A chain of `uses` has more than 3 levels below the checked file |
-| `CHILD_FAILED`        | stage reason | The child run halted, no blocked stage of it has a reason that halts at once, and the first blocked stage in file order has a reason that a loop repeats, (a grandchild's `CHILD_FAILED` included) or `LOOP_EXHAUSTED` |
+| `CHILD_FAILED`        | stage reason | The child run halted, no blocked stage of it has a reason that halts at once, and the first blocked stage in file order has a reason that a loop repeats (a grandchild's `CHILD_FAILED` included) or `LOOP_EXHAUSTED` |
 | `child_run`           | route reason | `resumeRun` names a child run, as a reason of `cannot_resume`            |
 
 Reuse adds no exit code. A halted run, a child run's failure included, exits 1.
@@ -2194,7 +2195,7 @@ does not read, is `NOT_SUPPORTED_BY_THIS_BUILD` and names the slice ([Keys](#key
 | 4     | `stages[].on_fail`, `stages[].max_iterations`, `stages[].on_exhausted`                                                                                     |
 | 5     | the stage kinds `stages[].human_review` and `stages[].human_input`                                                                                         |
 | 6     | `stages[].parallel`                                                                                                                                        |
-| 7     | the stage kind `stages[].uses`, and the keys `stages[].with` and `stages[].with.<name>` from step 7a of the plan, which adds them to `KEY_TABLE` |
+| 7     | the stage kind `stages[].uses`, and the keys `stages[].with` and `stages[].with.<name>`, which are `UNKNOWN_KEY` in a build whose key table does not list them |
 | 8     | `stages[].renamed_from`, `stages[].required`                                                                                                               |
 | 11b   | `fallback_sop`                                                                                                                                             |
 | 12    | `runner_options`                                                                                                                                           |

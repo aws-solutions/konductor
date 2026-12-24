@@ -2006,7 +2006,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Needs:** 7g3, 7h.
 - **Tests:** the cases of 7g3 against the real server, with their skips removed; a
   child run that waits and is answered by its id; typed input sent to a child stage by its id; `answerStage` on a
-  waiting `uses` stage (409 `gate_unverified`); a stop by a child run's id; an answer by a child run's id to a server
+  waiting `uses` stage (409 `gate_unverified`); `getRun` of a parent while a child gate waits, where the `uses` stage and the run read `waiting`,
+  `answer_open` is false and `wait_ends_at` is the gate's; a stop by a child run's id; an answer by a child run's id to a server
   that did not start the run at the top (403 `not_this_server`); a resume by a child run's id (409 `cannot_resume`), and an unknown id (404, not `child_run`); a used workflow broken between run and resume, where
   `resumeRun` answers 422 `invalid_workflow` with its diagnostic; `resumeRun` of a halted parent, which starts a child
   run from its first stage, reads the used workflow again and is not `workflow_changed` after an edit to it; a stop by
