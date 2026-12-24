@@ -206,3 +206,33 @@ for (const [name, gate] of [
     });
   }
 }
+
+test('the form has no axe violations while it shows a refused answer', async ({
+  page,
+}) => {
+  await startWaiting(page, REVIEW, {
+    refuse: [
+      {
+        status: 422,
+        body: {
+          error: 'That note has a character it refuses.',
+          code: 'bad_answer',
+        },
+      },
+    ],
+  });
+  await page.getByTestId('run-gate-approve').click();
+  await expect(
+    page.getByTestId('run-gate-status').getByRole('alert'),
+  ).toHaveText('That note has a character it refuses.');
+
+  await expectNoAccessibilityViolations(page);
+});
+
+test('the form has no axe violations when the server cannot take the answer', async ({
+  page,
+}) => {
+  await startWaiting(page, { ...REVIEW, answer_open: false });
+
+  await expectNoAccessibilityViolations(page);
+});

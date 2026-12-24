@@ -313,15 +313,11 @@ describe('GateForm, what happens around an answer', () => {
     unmount();
 
     drawn(stageOf(), ports);
-    expect(screen.getByTestId('run-gate-status').getAttribute('role')).toBe(
-      'status',
-    );
+    expect(screen.queryByRole('alert')).toBeNull();
     fireEvent.click(screen.getByTestId('run-gate-approve'));
 
     await waitFor(() =>
-      expect(screen.getByTestId('run-gate-status').getAttribute('role')).toBe(
-        'alert',
-      ),
+      expect(screen.getByRole('alert').textContent).toBe('No.'),
     );
   });
 

@@ -11,7 +11,7 @@ import { KeptOutput } from './KeptOutput';
 import { StageInputBox } from './StageInputBox';
 import type { StageInputPorts } from './use-stage-input';
 import { GateForm } from './GateForm';
-import { GATE_NOT_FOLLOWED } from './core/gate-form';
+import { GATE_NOT_ANSWERABLE } from './core/gate-form';
 import type { GatePanelPorts } from './use-gate-answer';
 import { StageDetail } from './StageDetail';
 import { StagesList } from './StagesList';
@@ -169,8 +169,8 @@ function AgentTab({
   if (isGate && !asking && stage.waiting === true) {
     return (
       <div className="wf-stage-agent">
-        <p className="wf-stage-note" data-testid="run-gate-not-followed">
-          {GATE_NOT_FOLLOWED}
+        <p className="wf-stage-note" data-testid="run-gate-not-answerable">
+          {GATE_NOT_ANSWERABLE}
         </p>
       </div>
     );

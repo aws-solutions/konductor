@@ -195,15 +195,17 @@ export function GateForm({
           {timeLeft}
         </p>
       )}
-      <p
-        className="wf-stage-note"
-        // A refusal is an error the person must act on; sending and sent are only said.
-        role={send.kind === 'refused' ? 'alert' : 'status'}
-        aria-live={send.kind === 'refused' ? 'assertive' : 'polite'}
-        data-testid="run-gate-status"
-      >
-        {text}
-      </p>
+      <div data-testid="run-gate-status">
+        {/* Two regions, so that a refusal is an alert of its own and is not a change of role of a region already there. */}
+        <p className="wf-stage-note" role="status" aria-live="polite">
+          {send.kind === 'refused' ? '' : text}
+        </p>
+        {send.kind === 'refused' && (
+          <p className="wf-stage-note" role="alert">
+            {text}
+          </p>
+        )}
+      </div>
     </section>
   );
 }

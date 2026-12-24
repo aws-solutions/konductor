@@ -219,7 +219,7 @@ describe('StagePanel', () => {
     renderPanel({ stage: stageOf({ waiting: true, waitEndsAt: 100_000 }) });
 
     expect(screen.queryByTestId('run-gate-form')).toBeNull();
-    expect(screen.getByTestId('run-gate-not-followed')).toBeTruthy();
+    expect(screen.getByTestId('run-gate-not-answerable')).toBeTruthy();
     expect(screen.queryByTestId('run-harness-output')).toBeNull();
   });
 
