@@ -13,13 +13,15 @@ import { withoutStageCount, type RunProgress } from './core/run-progress';
 import { runDrawingSpec } from './core/run-drawing';
 import { shownOutcome } from '../designer/core/outcome-text';
 import { stageCheckRows, type CheckRow } from './core/run-checks';
-import type { Attention } from './core/attention';
+import { attentionFor, gateAttention, type Attention } from './core/attention';
 import type { StageSpans } from './core/stage-clock';
 import { NO_STAGE_SPANS } from './core/stage-clock';
 import { stageRows } from './core/stage-rows';
 import type { ReasonSentence } from './core/stage-detail';
 import type { ReadStageOutput } from './core/stage-output';
 import type { StageInputPorts } from './use-stage-input';
+import type { GatePorts, GatePanelPorts } from './use-gate-answer';
+import { NOTHING_HELD, type GateHeld } from './core/gate-form';
 import './run-floor.css';
 
 /** A run whose checks the caller does not pass, as one object for every render. */
@@ -64,6 +66,7 @@ export function RunFloor({
   focusRequest = 0,
   reasonSentence,
   stageInput,
+  gate,
 }: {
   /**
    * The workflow to draw this run against: the file kept for a run this page
@@ -156,8 +159,31 @@ export function RunFloor({
   reasonSentence: ReasonSentence;
   /** The calls of the Agent tab's typed-message box, on a server that has them. */
   stageInput?: StageInputPorts | undefined;
+  /** The calls of the form that answers a waiting gate, on a server that has them. */
+  gate?: GatePorts | undefined;
 }) {
   const [picked, setPicked] = useState<string>();
+  // The form's typed text and answer state, kept here so a pick of another stage does not lose them.
+  const [focusBump, setFocusBump] = useState(0);
+  const [gateHeld, setGateHeld] = useState<Readonly<Record<string, GateHeld>>>(
+    {},
+  );
+  const gatePanel = useMemo<GatePanelPorts | undefined>(
+    () =>
+      gate && {
+        ...gate,
+        // The form goes once the stage stops waiting: the keyboard is taken to the panel's heading.
+        onLeave: () => setFocusBump((bump) => bump + 1),
+        held: gateHeld,
+        hold: (key, patch) => {
+          setGateHeld((held) => ({
+            ...held,
+            [key]: { ...(held[key] ?? NOTHING_HELD), ...patch },
+          }));
+        },
+      },
+    [gate, gateHeld],
+  );
   // The chosen tab is held here, above the panel: with no stage picked the
   // panel follows the stage at work, so someone who opened YAML to read a
   // stage would otherwise have to choose it again at each stage.
@@ -173,6 +199,29 @@ export function RunFloor({
     if (picked !== undefined) setPicked(undefined);
   }
   const runFinished = run?.outcome !== undefined || ended;
+  // A stage that waits for a person is marked as the trust refusal is, and its notice opens the stage's panel.
+  // It is kept by the stage that waits: the drawing is not rebuilt at every tick of the clock.
+  const waitingStage =
+    attention === undefined && !runFinished
+      ? gateAttention(run, gate !== undefined)?.stage
+      : undefined;
+  const asked = useMemo(
+    () =>
+      waitingStage === undefined
+        ? undefined
+        : attentionFor(waitingStage, 'gate_waiting'),
+    [waitingStage],
+  );
+  attention = attention ?? asked;
+  const onAct =
+    asked === undefined
+      ? onAttention
+      : () => {
+          // The panel then follows the stage at work, which is the gate that waits, and the next one after it.
+          setPicked(undefined);
+          setTab(STAGE_PANEL_FIRST_TAB);
+          setFocusBump((bump) => bump + 1);
+        };
   const shown = run ? shownStage(run, picked) : undefined;
   // A stage carries a state of this run when the run named it, or when the
   // file drawn is the one the run used and its pending stages are the run's.
@@ -245,7 +294,7 @@ export function RunFloor({
                   the drawing: nothing of the drawing is ever under it. */}
               <AttentionNotice
                 attention={attention}
-                onAct={onAttention ?? (() => undefined)}
+                onAct={onAct ?? (() => undefined)}
               />
               {progress && (
                 <RunProgressStrip
@@ -315,10 +364,11 @@ export function RunFloor({
             nowMs={nowMs}
             rows={rows}
             onPick={setPicked}
-            focusRequest={focusRequest}
+            focusRequest={focusRequest + focusBump}
             tab={tab}
             onTab={setTab}
             stageInput={stageInput}
+            gate={gatePanel}
           />
         )}
       </div>

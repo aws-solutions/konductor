@@ -67,7 +67,13 @@ import {
 } from './run-resume';
 import { useRunHarness } from './use-run-harness';
 import { useRunResume } from './use-run-resume';
+import {
+  gateAnnouncement,
+  gateAttention,
+  gateOffered,
+} from '../execution/core/attention';
 import type { StageInputPorts } from '../execution/use-stage-input';
+import type { GatePorts } from '../execution/use-gate-answer';
 import './runs-view.css';
 
 /** The run the page already follows, so this place does not read it twice. */
@@ -386,6 +392,7 @@ export function RunsView({
   onResumed,
   onAnnounce,
   stageInput,
+  gate,
 }: {
   /** The past runs, as `GET /api/runs` lists them. */
   runs: readonly RunSummaryRow[];
@@ -472,6 +479,8 @@ export function RunsView({
   onAnnounce?: (text: string) => void;
   /** The calls of the Agent tab's typed-message box, on a server that has them. */
   stageInput?: StageInputPorts | undefined;
+  /** The calls of the form that answers a waiting gate, on a server that has them. */
+  gate?: GatePorts | undefined;
 }) {
   const [opened, setOpened] = useState<string>();
   const rows = historyRows(runs);
@@ -600,6 +609,24 @@ export function RunsView({
     : copy.kind === 'read' && copy.copy.changed;
   const ended = isLive ? live.ended : follow.status.kind === 'finished';
   const over = ended || run?.outcome !== undefined;
+  // A run the page follows here, which the Run view does not announce, is told once when a stage of it waits.
+  const asked =
+    !isLive && gateOffered(gate !== undefined, follow.status.kind, !over)
+      ? gateAttention(run, true)
+      : undefined;
+  const askedStage = run?.stages.find((stage) => stage.name === asked?.stage);
+  const askedKey =
+    asked === undefined
+      ? undefined
+      : `${opened}:${asked.stage}:${askedStage?.iteration ?? 1}`;
+  const announce = useRef(onAnnounce);
+  announce.current = onAnnounce;
+  useEffect(() => {
+    if (askedKey !== undefined && asked !== undefined) {
+      announce.current?.(gateAnnouncement(asked, run));
+    }
+    // The sentence is the same for every gate, so the key is what says it again.
+  }, [askedKey]);
   const pastSpans = useStageClock({
     runId: isLive ? undefined : opened,
     run: isLive ? undefined : run,
@@ -721,6 +748,16 @@ export function RunsView({
           spans={isLive ? live.stageSpans : pastSpans}
           nowMs={isLive ? live.nowMs : clockNow}
           stageInput={stageInput}
+          // The form is offered while the run is followed: otherwise the page learns nothing of the stage.
+          gate={
+            gateOffered(
+              gate !== undefined,
+              (isLive ? live.status : follow.status).kind,
+              !over,
+            )
+              ? gate
+              : undefined
+          }
         />
       </OpenedRun>
     );

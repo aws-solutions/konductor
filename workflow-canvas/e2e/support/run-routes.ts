@@ -137,14 +137,21 @@ export type RunStageBody = {
   reason?: string;
   input_open?: true;
   input_ends_at?: string;
+  kind?: string;
+  wait_ends_at?: string;
+  answer_open?: boolean;
+  instruction?: string;
+  outcome?: string;
+  questions?: readonly { name: string; path: string }[];
+  note_path?: string;
 };
 
 /** The body of `GET /api/runs/{id}` for a run at those stage states. */
 export function runBody(
   stages: Record<string, RunStageBody>,
-  status: 'running' | 'passed' | 'halted' = 'running',
+  status: 'running' | 'waiting' | 'passed' | 'halted' = 'running',
 ) {
-  const going = status === 'running';
+  const going = status === 'running' || status === 'waiting';
   return {
     run: {
       run_id: RUN_ID,
@@ -303,4 +310,144 @@ export async function answerNoKeptOutput(page: Page): Promise<void> {
       json: { error: 'This stage kept no output.', code: 'no_output' },
     }),
   );
+}
+
+/** What a gate that waits asks, as `GET /api/runs/{id}` gives it on the stage. */
+export type GateBody = Pick<
+  RunStageBody,
+  'kind' | 'answer_open' | 'instruction' | 'outcome' | 'questions' | 'note_path'
+>;
+
+/** A recorded answer of a gate: the stage it was sent to and its body. */
+export interface GateAnswerCall {
+  readonly stage: string;
+  readonly body: unknown;
+}
+
+/**
+ * Answers the calls of a run whose stage `gateStage` waits for a person. The events are held in a list, so the run
+ * goes on once the answer is taken: the gate passes, and then `next` runs, or the run ends when there is none.
+ * `refuse` answers the first answers with that status and body. The returned `calls` holds every answer the page
+ * sent.
+ */
+export async function answerGateRun(
+  page: Page,
+  gate: GateBody,
+  {
+    gateStage = 'review',
+    next,
+    ends = new Date(Date.now() + (59 * 60 + 12) * 1000)
+      .toISOString()
+      .slice(0, 19)
+      .concat('Z'),
+    refuse = [],
+    expireAfterMs,
+    order = ['draft', 'review'],
+  }: {
+    /** The stages of the recipe in order; those before `gateStage` have passed. */
+    readonly order?: readonly string[];
+    /** The gate times out this long after the run was set up: it is blocked with `TIMEOUT`, and the run halts. */
+    readonly expireAfterMs?: number;
+    readonly gateStage?: string;
+    readonly next?: string;
+    readonly ends?: string;
+    readonly refuse?: readonly {
+      readonly status: number;
+      readonly body: { error: string; code: string };
+    }[];
+  } = {},
+): Promise<GateAnswerCall[]> {
+  const earlier = order.slice(0, Math.max(order.indexOf(gateStage), 0));
+  const before = earlier.flatMap((name, at) => [
+    running(2 * at + 1, name),
+    passed(2 * at + 2, name),
+  ]);
+  const events: RunEventBody[] = [
+    ...before,
+    waiting(before.length + 1, gateStage, ends),
+  ];
+  let answered = false;
+  let expired = false;
+  // The time runs from the first read of the events, so a slow load of the page does not spend it.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expireSoon = () => {
+    if (expireAfterMs === undefined || timer !== undefined) return;
+    timer = setTimeout(() => {
+      const seq = events.length + 1;
+      events.push(
+        blocked(seq, gateStage, 'TIMEOUT'),
+        runFinished(seq + 1, 'halted'),
+      );
+      expired = true;
+    }, expireAfterMs);
+  };
+  await answerRunWith(page, events, [runRow('waiting')], { finished: false });
+  await page.route('**/api/runs/*', (route) => {
+    const gateBody: RunStageBody = expired
+      ? { status: 'blocked', reason: 'TIMEOUT', wait_ends_at: ends }
+      : answered
+        ? { status: 'passed' }
+        : { status: 'waiting', wait_ends_at: ends, ...gate };
+    // The stages before the gate have passed; after the answer the stage `next` runs, or the run has ended.
+    const stages: Record<string, RunStageBody> = Object.fromEntries(
+      order.map((name): [string, RunStageBody] => [
+        name,
+        name === gateStage
+          ? gateBody
+          : earlier.includes(name)
+            ? { status: 'passed' }
+            : { status: answered && name === next ? 'running' : 'pending' },
+      ]),
+    );
+    return route.fulfill({
+      json: runBody(
+        stages,
+        expired
+          ? 'halted'
+          : !answered
+            ? 'waiting'
+            : next === undefined
+              ? 'passed'
+              : 'running',
+      ),
+    });
+  });
+  await page.route('**/api/runs/*/events*', (route) => {
+    expireSoon();
+    const after = Number(
+      new URL(route.request().url()).searchParams.get('after') ?? 0,
+    );
+    return route.fulfill({
+      json: {
+        events: events.filter((event) => event.seq > after),
+        next: events.at(-1)?.seq ?? 0,
+        finished: expired || (answered && next === undefined),
+      },
+    });
+  });
+  const calls: GateAnswerCall[] = [];
+  const refusals = [...refuse];
+  await page.route('**/api/runs/*/stages/*/answer', (route) => {
+    calls.push({
+      stage: route.request().url().split('/').at(-2) ?? '',
+      body: route.request().postDataJSON(),
+    });
+    const refused = refusals.shift();
+    if (refused) {
+      return route.fulfill({ status: refused.status, json: refused.body });
+    }
+    const seq = events.length + 1;
+    events.push(
+      passed(seq, gateStage),
+      next === undefined ? runPassed(seq + 1) : running(seq + 1, next),
+    );
+    answered = true;
+    return route.fulfill({
+      json: runBody(
+        { draft: { status: 'passed' }, review: { status: 'passed' } },
+        'passed',
+      ),
+    });
+  });
+  return calls;
 }

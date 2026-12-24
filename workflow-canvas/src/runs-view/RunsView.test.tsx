@@ -10,6 +10,7 @@ import type { WorkflowView } from '../api/types';
 import type { RunSummaryRow } from '../execution/core/run-history';
 import { localTimeText } from '../execution/local-time';
 import { runProgress } from '../execution/core/run-progress';
+import type { GatePorts } from '../execution/use-gate-answer';
 import {
   DURATION_NOT_IN_LIST,
   type ReadRunHarness,
@@ -129,7 +130,11 @@ function drawn({
   recipe,
   readChecks,
   readRunParams,
+  gate,
+  onAnnounce,
 }: {
+  onAnnounce?: (text: string) => void;
+  gate?: GatePorts;
   runs?: readonly RunSummaryRow[];
   failure?: string;
   live?: LiveRun;
@@ -164,6 +169,8 @@ function drawn({
       recipe={recipe}
       readChecks={readChecks}
       readRunParams={readRunParams}
+      gate={gate}
+      onAnnounce={onAnnounce}
     />
   );
   const { rerender } = render(view(runs));
@@ -628,6 +635,113 @@ describe('RunsView, the stage time of a run that is opened', () => {
     ]
       .map((tile) => tile.textContent ?? '')
       .find((text) => text.startsWith('Time')) ?? '';
+
+  const asking = (over: Partial<LiveRun> = {}): LiveRun => {
+    const run = applyRunEvents(startFollowing(['draft', 'review']), [
+      { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
+      {
+        seq: 2,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: '2026-10-24T05:12:05Z',
+      },
+    ]);
+    const withFields = {
+      ...run,
+      stages: run.stages.map((stage) =>
+        stage.name === 'review'
+          ? {
+              ...stage,
+              kind: 'human_review',
+              answerOpen: true,
+              instruction: 'Look at it.',
+            }
+          : stage,
+      ),
+    };
+    return liveRunOf({
+      run: withFields,
+      progress: runProgress(withFields, { startedAt: 0 }, () => 65_000),
+      ...over,
+    });
+  };
+  // A read of the run that fails, and a wait that ends only when it is aborted, so the form's read does not spin.
+  const GATE: GatePorts = {
+    answer: vi.fn(() => Promise.resolve()),
+    readRunState: vi.fn(() =>
+      Promise.resolve({ ok: false, status: 500, message: 'Failed.' } as const),
+    ),
+    scheduler: {
+      wait: (_ms, signal) =>
+        new Promise<void>((resolve) =>
+          signal.addEventListener('abort', () => resolve()),
+        ),
+    },
+  };
+
+  it('offers the form of a gate that waits in a run it follows', async () => {
+    drawn({ live: asking(), gate: GATE });
+
+    openRun(LIVE_ID);
+    await settle();
+
+    expect(screen.getByTestId('run-gate-form')).toBeTruthy();
+  });
+
+  it('says once that a run it follows here waits for a person', async () => {
+    const onAnnounce = vi.fn();
+    const { events } = drawn({ gate: GATE, onAnnounce });
+
+    openRun(LIVE_ID);
+    await settle();
+    await act(async () => {
+      events.answer({
+        events: [
+          {
+            seq: 1,
+            type: 'stage_state',
+            stage: 'draft',
+            status: 'waiting',
+            wait_ends_at: '2026-10-24T05:12:05Z',
+          },
+        ],
+        next: 1,
+        finished: false,
+      });
+    });
+
+    expect(onAnnounce).toHaveBeenCalledWith(
+      'This run is waiting for a person: open the gate (draft)',
+    );
+    expect(onAnnounce).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers no form for a gate when the follow of its run has failed', async () => {
+    drawn({
+      live: asking({ status: { kind: 'failed', message: 'It stopped.' } }),
+      gate: GATE,
+    });
+
+    openRun(LIVE_ID);
+    await settle();
+
+    expect(screen.queryByTestId('run-gate-form')).toBeNull();
+    expect(screen.queryByTestId('attention-notice')).toBeNull();
+    expect(screen.getByTestId('run-gate-not-answerable').textContent).toContain(
+      'not following this run',
+    );
+  });
+
+  it('offers no form for a gate when the page has no answer call', async () => {
+    drawn({ live: asking() });
+
+    openRun(LIVE_ID);
+    await settle();
+
+    expect(screen.queryByTestId('run-gate-form')).toBeNull();
+  });
 
   it('shows what the page watched of the live run it is given', async () => {
     drawn({

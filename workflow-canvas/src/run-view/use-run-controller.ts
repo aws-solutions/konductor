@@ -16,7 +16,14 @@ import {
   runProgress,
   type RunProgress,
 } from '../execution/core/run-progress';
-import { attentionFor, type Attention } from '../execution/core/attention';
+import {
+  attentionFor,
+  gateAnnouncement,
+  gateAttention,
+  gateOffered,
+  type Attention,
+} from '../execution/core/attention';
+import type { AnswerStage } from '../execution/core/gate-answer';
 import type { FollowedRun } from '../execution/core/run-follow';
 import { historyRows, type RunSummaryRow } from '../execution/core/run-history';
 import { hasEnded, rowOf } from '../execution/core/runs-place';
@@ -119,6 +126,11 @@ export interface RunViewPorts {
    * does not serve it.
    */
   readonly stop?: StopRun | undefined;
+  /**
+   * Answers a gate that waits; `undefined` without a session, and for a server that does not serve it. A waiting
+   * stage is announced as waiting for the person only when it is there.
+   */
+  readonly answer?: AnswerStage | undefined;
   /** Waits between the reads of a run. */
   readonly scheduler: Scheduler;
   /** The time now, in milliseconds. */
@@ -580,6 +592,17 @@ export function useRunController({
       : {}),
     ...(attention ? { attention: attention.sentence } : {}),
   };
+  // A stage that waits for a person is said once, in the same region.
+  const gateWaiting = attention
+    ? undefined
+    : gateAttention(
+        run,
+        gateOffered(
+          ports.answer !== undefined,
+          status,
+          !runFinished && !unfollowed,
+        ),
+      );
   const lifecycle: RunLifecycle = {
     active: atRisk && !runFinished && !unfollowed,
     status: progress ? progressText(progress) : '',
@@ -592,6 +615,7 @@ export function useRunController({
         }
       : {}),
     ...startSaid,
+    ...(gateWaiting ? { attention: gateAnnouncement(gateWaiting, run) } : {}),
     ...(follow.status.kind === 'failed' || gone
       ? { error: followMessage(follow) }
       : {}),

@@ -1,21 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
+import type { FollowedRun } from './run-follow';
 
 /**
  * Why a run is waiting for the person.
  *
- * `trust_required` is the only one this release has: the server refused the
- * start because the recipe is not trusted, and only a person can trust it, in
- * a terminal.
+ * `trust_required`: the server refused the start because the recipe is not
+ * trusted, and only a person can trust it, in a terminal.
  *
- * The next one is a human-gate stage (`review` or `input`): the run stops at
- * that stage until a person answers it. Adding it is a member here and a row
- * in `WORDS` below. Everything that draws the pattern (the ribbon on the
- * card, the row at the top of the Stages list, the notice in the floor bar
- * and the one announcement) is keyed by the stage and the reason and needs
- * no change. The gate's own Approve and Reject are not part of this pattern
- * and are not built.
+ * `gate_waiting`: a human-gate stage (`human_review` or `human_input`) holds the run until
+ * a person answers it. A new reason is a member here and a row in `WORDS`
+ * below. Everything that draws the pattern (the ribbon on the card, the row
+ * at the top of the Stages list, the notice in the floor bar and the one
+ * announcement) is keyed by the stage and the reason and needs no change.
+ * The gate's own Approve and Reject are in the stage panel, not here.
  */
-export type AttentionReason = 'trust_required';
+export type AttentionReason = 'trust_required' | 'gate_waiting';
 
 /** What a stage waiting for the person shows, in its three places. */
 export interface Attention {
@@ -42,6 +41,11 @@ const WORDS: Readonly<
     sentence: 'This recipe is waiting for you: trust it to run',
     action: 'Trust this recipe',
   },
+  gate_waiting: {
+    pill: 'waiting for you',
+    sentence: 'This run is waiting for a person: open the gate',
+    action: 'Open the gate',
+  },
 };
 
 /** What `stage` waiting on `reason` shows. */
@@ -50,6 +54,51 @@ export function attentionFor(
   reason: AttentionReason,
 ): Attention {
   return { stage, reason, ...WORDS[reason] };
+}
+
+/**
+ * Whether a gate that waits is offered for an answer: the page has the answer call, the run is still followed (the
+ * page learns what becomes of the stage only then) and it has not ended. The mark, the notice, the announcement and the
+ * form all follow this, and nothing else decides it. That the run takes its answers elsewhere (`answer_open` false) is
+ * not part of it: the events do not say, so the form says it once it has read the stage.
+ */
+export function gateOffered(
+  answerServed: boolean,
+  followKind: string,
+  runGoing: boolean,
+): boolean {
+  return answerServed && followKind === 'following' && runGoing;
+}
+
+/**
+ * The stage of a run that waits for a person, where this page has the answer call to open it with. Its words hold when
+ * the run takes its answers elsewhere, which the events do not say: the form says so once it has read the stage. A
+ * run that has ended has none.
+ */
+export function gateAttention(
+  run: FollowedRun | undefined,
+  canAnswer: boolean,
+): Attention | undefined {
+  const stage =
+    canAnswer && run?.outcome === undefined
+      ? run?.stages.find((candidate) => candidate.waiting === true)
+      : undefined;
+  return stage === undefined
+    ? undefined
+    : attentionFor(stage.name, 'gate_waiting');
+}
+
+/**
+ * What is said of a stage that waits for a person: the sentence of its reason and the stage with its pass, so a gate
+ * that follows another, or comes round again in a loop, says something new.
+ */
+export function gateAnnouncement(
+  attention: Attention,
+  run: FollowedRun | undefined,
+): string {
+  const pass =
+    run?.stages.find((stage) => stage.name === attention.stage)?.iteration ?? 1;
+  return `${attention.sentence} (${attention.stage}${pass > 1 ? `, pass ${pass}` : ''})`;
 }
 
 /**

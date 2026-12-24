@@ -7,7 +7,9 @@ import type { ExecutionState } from '../execution/core';
 import { RunFloor } from '../execution/RunFloor';
 import type { ReasonSentence } from '../execution/core/stage-detail';
 import type { ReadStageOutput } from '../execution/core/stage-output';
+import { gateOffered } from '../execution/core/attention';
 import type { StageInputPorts } from '../execution/use-stage-input';
+import type { GatePorts } from '../execution/use-gate-answer';
 import { TrustDialog } from '../execution/TrustDialog';
 import { MessageText } from '../workflow/MessageText';
 import { FollowAlerts } from './FollowAlerts';
@@ -92,6 +94,7 @@ export function RunView({
   readStageOutput,
   readStagePass,
   stageInput,
+  gate,
 }: {
   /** Where the run is, and the ways to act on it, as the page holds them. */
   controller: RunController;
@@ -143,6 +146,8 @@ export function RunView({
   readStagePass?: boolean;
   /** The calls of the Agent tab's typed-message box, on a server that has them. */
   stageInput?: StageInputPorts | undefined;
+  /** The calls of the form that answers a waiting gate, on a server that has them. */
+  gate?: GatePorts | undefined;
 }) {
   const { follow, history, notice, stopState } = controller;
   const goingNote = stopNote(controller.stopServed, stopState);
@@ -250,6 +255,16 @@ export function RunView({
         focusRequest={startFocus.current.request}
         reasonSentence={reasonSentence}
         stageInput={stageInput}
+        // The form is offered while the run is followed: otherwise the page learns nothing of the stage.
+        gate={
+          gateOffered(
+            gate !== undefined,
+            controller.follow.status.kind,
+            controller.runGoing,
+          )
+            ? gate
+            : undefined
+        }
       />
     </SpaceBetween>
   );

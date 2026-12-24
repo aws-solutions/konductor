@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useState, type ComponentProps } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { WorkflowView } from '../api/types';
 import { HELLO_TEXT, HELLO_VIEW } from '../test-support/fixtures';
 import { StagePanel, STAGE_PANEL_FIRST_TAB } from './StagePanel';
@@ -9,6 +9,7 @@ import type { CheckRow } from './core/run-checks';
 import type { FollowedStage } from './core/run-follow';
 import type { StageSpans } from './core/stage-clock';
 import { stageRows } from './core/stage-rows';
+import type { GatePanelPorts } from './use-gate-answer';
 
 const SENTENCES: Record<string, string> = {
   TIMEOUT: 'The stage ran out of time.',
@@ -46,7 +47,13 @@ function renderPanel({
   nowMs = 9_000,
   outputReason,
   ofThisRun = true,
+  gate,
+  readStageOutput,
+  stageInput,
 }: {
+  stageInput?: ComponentProps<typeof StagePanel>['stageInput'];
+  gate?: GatePanelPorts;
+  readStageOutput?: ComponentProps<typeof StagePanel>['readStageOutput'];
   stage?: FollowedStage;
   workflow?: WorkflowView;
   text?: string;
@@ -75,6 +82,9 @@ function renderPanel({
       reasonSentence={reasonSentence}
       spans={spans}
       nowMs={nowMs}
+      gate={gate}
+      stageInput={stageInput}
+      readStageOutput={readStageOutput}
       rows={stageRows(
         [
           { name: 'draft', agent: 'k-developer' },
@@ -105,6 +115,183 @@ const tab = (name: string) => screen.getByRole('tab', { name });
 const panel = (name: string) => screen.getByRole('tabpanel', { name });
 
 describe('StagePanel', () => {
+  it('shows the form of a gate that waits in place of the typed-message box', () => {
+    const gate: GatePanelPorts = {
+      answer: vi.fn(() => Promise.resolve()),
+      readRunState: vi.fn(),
+      scheduler: { wait: () => Promise.resolve() },
+      held: {},
+      hold: () => undefined,
+      onLeave: () => undefined,
+    };
+    const typed: WorkflowView = {
+      ...HELLO_VIEW,
+      stages: HELLO_VIEW.stages.map((stage) =>
+        stage.name === 'draft' ? { ...stage, typed_input: true } : stage,
+      ),
+    };
+    const stageInput = {
+      send: vi.fn(() => Promise.resolve(0)),
+      readRunState: vi.fn(),
+      scheduler: { wait: () => Promise.resolve() },
+    };
+    const waiting = stageOf({
+      waiting: true,
+      kind: 'human_review',
+      answerOpen: true,
+      instruction: 'Look at it.',
+      waitEndsAt: 100_000,
+    });
+    // The same stage and recipe show the box when no gate waits for the person.
+    const { unmount } = renderPanel({
+      stage: stageOf(),
+      workflow: typed,
+      stageInput,
+    });
+    expect(screen.getByTestId('run-stage-input')).toBeTruthy();
+    unmount();
+
+    renderPanel({ stage: waiting, workflow: typed, stageInput, gate });
+
+    expect(screen.getByTestId('run-gate-form')).toBeTruthy();
+    expect(screen.getByTestId('run-gate-approve')).toBeTruthy();
+    expect(screen.queryByTestId('run-stage-input')).toBeNull();
+  });
+
+  it('reads no output and draws no output box or pass choice for a gate the recipe declares', () => {
+    const readStageOutput = vi.fn();
+    const gateView: WorkflowView = {
+      ...HELLO_VIEW,
+      stages: HELLO_VIEW.stages.map((stage) =>
+        stage.name === 'draft' ? { ...stage, kind: 'human_review' } : stage,
+      ),
+    };
+    const agentRender = renderPanel({
+      stage: stageOf({ status: 'passed' }),
+      readStageOutput,
+    });
+    expect(readStageOutput).toHaveBeenCalled();
+    expect(screen.queryByTestId('run-harness-output')).toBeTruthy();
+    agentRender.unmount();
+    readStageOutput.mockClear();
+
+    renderPanel({
+      stage: stageOf({ status: 'passed' }),
+      workflow: gateView,
+      readStageOutput,
+    });
+
+    expect(readStageOutput).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('run-harness-output')).toBeNull();
+  });
+
+  it('keeps the harness for a stage that the saved file declares a gate, when the run is not of that file', () => {
+    const gateView: WorkflowView = {
+      ...HELLO_VIEW,
+      stages: HELLO_VIEW.stages.map((stage) =>
+        stage.name === 'draft' ? { ...stage, kind: 'human_review' } : stage,
+      ),
+    };
+
+    renderPanel({
+      stage: stageOf({ status: 'passed' }),
+      workflow: gateView,
+      ofThisRun: false,
+    });
+
+    expect(tiles().join(' ')).toContain('Harness');
+  });
+
+  // A gate that waits, by what the page can do with it: the form where it follows the run and has the answer call, a
+  // line that says it is not following where it does not, and nothing of the gate once the run has ended.
+  it.each([
+    ['followed, with the answer call', true, false, 'form'],
+    ['not followed or no answer call', false, false, 'line'],
+    ['followed, but the run has ended', true, true, 'nothing'],
+    ['not followed, and the run has ended', false, true, 'nothing'],
+  ] as const)('shows a waiting gate that is %s', (_, offered, ended, shows) => {
+    const gate: GatePanelPorts = {
+      answer: vi.fn(() => Promise.resolve()),
+      readRunState: vi.fn(),
+      scheduler: { wait: () => new Promise<void>(() => undefined) },
+      held: {},
+      hold: () => undefined,
+      onLeave: () => undefined,
+    };
+    renderPanel({
+      stage: stageOf({
+        waiting: true,
+        kind: 'human_review',
+        answerOpen: true,
+        instruction: 'Look at it.',
+        waitEndsAt: 100_000,
+      }),
+      runFinished: ended,
+      ...(offered ? { gate } : {}),
+    });
+
+    expect(screen.queryByTestId('run-gate-form') !== null).toBe(
+      shows === 'form',
+    );
+    expect(screen.queryByTestId('run-gate-not-answerable') !== null).toBe(
+      shows === 'line',
+    );
+    expect(screen.queryByTestId('run-harness-output')).toBeNull();
+  });
+
+  it('shows no agent or harness line for a gate, which has no agent', () => {
+    const gateView: WorkflowView = {
+      ...HELLO_VIEW,
+      stages: HELLO_VIEW.stages.map((stage) =>
+        stage.name === 'draft'
+          ? { ...stage, agent: '', kind: 'human_review' }
+          : stage,
+      ),
+    };
+
+    const { container } = renderPanel({ workflow: gateView });
+
+    expect(container.querySelector('.wf-stage-agent-line')).toBeNull();
+  });
+
+  it('draws no harness for a waiting gate when the page has no way to answer it', () => {
+    renderPanel({ stage: stageOf({ waiting: true, waitEndsAt: 100_000 }) });
+
+    expect(screen.queryByTestId('run-gate-form')).toBeNull();
+    expect(screen.getByTestId('run-gate-not-answerable')).toBeTruthy();
+    expect(screen.queryByTestId('run-harness-output')).toBeNull();
+  });
+
+  it('draws no harness for a gate the recipe declares, whatever its state', () => {
+    const gateView: WorkflowView = {
+      ...HELLO_VIEW,
+      stages: HELLO_VIEW.stages.map((stage) =>
+        stage.name === 'draft' ? { ...stage, kind: 'human_review' } : stage,
+      ),
+    };
+
+    renderPanel({
+      stage: stageOf({ status: 'passed' }),
+      workflow: gateView,
+    });
+
+    expect(tiles().join(' ')).not.toContain('Harness');
+  });
+
+  it('shows no form for a stage that does not wait', () => {
+    const gate: GatePanelPorts = {
+      answer: vi.fn(),
+      readRunState: vi.fn(),
+      scheduler: { wait: () => Promise.resolve() },
+      held: {},
+      hold: () => undefined,
+      onLeave: () => undefined,
+    };
+    renderPanel({ gate });
+
+    expect(screen.queryByTestId('run-gate-form')).toBeNull();
+  });
+
   it('says it is the Agent view, with the agent and harness of the stage', () => {
     renderPanel();
 
