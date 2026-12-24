@@ -1590,7 +1590,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     the `StageFields` description of which kinds a server sends,
     the order of the checks of `resumeRun`, where the check of the kept workflow reads the used workflows again and
     answers 422 `invalid_workflow`, the 409 description of `answerStage` (a waiting `uses` stage is
-    `gate_unverified`) and the slice 7 row of the reserved-keys table.
+    `gate_unverified`), the Trust passage (an edit to a used workflow ends the trust of every root that reaches it)
+    and the slice 7 row of the reserved-keys table.
 - **Older programs.** A program from before the second version reads a run whose state holds `CHILD_FAILED` as unreadable, as it
   does for `STOPPED` (contract 1.17.13), and it ignores `parent` and `child_run`. A client reads `kind` first, because a
   `uses` stage has no `agent`. Versions are not mixed on one workspace while a run that holds a child run exists.

@@ -1747,12 +1747,18 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   the files of each place, and its `.json` inside the folder. `workflow-engine/adapters/tests/corpus.rs` reads
   `corpus-uses/` too, a folder case through a resolver over its place folders, and its every-code test counts the folder.
   `workflow-engine/core/tests/codes.rs` lists the four codes in spec order, each raised through a resolver-backed check.
-  The resolver is optional: a caller that passes none (the runner's load until 7d, the server's routes until 7h) gets
-  the check of 7a1, which does not read the target, so a `uses` file that checks clean in 7a1 stays clean there.
+  The resolver is optional: a caller of `check_text` that passes none gets the check of 7a1, which does not read the
+  target, so a `uses` file that checks clean in 7a1 stays clean there. Each caller passes it in one step: `flow check`
+  and `flow show` and the shipped-store probes of `workflow-engine/adapters/src/shipped.rs` here; `flow run` and
+  `flow trust` (`cli/konductor-rs/src/cli/flow.rs`) in 7d; `flow verify` (`flow/verify.rs`) in 7f; the workflow
+  routes (`canvas/api.rs` check and save, `canvas/local.rs`, `canvas/new_file.rs`, `canvas/library.rs`) and the root
+  of `flow view` (`flow/view.rs`) in 7h; `startRun` and `resumeRun` (`canvas/api.rs`) in 7h3.
 - **Needs:** 7a1.
 - **Tests:** unit, one for each rule and code of the spec, each with its position:
   - a workflow reached twice is read and checked once;
-  - resolution: a project file reaching a project, a user and a shipped workflow, a user file reaching a project one
+  - resolution: `library/x` from a project file while a project and a user file named `x` exist, which finds the shipped
+    one; a shipped workflow whose `library/<name>` is found; a user file reaching a user and a shipped workflow (found);
+    a project file reaching a project, a user and a shipped workflow, a user file reaching a project one
     (`USES_TARGET_MISSING`), a shipped file with a bare `uses` value (`USES_TARGET_MISSING`), a planned Library row, a file
     found from the working folder outside a project, which resolves as a project file, a name that matches no workflow, a skipped project file with a usable user file of that name (found), and a project
     file that is a link beside a shipped workflow of that name (`USES_TARGET_MISSING`);
@@ -1866,7 +1872,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 ### 7d: Trust for reached workflows
 
-- **Adds:** the resolver passed by the runner's load, the reach of a file (each used workflow once, at any depth, with
+- **Adds:** the resolver passed by the runner's load of `flow run` and by `flow trust`, the reach of a file (each used workflow once, at any depth, with
   the place it was found), the frames `u`
   and `q` of the trust hash, the summary lines for each used workflow (its place, agents, `run` checks and `typed_input`
   stages), the rule that a user or shipped workflow needs confirmation when a workflow it reaches has a `run` check or a
@@ -1984,7 +1990,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 ### 7f: Resume and verify
 
-- **Adds:** the resume rule (a `uses` stage before the start is kept with its `child_run`, and one from the start on
+- **Adds:** the resolver passed by `flow verify`, the resume rule (a `uses` stage before the start is kept with its `child_run`, and one from the start on
   starts a child run from its first stage, reading the used workflows again), the engine refusal that a child run is not resumed, and the verify rule.
 - **Needs:** 7e5.
 - **Tests:** a resume that keeps a `uses` stage and one that runs it again, with the old child run untouched; a resume
@@ -2010,7 +2016,10 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs`,
   which drops the `uses` kind until 7h. 7g adds both filters: the code of slice 5 had the same two for the gate kinds,
   and 5n removed them. The canvas case of `workflow-canvas/src/api/workflow-extras.test.ts` that uses
-  `uses` as an unknown kind moves to `run`.
+  `uses` as an unknown kind moves to `run`. Because `workflow-canvas/stub-api/core/contract-drift.test.ts` compares
+  `STAGE_FIELDS` itself with that example, 7g also adds the `uses` entry to `STAGE_FIELDS` and the optional `uses` key
+  to `StageFields`, which `stageFieldsOf` in `stub-api/core/fields.ts` leaves out below build 7, and the case of
+  `stub-api/http/gates.test.ts` that compares a build 5 stub with `STAGE_FIELDS` compares with `stageFieldsOf(5)`.
 - **Needs:** 7b2, 7c.
 - **Tests:** `npm run api:lint`, the `openapi.test.ts` cases for `StageKind` with `uses`, for the version paragraph and
   for a key listed once, the stub's `workflow.test.ts` and the engine's `workflow.rs` with the filter above, and the drift test, with the `it.each(STAGE_REASONS)` cases of
@@ -2020,7 +2029,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 ### 7g2: The stub reads child runs
 
-- **Adds:** in the stub, `StageFields` taking `uses` as an optional key, as it takes a gate kind, the `uses` entry of `STAGE_FIELDS` served at
+- **Adds:** in the stub, the `uses` entry that 7g puts in `STAGE_FIELDS`, served at
   `STUB_BUILD` 7, which `workflow-canvas/test-support/field-rules-contract.test.ts` and
   `workflow-canvas/test-support/workflow-extras-contract.test.ts`
   read as a kind the page does not draw before 7i, the place rule of `checkWorkflow` (the root's place, a project file for a root with no
@@ -2050,7 +2059,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 ### 7h: The real server's workflow routes
 
-- **Adds:** the resolver passed by the workflow routes, `scope` on a workflow document, the lift of 7a4's refusal on
+- **Adds:** the resolver passed by the workflow routes and the root of `flow view`, `scope` on a workflow document, the lift of 7a4's refusal on
   the workflow routes, the `used` view that 7a5
   builds, the `uses` entry of `stage_fields` served from `workflow-engine/core/src/view.rs` at build 7, with
   `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs` keeping the `uses` kind of the contract
@@ -2081,7 +2090,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 ### 7h3: The real server acts on child runs
 
-- **Adds:** the lift of 7a4's refusal on `startRun` and `resumeRun`, a child run counted as started by the server that started the run at the top, `stopRun`, `answerStage` and
+- **Adds:** the resolver passed by `startRun` and `resumeRun`, so their check and their trust state read the reach,
+  the lift of 7a4's refusal on `startRun` and `resumeRun`, a child run counted as started by the server that started the run at the top, `stopRun`, `answerStage` and
   `sendStageInput` by a child run's id, the 409 `gate_unverified` and `answer_open` false of a waiting `uses` stage, and
   the 409 `cannot_resume` reason `child_run`.
 - **Needs:** 7g3, 7h2.
@@ -2090,7 +2100,9 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   waiting `uses` stage (409 `gate_unverified`); `getRun` of a parent while a child gate waits, where the `uses` stage and the run read `waiting`,
   `answer_open` is false and `wait_ends_at` is the gate's; a stop by a child run's id; an answer by a child run's id to a server
   that did not start the run at the top (403 `not_this_server`); a resume by a child run's id (409 `cannot_resume`), and an unknown id (404, not `child_run`); a used workflow broken between run and resume, where
-  `resumeRun` answers 422 `invalid_workflow` with its diagnostic; `resumeRun` of a halted parent, which starts a child
+  `resumeRun` answers 422 `invalid_workflow` with its diagnostic; `startRun` of a trusted project workflow whose used
+  workflow was edited, which answers 409 `trust_required`, with `trusted` false from `getWorkflow`; `startRun` of a file
+  whose used workflow is broken, which answers 422 `invalid_workflow` with `USES_TARGET_INVALID`; `resumeRun` of a halted parent, which starts a child
   run from its first stage, reads the used workflow again and is not `workflow_changed` after an edit to it; a stop by
   the id of a passed child (409 `not_running`).
 - **Demo:** `curl` answers a gate of a child run by its id on a run served by `flow view`.
