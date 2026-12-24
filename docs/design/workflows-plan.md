@@ -261,9 +261,9 @@ flowchart LR
 | 7a4  | 7a3                                  | Cycles and depth walk the workflows that 7a2 finds.                                                                                                            |
 | 7a5  | 7a4                                  | The `with` keys and the child params read the used workflow that 7a2 finds.                                                                                    |
 | 7a6  | 7a                                   | The server refuses the `uses` files that 7a's rules read, as 5a's server refused gate files.                                                                   |
-| 7a7  | 7a5                                  | The worst case and the reach of gates count the used workflows whose params 7a5 reads.                                                                         |
+| 7a7  | 7a5                                  | The worst case counts the used workflows whose params 7a5 reads.                                                                                               |
 | 7a8  | 7a7                                  | The reach of gates reads the same used workflows as the worst case.                                                                                            |
-| 7b   | 7a8                                  | The contract rows describe what the engine checks, through 7a7.                                                                                                |
+| 7b   | 7a8                                  | The contract rows describe what the engine checks, through 7a8.                                                                                                |
 | 7b2  | 7b                                   | The stub checks one file and its reach, under the stub build and the codes that 7b adds.                                                                       |
 | 7b3  | 7b2                                  | The stub reads the params and the worst case of the used workflow that 7b2 finds.                                                                              |
 | 7c   | 7a                                   | The state fields read the stage kind that 7a adds.                                                                                                             |
@@ -286,8 +286,8 @@ flowchart LR
 | 7g4  | 7g2                                  | The stub serves the workflow-document fields that 7g defines.                                                                                                  |
 | 7g5  | 7g3, 7g4                             | The stub serves the child runs that 7g3 defines, beside the documents of 7g4.                                                                                  |
 | 7g6  | 7g5                                  | Runs and actions need the read side.                                                                                                                           |
-| 7g7  | 7a8, 7g4                             | The check answer carries the map that 7a7 builds, with the stub of 7g4 to compare.                                                                             |
-| 7h   | 7a6, 7g4, 7g7                        | The workflow routes serve the `used` view that 7a7 builds and lift 7a6's refusal, as 7g4's stub cases show.                                                    |
+| 7g7  | 7a8, 7g4                             | 7g7 builds the map from the reach of 7a8 and puts it in the check answer, with the stub of 7g4 to compare.                                                     |
+| 7h   | 7a6, 7g4, 7g7                        | The workflow routes serve the `used` view that 7g7 builds and lift 7a6's refusal, as 7g4's stub cases show.                                                    |
 | 7h2  | 7e8, 7f, 7g5, 7h                     | The server serves real child runs, which `flow run` starts from 7e8, and the runs that resume reads, with the stub cases of 7g5.                               |
 | 7h3  | 7h2                                  | Starting and resuming read the child runs that 7h2 serves.                                                                                                     |
 | 7h4  | 7g6, 7h3                             | Actions by a child run's id need the server to read child runs and the stub cases of 7g6.                                                                      |
@@ -1659,7 +1659,8 @@ and `with` report as the spec's [Keys](workflows-spec.md#keys) rule says until 7
 and the canvas control reach a user in the same release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
 crate, and the adapters and CLI crates forward it. With the feature on, the build slice is 7 and the skipped slices are
 3b and 6, because no engine code or canvas control serves the keys of slice 6. If slice 6 ships first, the list holds 3b
-only, and 7a leaves it so. The stub has no build setting: its build is the constant `BUILD_SLICE` in
+only, and 7a leaves it so. If slice 6 ships while 7a to 7j are open, its release step drops 6 from the skip lists
+of `preview-slice-7` and `STUB_BUILD` 7 and from the tests that assert them. The stub has no build setting: its build is the constant `BUILD_SLICE` in
 `workflow-canvas/stub-api/core/keys.ts`. 7b adds the setting `STUB_BUILD`, which the stub's test harness, `stub-api/main.ts` and `stub-api/web-servers.ts`
 read, for the stub demos, Playwright and the screenshots. Tests, demos and CI jobs of 7a to 7j
 build with the feature, and the release-binary test asserts the released slice (5, or 6 if slice 6 ships first) until 7k.
@@ -1681,8 +1682,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 | Step | Layer          | Rule group                                                                                    | Size: files / code / tests |
 | ---- | -------------- | --------------------------------------------------------------------------------------------- | -------------------------- |
-| 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal | 9 / 150 / 220              |
-| 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 5 / 140 / 240              |
+| 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal | 17 / 160 / 220             |
+| 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 10 / 150 / 240             |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 6 / 160 / 180              |
 | 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 7 / 90 / 260               |
 | 7a4  | engine         | Reuse keys, reach: cycles and depth                                                           | 3 / 80 / 180               |
@@ -2056,7 +2057,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `outcome`, which the child's prompts do not hold.
 - **Needs:** 7e.
 - **Tests:** functional, on the fake harness: the `with` value and a pass-through param in the child's prompt; a same-name parent param with no value and a
-  child default `src/`, where the child's prompt holds `src/`; a `with: { p: '{run.p}' }` entry that renders as the
+  child default `src/`, where the child's prompt holds `src/`; `with: { target: '{write.code}' }`, which gives the
+  child's prompt `src/feature.py` and none of that file's bytes; a `with: { p: '{run.p}' }` entry that renders as the
   empty string and satisfies a required child param; a
   `with` reference to a parent param that has no value, which gives the child the empty string over its default; a
   used workflow edited during the run, and a prompt file of it edited during the run, which leave the child on the
@@ -2190,10 +2192,11 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   opens the next minor version instead): `scope` on a workflow
   document, the `used` map beside the view, the place of a text that `checkWorkflow` checks, the Trust passage and
   the `trusted` description. The `used` view is
-  `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, with `params` leaving out `goal`.
+  `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, with `params` leaving out `goal` and
+  `scope` a `UsedScope` (`project`, `user` or `shipped`) of its own.
 - **Needs:** 7g.
 - **Tests:** `npm run api:lint`, `openapi.test.ts` cases for the Trust passage, the `trusted` description and the
-  `checkWorkflow` place passage, and schema cases for `scope` and each field of the `used` map.
+  `checkWorkflow` place passage, and schema cases for `scope` and each field of the `used` map, a `UsedScope` of `shipped` among them.
 - **Demo:** the contract validates a workflow document with a `uses` stage, its `used` map and its `scope`.
 
 ### 7g3: The contract for child runs

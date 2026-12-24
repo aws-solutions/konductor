@@ -1590,7 +1590,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     has two stage-kind keys. An entry is a `used` view,
     `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, or `null` when the `uses` value is not
     a valid name or the stage has a `USES_` code, where `name` is the workflow name without `library/`,
-    `scope` is `project`, `user` or `shipped`, as a run's state names the place, each param
+    `scope` is a `UsedScope` of its own, `project`, `user` or `shipped`, as a run's state names the place (not the
+    `WorkflowScope` of a document, which has no `shipped`), each param
     other than `goal` is `{ name, required, default }`, in the order of the used workflow's file, with `default` `null` for a param that has none, `asks_input` is true when the used workflow reaches a
     `human_input` stage at any depth, which the Designer's `on_fail` choice reads, and `asks_review` is true when it
     reaches a `human_review` stage at any depth, which the Designer's `on_exhausted` choice reads;
