@@ -248,8 +248,8 @@ stages:
   Consequences: a file rename renames the workflow.
 - **D3. Keys of later slices are reserved.** Such a key reports `NOT_SUPPORTED_BY_THIS_BUILD` with its slice. Why: a
   file naming a missing feature must fail, not run without it. Rejected: `UNKNOWN_KEY`, which reads as a typo.
-  Consequences: the spec lists each planned key with its slice. A key is reserved once the key table lists it, and a
-  build whose table does not list a key reports `UNKNOWN_KEY` for it. `stages[].with` is such a key until the table lists it (D144).
+  Consequences: the spec lists each planned key with its slice, and its
+  [Keys](workflows-spec.md#keys) rule says what a build reports for one (D144).
 - **D4. Diagnostic codes are public API.** Why: tests and the canvas API contract depend on the names (12 are shared).
   Rejected: message text breaks on rewording; numeric codes are unreadable in logs. Consequences: a misnamed code stays;
   a changed rule keeps its code, and a new case gets a new one.

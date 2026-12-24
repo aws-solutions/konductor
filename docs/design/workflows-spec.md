@@ -31,8 +31,8 @@ defaults to the file name without `.yml` and must equal it when present (`NAME_M
 
 - YAML 1.2 core schema, exactly one document. Only `true` and `false` are booleans. Anchors, aliases, merge keys, tags,
   a second document and non-scalar keys are `YAML_UNSUPPORTED`. The root and every stage must be mappings
-  (`NOT_A_MAPPING`). A key twice in one mapping is `DUPLICATE_KEY`, never "last one wins". A key that the key table does not list is
-  `UNKNOWN_KEY` ([Keys](#keys)).
+  (`NOT_A_MAPPING`). A key twice in one mapping is `DUPLICATE_KEY`, never "last one wins". [Keys](#keys) says
+  what a key outside the build reports.
 - A path is one or more segments joined by `/`. A segment is not empty, not `.` and not `..`. The path has no `\`, no
   control character (U+0000 to U+001F and U+007F to U+009F), does not start with `/`, and does not start with a drive
   letter and a colon such as `C:`. A trailing `/` is an empty segment, so it is not allowed. Case is kept as written.
@@ -1290,8 +1290,7 @@ run exits 1.
 
 A `uses` stage runs another workflow as one stage. The workflow it names is the **used workflow**, and its run is a
 **child run** of the run that holds the stage. A team writes a review once and calls it from each workflow that needs
-it (D144). A build whose key table lists a key below and that does not read slice 7 reports
-`NOT_SUPPORTED_BY_THIS_BUILD` for it, and a build whose table lacks `with` reports `UNKNOWN_KEY`, as [Keys](#keys) says. A key only adds (D20),
+it (D144). A build without slice 7 reports these keys as [Keys](#keys) says. A key only adds (D20),
 and the canvas edits each key with a control in the same slice (D13). The keys carry the tag `7`, because they ship
 together.
 
@@ -1976,8 +1975,7 @@ needs the changes below.
   `trust_required`, `already_running`, `harness_unavailable`. `trust_pending` and `trust_declined` (contract 1.29.0) come
   at the same step as `trust_required` and take its place when `flow view` asks a person. With no workflow open,
   `no_workflow_open` comes before all three (contract 1.30.0), so nothing is asked and nothing is trusted.
-- **Diagnostics.** A key of a later slice that the build's key table lists reports `NOT_SUPPORTED_BY_THIS_BUILD`, not
-  `UNKNOWN_KEY`. `DiagnosticCode`
+- **Diagnostics.** A key of a later slice reports as [Keys](#keys) says. `DiagnosticCode`
   gains the [codes this design adds](#diagnostics-and-codes), and the shared names and meanings stay.
 - **Evolution sentence.** The sentence "a later version only adds" is amended. This change makes `format` required,
   narrows `version` and drops the string form of `intent`, and none of those is an addition. The same change says
@@ -2186,8 +2184,8 @@ the Keys table or the reserved keys.
 
 ## Reserved keys
 
-These keys and stage kinds belong to later slices (D3). One that the build's key table lists, but whose slice the build
-does not read, is `NOT_SUPPORTED_BY_THIS_BUILD` and names the slice ([Keys](#keys)). Each is written as its key path:
+These keys and stage kinds belong to later slices (D3). [Keys](#keys) says what a build reports for each. Each is
+written as its key path:
 
 | Slice | Keys and stage kinds                                                                                                                                       |
 | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2195,7 +2193,7 @@ does not read, is `NOT_SUPPORTED_BY_THIS_BUILD` and names the slice ([Keys](#key
 | 4     | `stages[].on_fail`, `stages[].max_iterations`, `stages[].on_exhausted`                                                                                     |
 | 5     | the stage kinds `stages[].human_review` and `stages[].human_input`                                                                                         |
 | 6     | `stages[].parallel`                                                                                                                                        |
-| 7     | the stage kind `stages[].uses`, and, once the key table lists them, the keys `stages[].with` and `stages[].with.<name>` (before that, `UNKNOWN_KEY`) |
+| 7     | the stage kind `stages[].uses`, and the keys `stages[].with` and `stages[].with.<name>`                                                                    |
 | 8     | `stages[].renamed_from`, `stages[].required`                                                                                                               |
 | 11b   | `fallback_sop`                                                                                                                                             |
 | 12    | `runner_options`                                                                                                                                           |

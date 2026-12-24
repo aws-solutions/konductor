@@ -302,8 +302,8 @@ later parts are not in the first release. Slice 14 is cut into 14a Kiro, 14b Cla
 - **The canvas shows only what the engine honors.** A control ships in the same step as the engine feature behind it
   (D13). Until then the canvas reports the key as `NOT_SUPPORTED_BY_THIS_BUILD`.
 - **The subset rule.** A build at slice N validates the keys of slices 1 to N, except a slice in the list of skipped
-  slices (3b, from 4a). A key of a later slice that the key table lists is a named error,
-  `NOT_SUPPORTED_BY_THIS_BUILD`, that says which slice adds it (D3), and one the table does not list is `UNKNOWN_KEY`. The build slice is one constant. A test lists every
+  slices (3b, from 4a). A key of a later slice reports as the spec's
+  [Keys](workflows-spec.md#keys) rule says (D3). The build slice is one constant. A test lists every
   key in the wire types with exactly one slice tag, and fails when a key has none, two, or a tag that no slice has.
 - **Tests per step.** Unit tests for the core, functional tests with the fake harness through the real adapters,
   and Playwright tests for any canvas change.
@@ -1591,7 +1591,7 @@ the release-binary test asserts slice 4 until 5n.
 
 A stage can run another workflow as a child run. The rules are in the [spec](workflows-spec.md#reuse-slice-7). The
 slice has twenty-four steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
-and `with` report `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 7k raises the constant in the engine
+and `with` report as the spec's [Keys](workflows-spec.md#keys) rule says until 7k raises the constant in the engine
 (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine key
 and the canvas control reach a user in the same release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
 crate, and the adapters and CLI crates forward it. With the feature on, the build slice is 7 and the skipped slices are
