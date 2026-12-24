@@ -1810,7 +1810,9 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
     pattern (`INVALID_NAME` at the key and no `INVALID_VALUE` there, also beside a `USES_` code), and no `with` key or param diagnostic
     beside a stage with a `USES_` code;
   - params: a pass-through, an unset optional parent param that leaves the child's default in force, a `with` that wins,
-    and a required param with no source, with a default and with a parent param.
+    and a required param with no source (`INVALID_VALUE` at the `uses` value), with a default (clean), with a required
+    parent param of that name (clean), with a parent param of that name that has a default (clean), and with an optional
+    parent param of that name that has no default (`INVALID_VALUE` at the `uses` value).
 - **Demo:** `flow check` on a file whose `with` names a key the child has no param for prints `INVALID_VALUE` at the key.
 
 ### 7a4: The refusals on the real server

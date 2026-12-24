@@ -1541,8 +1541,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
 
 - The Designer adds a stage of the kind Workflow. It offers the workflows that the root file may reach by [the name rule](#reuse-keys), other than itself (as
   `listWorkflows` and `listLibrary` give them, with the entries of `scope` project left out for a root in the user
-  place, and no planned Library row; a user workflow that a project file of the same name hides is not offered there and is written in the YAML
-  instead), writes `library/<name>` for a Library entry, and shows the used workflow's
+  place, and no planned Library row; a user workflow that a project file of the same name hides is not offered: a project root cannot reach it by name,
+  and a root in the user place reaches it by its name written in the YAML), writes `library/<name>` for a Library entry, and shows the used workflow's
   outcome, its stage count and its params. A param of the used workflow other than `goal` has a row for its `with` value, and a param the
   parent also declares says that it passes through. A row left empty writes no entry, and a stage with no entry writes no `with`.
   Changing the kind asks first, as for a gate, and clears the keys that the chosen kind does not take. The `on_fail` choice offers no
