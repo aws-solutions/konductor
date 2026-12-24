@@ -11,9 +11,25 @@ export interface LoopPlan {
   continues: boolean;
 }
 
-/** One session of a simulated run: a pass of a stage, and how it ends. */
+/** How long a gate waits for an answer: 60 minutes. */
+export const GATE_WAIT_MS = 3_600_000;
+
+/** What a person answered a gate, in the order the answers came. */
+export interface GateAnswerRecord {
+  /** The place of the gate in the list. */
+  stage: number;
+  approve: boolean;
+  /** When the owner took the answer. */
+  time: number;
+}
+
+/** One session of a simulated run: a pass of a stage, and how it ends. A gate has a slot too, with no session. */
 export interface Slot {
   index: number;
+  /** The slot is a pass of a gate: it waits for an answer, and ends when it comes, at the end of 60 minutes or at a stop. */
+  gate?: true;
+  /** When the answer of a gate was taken. */
+  answeredAt?: number;
   /** The pass of the stage, from 1. */
   iteration: number;
   end:
@@ -36,6 +52,10 @@ export interface SlotPlan {
   fails?: { at: number; times: number };
   /** The session that a stop ended, by its place among the sessions. */
   stopAt?: number;
+  /** The places of the gates in the list. */
+  gates?: ReadonlySet<number>;
+  /** The answers taken so far, oldest first. A gate takes the next one for its place on each pass. */
+  answers?: readonly GateAnswerRecord[];
 }
 
 /** The loop whose body holds the stage at `index`. */
@@ -55,6 +75,7 @@ export function loopOf(
 export function slotsOf(plan: SlotPlan): Slot[] {
   const slots: Slot[] = [];
   const passes = new Map<number, number>();
+  const taken = new Map<number, number>();
   let index = plan.from;
   while (index < plan.stages) {
     const iteration = (passes.get(index) ?? 0) + 1;
@@ -62,12 +83,48 @@ export function slotsOf(plan: SlotPlan): Slot[] {
     if (plan.stopAt === slots.length) {
       slots.push({
         index,
+        ...(plan.gates?.has(index) === true ? { gate: true as const } : {}),
         iteration,
         end: { status: 'blocked', reason: 'STOPPED' },
       });
       break;
     }
-    if (plan.block?.at === index && iteration === 1) {
+    const isGate = plan.gates?.has(index) === true;
+    // A gate waits for its answer. With none, the wait ends at 60 minutes with `TIMEOUT`, and the run ends there.
+    let rejected: GateAnswerRecord | undefined;
+    if (isGate) {
+      const count = taken.get(index) ?? 0;
+      const answer = (plan.answers ?? []).filter(
+        (record) => record.stage === index,
+      )[count];
+      taken.set(index, count + 1);
+      if (!answer) {
+        slots.push({
+          index,
+          gate: true,
+          iteration,
+          end: {
+            status: 'blocked',
+            reason: 'TIMEOUT',
+            detail: 'No answer in 60 minutes.',
+          },
+        });
+        break;
+      }
+      if (answer.approve) {
+        slots.push({
+          index,
+          gate: true,
+          answeredAt: answer.time,
+          iteration,
+          end: { status: 'passed' },
+        });
+        index++;
+        continue;
+      }
+      rejected = answer;
+    }
+    if (!isGate && plan.block?.at === index && iteration === 1) {
       slots.push({
         index,
         iteration,
@@ -75,20 +132,31 @@ export function slotsOf(plan: SlotPlan): Slot[] {
       });
       break;
     }
-    const failed = plan.fails?.at === index && iteration <= plan.fails.times;
+    const failed =
+      rejected !== undefined ||
+      (plan.fails?.at === index && iteration <= plan.fails.times);
     if (!failed) {
       slots.push({ index, iteration, end: { status: 'passed' } });
       index++;
       continue;
     }
-    const reason: StageReason = 'RESULT_FAILURE';
+    const reason: StageReason =
+      rejected === undefined ? 'RESULT_FAILURE' : 'REJECTED';
+    const gate = rejected === undefined ? {} : { gate: true as const };
+    // A rejected review says so to a person.
+    const said =
+      rejected === undefined ? {} : { detail: 'Rejected by a person.' };
+    const answeredAt =
+      rejected === undefined ? {} : { answeredAt: rejected.time };
     const loop = plan.loops.find((candidate) => candidate.tail === index);
     if (loop && iteration < loop.max) {
       const repeat = { entry: loop.entry, iteration: iteration + 1, reason };
       slots.push({
         index,
+        ...gate,
+        ...answeredAt,
         iteration,
-        end: { status: 'blocked', reason },
+        end: { status: 'blocked', reason, ...said },
         repeat,
       });
       // Every stage of the body takes the next pass, a stage a resume carried included.
@@ -97,12 +165,20 @@ export function slotsOf(plan: SlotPlan): Slot[] {
       continue;
     }
     if (!loop) {
-      slots.push({ index, iteration, end: { status: 'blocked', reason } });
+      slots.push({
+        index,
+        ...gate,
+        ...answeredAt,
+        iteration,
+        end: { status: 'blocked', reason, ...said },
+      });
       break;
     }
     const detail = `Last pass ended with ${reason}.`;
     slots.push({
       index,
+      ...gate,
+      ...answeredAt,
       iteration,
       end: { status: 'blocked', reason: 'LOOP_EXHAUSTED', detail },
     });
@@ -119,6 +195,36 @@ export interface StageSoFar {
   detail?: string;
   iteration: number;
   passes: StagePass[];
+}
+
+/** When a slot begins and ends. */
+export interface SlotTime {
+  begin: number;
+  end: number;
+}
+
+/**
+ * The time of each slot. A session takes `stageMs`. A gate waits until its
+ * answer, or 60 minutes without one. A stop ends the last slot when it came.
+ */
+export function timesOf(
+  startedAt: number,
+  stageMs: number,
+  slots: readonly Slot[],
+  endsAt?: number,
+): SlotTime[] {
+  const times: SlotTime[] = [];
+  let begin = startedAt;
+  slots.forEach((slot, place) => {
+    let end =
+      slot.gate === true
+        ? (slot.answeredAt ?? begin + GATE_WAIT_MS)
+        : begin + stageMs;
+    if (endsAt !== undefined && place === slots.length - 1) end = endsAt;
+    times.push({ begin, end });
+    begin = end;
+  });
+  return times;
 }
 
 /**
@@ -180,7 +286,12 @@ export function stagesAfter(
   const next = slots[ended];
   if (running && next) {
     const stage = state[next.index];
-    if (stage) state[next.index] = { ...stage, status: 'running' };
+    if (stage) {
+      state[next.index] = {
+        ...stage,
+        status: next.gate === true ? 'waiting' : 'running',
+      };
+    }
   }
   return state;
 }

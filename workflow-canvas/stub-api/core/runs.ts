@@ -3,6 +3,8 @@ import type { Clock } from './clock.ts';
 import { HARNESS, MAX_GOAL_CHARS } from './contract.ts';
 import type {
   CheckState,
+  GateKind,
+  GateQuestion,
   Run,
   RunEvent,
   RunStage,
@@ -10,10 +12,14 @@ import type {
   StageReason,
 } from './model.ts';
 import {
+  GATE_WAIT_MS,
   slotsOf,
   stagesAfter,
+  timesOf,
+  type GateAnswerRecord,
   type LoopPlan,
   type Slot,
+  type SlotTime,
   type StageSoFar,
 } from './loop-run.ts';
 import { scriptOf, type TimedEvent, type TypedInput } from './run-events.ts';
@@ -39,8 +45,23 @@ export interface RunChecks {
   readonly doneWhen: Readonly<Record<string, readonly string[]>>;
 }
 
+/** A stage that waits for a person, by its place in the list. */
+export interface GatePlan {
+  at: number;
+  kind: GateKind;
+  /** The instruction, which a waiting stage shows. */
+  instruction: string;
+  outcome?: string;
+  /** The questions of a `human_input`, in file order. */
+  questions?: readonly GateQuestion[];
+  /** The note path of a `human_review` that declares one. */
+  notePath?: string;
+}
+
 /** What a simulated run reports and how it ends. A run with no plan passes every stage. */
 export interface RunPlan {
+  /** The gates of the workflow. */
+  gates?: readonly GatePlan[];
   /** The stage that is blocked on its first pass, by its place in the list, and why. */
   block?: { at: number; reason: StageReason };
   /** The loops of the workflow. */
@@ -94,7 +115,11 @@ interface StartedRun {
   scope: string;
   /** The sessions of the run, in order. */
   slots: Slot[];
+  /** When each slot begins and ends. */
+  times: SlotTime[];
   script: TimedEvent[];
+  /** What people answered the gates of the run, in order. The text of an answer is never kept. */
+  answers: GateAnswerRecord[];
   /** When a stop ended the run, which is in the middle of a stage and not at the end of one. */
   endsAt?: number;
   /** The typed messages, in the order they came. */
@@ -171,7 +196,9 @@ export class RunSimulator {
       ...(text === undefined ? {} : { text }),
       scope,
       inputs: [],
+      answers: [],
       slots: [],
+      times: [],
       script: [],
     };
     this.replan(run);
@@ -188,11 +215,10 @@ export class RunSimulator {
     const run = this.runs.get(runId);
     if (!run || this.isDone(run)) return;
     const now = this.clock.now();
-    const elapsed = Math.max(0, now - run.startedAt);
     run.plan = {
       ...run.plan,
       neverEnds: false,
-      stopAt: Math.min(this.currentSlot(run, elapsed), run.slots.length - 1),
+      stopAt: Math.min(this.currentSlot(run), run.slots.length - 1),
     };
     run.endsAt = now;
     this.replan(run);
@@ -208,13 +234,18 @@ export class RunSimulator {
       ...(plan.block === undefined ? {} : { block: plan.block }),
       ...(plan.fails === undefined ? {} : { fails: plan.fails }),
       ...(plan.stopAt === undefined ? {} : { stopAt: plan.stopAt }),
+      gates: gateSet(plan),
+      answers: run.answers,
     });
+    run.times = timesOf(run.startedAt, this.stageMs, run.slots, run.endsAt);
     run.script = scriptOf({
       runId: run.runId,
       startedAt: run.startedAt,
       order,
       stageMs: this.stageMs,
       slots: run.slots,
+      times: run.times,
+      gates: gateSet(plan),
       loops: plan.loops ?? [],
       neverEnds: plan.neverEnds,
       outputs: plan.outputs,
@@ -250,6 +281,36 @@ export class RunSimulator {
     run.inputs.push({ time: this.clock.now(), stage, text });
     this.replan(run);
     return 'sent';
+  }
+
+  /**
+   * What an answer for `stage` meets: `taken` once the gate has it, or `not_waiting` when the stage is not a gate that
+   * waits. The stub applies the answer at once. Only the decision is kept, never the text.
+   */
+  answerGate(
+    runId: string,
+    stage: string,
+    approve: boolean,
+  ): 'taken' | 'not_waiting' {
+    const run = this.runs.get(runId);
+    const index = run ? run.order.indexOf(stage) : -1;
+    if (!run || index === -1) return 'not_waiting';
+    if (this.stagesNow(run)[index]?.status !== 'waiting') {
+      return 'not_waiting';
+    }
+    run.answers.push({ stage: index, approve, time: this.clock.now() });
+    this.replan(run);
+    return 'taken';
+  }
+
+  /** The gate a stage is, while it waits. */
+  waitingGate(runId: string, stage: string): GatePlan | undefined {
+    const run = this.runs.get(runId);
+    const index = run ? run.order.indexOf(stage) : -1;
+    if (!run || this.stagesNow(run)[index]?.status !== 'waiting') {
+      return undefined;
+    }
+    return run.plan.gates?.find((gate) => gate.at === index);
   }
 
   /** The runs of `workflow` so far, newest first, at most `limit` of them. */
@@ -292,7 +353,19 @@ export class RunSimulator {
     const now = this.clock.now();
     const happened = run.script.filter((timed) => timed.time <= now);
     const finished = this.isDone(run);
-    const next = run.script.find((timed) => timed.time > now);
+    const scheduled = run.script.find((timed) => timed.time > this.clock.now());
+    // A gate that waits has its timeout an hour away, and an answer can come at any moment, so a caller that waits for
+    // the next event looks again within a second.
+    const asking = this.stagesNow(run).some(
+      (stage) => stage.status === 'waiting',
+    );
+    const next =
+      scheduled && asking
+        ? {
+            ...scheduled,
+            time: Math.min(scheduled.time, this.clock.now() + 1000),
+          }
+        : scheduled;
     const keepConsole =
       !finished || now < this.finishTime(run) + CONSOLE_GRACE_MS;
     const lines = happened.filter((timed) => timed.event.type === 'console');
@@ -330,6 +403,8 @@ export class RunSimulator {
     const index = run ? run.order.indexOf(stage) : -1;
     const now = run && this.stagesNow(run)[index];
     if (!run || !now) return undefined;
+    // A gate starts no session, so it has no record of one.
+    if (run.plan.gates?.some((gate) => gate.at === index)) return undefined;
     const pass = iteration ?? now.iteration;
     // A stage a resume carries passed in the old run, so the new run keeps no file for its first pass.
     if (index < (run.plan.from ?? 0) && pass === 1) return undefined;
@@ -349,26 +424,33 @@ export class RunSimulator {
 
   private describe(run: StartedRun): Run {
     const done = this.isDone(run);
-    const now = this.stagesNow(run);
+    const states = this.stagesNow(run);
     const stages: Run['stages'] = {};
     run.order.forEach((name, index) => {
-      const stage = this.runStage(run, index, now[index]);
+      const stage = this.runStage(run, index, states[index]);
       // A stage a resume carries passed in the old run, so the new run keeps no file for it, as on the real server.
       const carried =
         index < (run.plan.from ?? 0) && stage.iteration === undefined;
-      const kept = carried ? undefined : stageOutputText(name, stage);
+      const isGate = run.plan.gates?.some((gate) => gate.at === index);
+      const kept = carried || isGate ? undefined : stageOutputText(name, stage);
       stages[name] =
         kept === undefined
           ? stage
           : { ...stage, output_bytes: new TextEncoder().encode(kept).length };
     });
-    const halted = done && now.some((stage) => stage.status === 'blocked');
+    const halted = done && states.some((stage) => stage.status === 'blocked');
     return {
       run_id: run.runId,
       workflow: run.workflow,
       harness: HARNESS,
       goal: run.goal,
-      status: !done ? 'running' : halted ? 'halted' : 'passed',
+      status: !done
+        ? states.some((stage) => stage.status === 'waiting')
+          ? 'waiting'
+          : 'running'
+        : halted
+          ? 'halted'
+          : 'passed',
       started_at: formatTimestamp(run.startedAt),
       finished_at: done ? formatTimestamp(this.finishTime(run)) : null,
       exit_code: !done ? null : halted ? 1 : 0,
@@ -390,14 +472,7 @@ export class RunSimulator {
     if (this.isDone(run)) {
       return stagesAfter(stages, from, run.slots, run.slots.length, false);
     }
-    const elapsed = Math.max(0, this.clock.now() - run.startedAt);
-    return stagesAfter(
-      stages,
-      from,
-      run.slots,
-      this.currentSlot(run, elapsed),
-      true,
-    );
+    return stagesAfter(stages, from, run.slots, this.currentSlot(run), true);
   }
 
   private runStage(
@@ -411,7 +486,9 @@ export class RunSimulator {
       iteration: 1,
       passes: [],
     };
+    const gate = run.plan.gates?.find((candidate) => candidate.at === index);
     const stage: RunStage = {
+      kind: gate?.kind ?? 'agent',
       status,
       ...(reason === undefined ? {} : { reason }),
       ...(detail === undefined ? {} : { detail }),
@@ -422,14 +499,46 @@ export class RunSimulator {
       ...(iteration > 1 ? { iteration } : {}),
       ...(passes.length > 0 ? { passes } : {}),
     };
+    if (gate) return this.gateStage(run, index, gate, stage, iteration);
     if (status !== 'running' || !this.takesInput(run, name)) return stage;
-    const elapsed = Math.max(0, this.clock.now() - run.startedAt);
-    const ends =
-      run.startedAt + (this.currentSlot(run, elapsed) + 1) * this.stageMs;
+    const ends = run.times[this.currentSlot(run)]?.end ?? run.startedAt;
     return {
       ...stage,
       input_open: true,
       input_ends_at: formatTimestamp(ends),
+    };
+  }
+
+  // A gate that has been asked keeps the end of its wait, and one that waits carries what its form draws from.
+  private gateStage(
+    run: StartedRun,
+    index: number,
+    gate: GatePlan,
+    stage: RunStage,
+    iteration: number,
+  ): RunStage {
+    const at = this.clock.now();
+    const slot = run.slots.findIndex(
+      (candidate) =>
+        candidate.index === index && candidate.iteration === iteration,
+    );
+    const begin = run.times[slot]?.begin;
+    const asked =
+      stage.status !== 'pending' && begin !== undefined && begin <= at;
+    const waited = asked
+      ? { wait_ends_at: formatTimestamp(begin + GATE_WAIT_MS) }
+      : {};
+    if (stage.status !== 'waiting') return { ...stage, ...waited };
+    return {
+      ...stage,
+      ...waited,
+      answer_open: !run.plan.neverEnds,
+      instruction: gate.instruction,
+      ...(gate.outcome === undefined ? {} : { outcome: gate.outcome }),
+      ...(gate.questions === undefined
+        ? {}
+        : { questions: gate.questions.map((question) => ({ ...question })) }),
+      ...(gate.notePath === undefined ? {} : { note_path: gate.notePath }),
     };
   }
 
@@ -440,9 +549,12 @@ export class RunSimulator {
     );
   }
 
-  // The place of the session that runs now. A run that never ends stays in its first one.
-  private currentSlot(run: StartedRun, elapsed: number): number {
-    return run.plan.neverEnds ? 0 : Math.floor(elapsed / this.stageMs);
+  // The place of the slot that runs at this time, or the number of slots when the last one has ended. A run that never ends stays in its first one.
+  private currentSlot(run: StartedRun): number {
+    if (run.plan.neverEnds) return 0;
+    const at = this.clock.now();
+    const place = run.times.findIndex((time) => at < time.end);
+    return place === -1 ? run.slots.length : place;
   }
 
   // A run ends when its last session ends.
@@ -452,7 +564,7 @@ export class RunSimulator {
 
   private finishTime(run: StartedRun): number {
     if (run.endsAt !== undefined) return run.endsAt;
-    return run.startedAt + run.slots.length * this.stageMs;
+    return run.times.at(-1)?.end ?? run.startedAt;
   }
 
   private newRunId(startedAt: number): string {
@@ -461,6 +573,11 @@ export class RunSimulator {
     while (this.runs.has(runId)) runId = `${prefix}-${this.suffix()}`;
     return runId;
   }
+}
+
+// The places of the gates of a plan.
+function gateSet(plan: RunPlan): ReadonlySet<number> {
+  return new Set((plan.gates ?? []).map((gate) => gate.at));
 }
 
 // The list carries at most the session's goal limit, cut between code points.

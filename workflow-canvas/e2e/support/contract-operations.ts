@@ -28,6 +28,7 @@ export const CONTRACT_OPERATIONS = [
   'stopRun',
   'resumeRun',
   'sendStageInput',
+  'answerStage',
   'listRuns',
   'listLibrary',
   'getLibraryWorkflow',

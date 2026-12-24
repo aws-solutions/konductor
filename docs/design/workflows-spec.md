@@ -1233,7 +1233,7 @@ prompt, because a reference may not name an output of a later stage.
   earlier pass says so in its pass list.
 - **The answer route.** `answerStage` is `POST /api/runs/{id}/stages/{stage}/answer`. A review takes `{ decision, note? }`
   and an input takes `{ answers: { <output>: <text> } }`, one text for each question. The route checks, in this order: a
-  body that has neither shape, or both, or an unknown key (400 `bad_request`), the run and the stage (404), that this server started the run (403
+  body that has neither shape, or both, or an unknown key, or a value of another type, or a text with a lone surrogate (400 `bad_request`), the run and the stage (404), that this server started the run (403
   `not_this_server`), that the stage is a waiting gate (409 `not_waiting`), that the body has the shape of the gate's
   kind (400 `bad_request`), and the answer (422 `bad_answer` for a text that [Typed text](#typed-text) refuses, a
   `decision` other than `approve` or `reject`, a missing or unknown question, or a `note` for a stage with no note
@@ -1654,7 +1654,7 @@ needs the changes below.
   `project_root` to the session. They are not a step of the plan: the server and the page ship them on the integration
   branch (#622, #623). `openWorkflow` makes a bare name from the project or user folder the session root and writes
   nothing; a shipped workflow is not found by it, and a Library copy opens it.
-- **Later versions.** The contract is at 1.40.1. Contract 1.28.0 (#296) adds `kiro-cli-acp` and `claude-acp` to
+- **Later versions.** The contract is at 1.41.0. Contract 1.28.0 (#296) adds `kiro-cli-acp` and `claude-acp` to
   `Harness`, the names `flow run` records for a run through an ACP adapter. No request takes them, because `flow view`
   takes no ACP harness. Contract 1.29.0 (#640) adds the wait of `POST /api/run` while a person answers in the terminal
   of `flow view` (up to 12 seconds, and a client allows at least 15) and the codes `trust_pending` and `trust_declined`.
@@ -1683,7 +1683,8 @@ needs the changes below.
   `ended`, `stopping`, `cannot_ask` or `locked`), gives `trust_declined` a `fix` that names the command, and lets a
   question about the same reference and trust hash be asked again at once after one that timed out (D141).
   Contract 1.40.0 adds the loops of slice 4, as [Loop canvas](#loop-canvas) lists them. Contract 1.40.1 changes
-  descriptions only: every build of it reads the loop keys.
+  descriptions only: every build of it reads the loop keys. Contract 1.41.0 adds the human gates of slice 5, as
+  [Human gates](#gate-canvas) lists them.
 - **Stub and tests.** The stub validator, its fixtures and the example texts in the contract change in the same change
   as the contract, so the stub never accepts or refuses a file that the contract does not.
 - **Unchanged.** The base contract matches this design on these points:

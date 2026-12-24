@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { expectContract, expectError } from '../test-support/contract.ts';
-import { useStub, type TestStub } from '../test-support/harness.ts';
+import { useStub, type TestStub, AGENT_KIND } from '../test-support/harness.ts';
 
 const STOP = '/api/runs/{id}/stop';
 const GOAL = { params: { goal: 'Add a greeting to the README' } };
@@ -98,11 +98,16 @@ describe('POST /api/runs/{id}/stop', () => {
     expect(ended.status).toBe('halted');
     expect(ended.exit_code).toBe(1);
     expect(ended.stages['draft']).toEqual({
+      ...AGENT_KIND,
       status: 'blocked',
       reason: 'STOPPED',
       outputs: [],
     });
-    expect(ended.stages['review']).toEqual({ status: 'pending', outputs: [] });
+    expect(ended.stages['review']).toEqual({
+      ...AGENT_KIND,
+      status: 'pending',
+      outputs: [],
+    });
   });
 
   it('is 409 not_running for a run that ended, and the run stays as it was', async () => {

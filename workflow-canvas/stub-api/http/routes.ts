@@ -16,6 +16,7 @@ import {
   readSaveRequest,
   readSessionRequest,
   readResumeRequest,
+  readStageAnswerRequest,
   readStageInputRequest,
   readStopRequest,
 } from './readers.ts';
@@ -332,6 +333,23 @@ export function buildRoutes(
               body: api.sendStageInput(params[0] ?? '', params[1] ?? '', text),
             };
           },
+        },
+      },
+    },
+    {
+      pattern: /^\/api\/runs\/([^/]+)\/stages\/([^/]+)\/answer$/,
+      operations: {
+        POST: {
+          id: 'answerStage',
+          secured: true,
+          handle: ({ params, body }) =>
+            ok({
+              run: api.answerStage(
+                params[0] ?? '',
+                params[1] ?? '',
+                readStageAnswerRequest(body),
+              ),
+            }),
         },
       },
     },

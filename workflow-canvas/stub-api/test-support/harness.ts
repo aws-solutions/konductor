@@ -18,6 +18,24 @@ import { StubClient } from './stub-client.ts';
 
 export const LAUNCH_CODE = 'test-launch-code';
 
+/**
+ * The `stage_fields` that a server below slice 5 serves: the `agent` kind only. The stub and the real server of a release
+ * are at slice 4, and the two gate kinds come with a build that reads their keys.
+ */
+export function servedFields<T extends { agent: unknown }>(
+  fields: T,
+): Pick<T, 'agent'> {
+  return { agent: fields.agent };
+}
+
+/**
+ * The `kind` of an agent stage as the stub sends it. The real server sends `kind` on a stage of a run from step 5j of
+ * the slice 5 plan, so a case that compares a whole stage leaves it out against that server until then.
+ */
+export const AGENT_KIND: { kind?: 'agent' } = SERVER_BIN
+  ? {}
+  : { kind: 'agent' };
+
 /** A stub on a free port, with a clock and a client that belong to it. */
 export interface TestStub {
   stub: Pick<RunningStub, 'host' | 'port' | 'origin' | 'launchCode' | 'close'>;
@@ -65,6 +83,7 @@ const STUB_ONLY = [
   'without',
   'userFiles',
   'projectRoot',
+  'build',
 ] as const;
 
 async function openRealServer(

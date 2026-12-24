@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-import { loopOf, stagesAfter, type LoopPlan, type Slot } from './loop-run.ts';
+import {
+  GATE_WAIT_MS,
+  loopOf,
+  stagesAfter,
+  type LoopPlan,
+  type Slot,
+  type SlotTime,
+} from './loop-run.ts';
 import type { RunEvent, StageReason, StageStateEvent } from './model.ts';
 import { servedOutputs } from './served-outputs.ts';
 import { formatTimestamp } from './timestamp.ts';
@@ -10,8 +17,12 @@ export interface ScriptedRun {
   startedAt: number;
   order: readonly string[];
   stageMs: number;
-  /** The sessions of the run, in order, each `stageMs` long. */
+  /** The sessions of the run, in order. */
   slots: readonly Slot[];
+  /** When each slot begins and ends. A session takes `stageMs`, and a gate waits for its answer. */
+  times: readonly SlotTime[];
+  /** The places of the gates in the list. A gate a resume carries logs `passed` only. */
+  gates?: ReadonlySet<number>;
   /** The loops of the workflow, whose stages have `iteration` on their events. */
   loops: readonly LoopPlan[];
   neverEnds?: boolean;
@@ -50,7 +61,12 @@ type Draft = { time: number } & (
       stage: string;
       state: Pick<
         StageStateEvent,
-        'status' | 'reason' | 'detail' | 'outputs' | 'iteration'
+        | 'status'
+        | 'reason'
+        | 'detail'
+        | 'outputs'
+        | 'iteration'
+        | 'wait_ends_at'
       >;
     }
   | { type: 'console'; stage: string; n: number; text: string }
@@ -87,39 +103,51 @@ function draftsOf(run: ScriptedRun): Draft[] {
   // each of them is `running` and then `passed` at the start, as the real
   // server writes them.
   order.slice(0, from).forEach((stage, index) => {
-    drafts.push(
-      {
+    // A gate that a resume keeps was not run again: it logs `passed` and nothing else.
+    if (run.gates?.has(index) !== true) {
+      drafts.push({
         time: startedAt,
         type: 'stage_state',
         stage,
         state: { status: 'running', ...passOf(index, 1) },
+      });
+    }
+    drafts.push({
+      time: startedAt,
+      type: 'stage_state',
+      stage,
+      state: {
+        status: 'passed',
+        outputs: servedOutputs(run.outputs?.[stage] ?? []),
+        ...passOf(index, 1),
       },
-      {
-        time: startedAt,
-        type: 'stage_state',
-        stage,
-        state: {
-          status: 'passed',
-          outputs: servedOutputs(run.outputs?.[stage] ?? []),
-          ...passOf(index, 1),
-        },
-      },
-    );
+    });
   });
   // Console lines are numbered per stage, and the numbering goes on across passes.
   const lines = new Map<string, number>();
   const timed = neverEnds ? slots.slice(0, 1) : slots;
   for (const [place, slot] of timed.entries()) {
     const stage = order[slot.index] ?? '';
-    const begin = startedAt + place * stageMs;
+    const { begin, end: slotEnd } = run.times[place] ?? {
+      begin: startedAt + place * stageMs,
+      end: startedAt + (place + 1) * stageMs,
+    };
     const pass = passOf(slot.index, slot.iteration);
+    const isGate = slot.gate === true;
     drafts.push({
       time: begin,
       type: 'stage_state',
       stage,
-      state: { status: 'running', ...pass },
+      state: isGate
+        ? {
+            status: 'waiting',
+            wait_ends_at: formatTimestamp(begin + GATE_WAIT_MS),
+            ...pass,
+          }
+        : { status: 'running', ...pass },
     });
-    CONSOLE_LINES.forEach((line, i) => {
+    // A gate starts no session, so it prints nothing.
+    (isGate ? [] : CONSOLE_LINES).forEach((line, i) => {
       const time = begin + Math.floor(((i + 1) * stageMs) / 3);
       if (endsAt !== undefined && time > endsAt) return;
       const n = (lines.get(stage) ?? 0) + 1;
@@ -127,7 +155,7 @@ function draftsOf(run: ScriptedRun): Draft[] {
       drafts.push({ time, type: 'console', stage, n, text: line(stage) });
     });
     if (neverEnds) return drafts;
-    const time = endsAt ?? begin + stageMs;
+    const time = slotEnd;
     const { end, repeat } = slot;
     drafts.push({
       time,
@@ -160,7 +188,7 @@ function draftsOf(run: ScriptedRun): Draft[] {
   }
   const last = stagesAfter(order.length, from, slots, slots.length, false);
   drafts.push({
-    time: endsAt ?? startedAt + slots.length * stageMs,
+    time: endsAt ?? run.times.at(-1)?.end ?? startedAt,
     type: 'run_finished',
     halted: last.some((stage) => stage.status === 'blocked'),
   });

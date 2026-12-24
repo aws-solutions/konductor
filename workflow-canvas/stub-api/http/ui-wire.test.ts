@@ -87,7 +87,8 @@ describe('the wire types of the page read GET /api/workflow', () => {
         ],
       },
       diagnostics: [],
-      stageFields: STAGE_FIELDS,
+      // The page reads the `agent` kind only, until the Designer draws gates.
+      stageFields: { agent: STAGE_FIELDS.agent },
     });
   });
 });

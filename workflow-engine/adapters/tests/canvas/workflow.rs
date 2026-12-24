@@ -96,6 +96,11 @@ fn contract_stage_fields() -> Json {
         if line == "agent:" {
             continue;
         }
+        // The example shows a build that reads slice 5. This server of a release is below it and serves the `agent` kind
+        // only, so the block of a gate kind, which has its own header, is not read.
+        if indent == 22 {
+            break;
+        }
         let (key, value) = match line.strip_prefix("- ") {
             Some(first) => {
                 fields.push(Json::object());

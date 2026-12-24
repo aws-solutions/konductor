@@ -603,6 +603,14 @@ bytes makes the next run answer `trust_required`, until a save puts the bytes
 back. A name that is not one of these stops the command with a one-line
 error.
 
+`STUB_BUILD=5` makes the stub read the gate keys `human_review` and `human_input`, as a build at slice 5 does, so it runs
+a workflow with a gate. A release is at slice 4, which names those keys and does not read them. With it,
+`STUB_WORKFLOW=gated` serves a workflow that writes a draft, waits for a person to review it and then wraps up. A gate waits
+for an answer, and the stub keeps the wait of 60 minutes on its own clock. To see it, start the stub with
+`STUB_BUILD=5 STUB_WORKFLOW=gated npm run stub`, start a run with `POST /api/run`, read the run until the stage `approve` is
+`waiting`, and answer it with `POST /api/runs/{id}/stages/approve/answer` and `{ "decision": "approve" }`. A value that is
+not a slice from 1 to 5 stops the command with a one-line error.
+
 `STUB_WITHOUT` takes operations out of the `capabilities` of the session, as a
 comma separated list of `operationId`s, to show the page against a server that
 serves less than this contract does. The stub still answers the routes; only

@@ -45,8 +45,8 @@ describe('a simulated run', () => {
       exit_code: null,
       order: ['draft', 'review'],
       stages: {
-        draft: { status: 'running', outputs: [] },
-        review: { status: 'pending', outputs: [] },
+        draft: { kind: 'agent', status: 'running', outputs: [] },
+        review: { kind: 'agent', status: 'pending', outputs: [] },
       },
       checks: {},
     });
@@ -150,12 +150,18 @@ describe('a simulated run that is blocked', () => {
     clock.advance(60 * STAGE_MS);
     const stages = runs.get(runId)?.stages ?? {};
     expect(Object.keys(stages.plan ?? {})).toEqual([
+      'kind',
       'status',
       'outputs',
       'output_bytes',
     ]);
-    expect(Object.keys(stages.review ?? {})).toEqual(['status', 'outputs']);
+    expect(Object.keys(stages.review ?? {})).toEqual([
+      'kind',
+      'status',
+      'outputs',
+    ]);
     expect(stages.build).toEqual({
+      kind: 'agent',
       status: 'blocked',
       reason: 'RESULT_MISSING',
       outputs: [],
@@ -169,6 +175,7 @@ describe('a simulated run that is blocked', () => {
     });
     clock.advance(STAGE_MS);
     expect(runs.get(runId)?.stages['plan']).toEqual({
+      kind: 'agent',
       status: 'blocked',
       reason,
       outputs: [],
@@ -257,12 +264,13 @@ describe('a declared output that a run leaves unwritten', () => {
     expect(run?.exit_code).toBe(1);
     expect(run?.stages).toEqual({
       draft: {
+        kind: 'agent',
         status: 'blocked',
         reason: 'OUTPUT_MISSING',
         outputs: [],
         output_bytes: expect.any(Number),
       },
-      review: { status: 'pending', outputs: [] },
+      review: { kind: 'agent', status: 'pending', outputs: [] },
     });
   });
 
@@ -291,6 +299,7 @@ describe('a declared output that a run leaves unwritten', () => {
     });
     clock.advance(STAGE_MS * 3);
     expect(runs.get(runId)?.stages['draft']).toEqual({
+      kind: 'agent',
       status: 'blocked',
       reason: 'RESULT_MISSING',
       outputs: [],
@@ -362,5 +371,29 @@ describe('the checks of a simulated run', () => {
     });
 
     expect(checksOf(runId)).toEqual({});
+  });
+});
+
+describe('a simulated run with a gate', () => {
+  const gates = [
+    { at: 1, kind: 'human_review' as const, instruction: 'Read it.' },
+  ];
+
+  it('asks a caller that waits for the next event to look again within a second, since an answer can come at any time', () => {
+    const runId = runs.start('hello', ['write', 'approve'], GOAL, { gates });
+    clock.advance(STAGE_MS);
+    expect(runs.get(runId)?.stages['approve']?.status).toBe('waiting');
+    expect(runs.events(runId)?.nextAt).toBe(clock.now() + 1000);
+    // After the answer the gate has passed, and the next event is the end of the run.
+    expect(runs.answerGate(runId, 'approve', true)).toBe('taken');
+    expect(runs.get(runId)?.stages['approve']?.status).toBe('passed');
+    expect(runs.events(runId)?.finished).toBe(true);
+  });
+
+  it('refuses an answer for a stage that does not wait', () => {
+    const runId = runs.start('hello', ['write', 'approve'], GOAL, { gates });
+    expect(runs.answerGate(runId, 'approve', true)).toBe('not_waiting');
+    expect(runs.answerGate(runId, 'write', true)).toBe('not_waiting');
+    expect(runs.answerGate(runId, 'nope', true)).toBe('not_waiting');
   });
 });

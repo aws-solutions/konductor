@@ -10,7 +10,7 @@ import {
   requestExample,
   responseExample,
 } from '../test-support/contract.ts';
-import { useStub } from '../test-support/harness.ts';
+import { useStub, servedFields } from '../test-support/harness.ts';
 import { SERVER_BIN } from '../test-support/real-server.ts';
 import type { Reply } from '../test-support/stub-client.ts';
 
@@ -26,6 +26,7 @@ interface Loaded {
   text: string | null;
   hash: string | null;
   view: { stages: { name: string; agent: string }[] } | null;
+  stage_fields?: unknown;
 }
 
 const ONE_STAGE_VIEW = {
@@ -93,7 +94,7 @@ describe('GET /api/workflow', () => {
         ],
       },
       diagnostics: [],
-      stage_fields: STAGE_FIELDS,
+      stage_fields: servedFields(STAGE_FIELDS),
     });
   });
 
@@ -202,13 +203,21 @@ describe('GET /api/workflow says whether the root is trusted', () => {
   });
 });
 
+// An example of the contract, with the `stage_fields` that the server under test serves.
+function servedExample(name: string): unknown {
+  const example = responseExample('GET', PATH, 200, name) as {
+    stage_fields: typeof STAGE_FIELDS;
+  };
+  return { ...example, stage_fields: servedFields(example.stage_fields) };
+}
+
 describe('GET /api/workflow when the root has no file', () => {
   const stub = useStub({ files: {} });
 
   it('returns null text, hash and view', async () => {
     const reply = await stub().client.get(PATH);
     expectContract(reply, 'GET', PATH);
-    expect(reply.body).toEqual(responseExample('GET', PATH, 200, 'new'));
+    expect(reply.body).toEqual(servedExample('new'));
   });
 });
 
@@ -251,7 +260,11 @@ describe('GET /api/workflow with the file of the contract example', () => {
 
   it('returns exactly what the example shows', async () => {
     const reply = await stub().client.get(PATH);
-    expect(reply.body).toEqual({ ...example, can_ask_trust: CAN_ASK });
+    expect(reply.body).toEqual({
+      ...example,
+      stage_fields: servedFields(example.stage_fields as typeof STAGE_FIELDS),
+      can_ask_trust: CAN_ASK,
+    });
   });
 });
 

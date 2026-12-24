@@ -5,7 +5,9 @@
  * `untrusted` refuses a run with `trust_required`, `pending` and `declined`
  * with `trust_pending` and `trust_declined`, `blocked` ends a run with a
  * blocked stage and `busy` has a run that another program started.
- * `STUB_NO_ROOT=1` starts with no workflow open.
+ * `STUB_NO_ROOT=1` starts with no workflow open. `STUB_BUILD=5` makes the stub
+ * read the gate keys, as a build at slice 5 does, and `STUB_WORKFLOW=gated`
+ * then serves a workflow with a gate.
  * `STUB_LAUNCH_CODE` sets the launch code, for tests only: it can be weaker
  * than the contract asks. `STUB_WITHOUT` takes operations out of the
  * session's `capabilities`, as a comma separated list, so the page can be
@@ -18,6 +20,7 @@
 import { DEV_PAGE_PORT, originOf, stubPort } from './address.ts';
 import { withoutCapabilities } from './capabilities.ts';
 import { exitOnConfigError } from './config-error.ts';
+import { stubBuild } from './build.ts';
 import { stubWorkflow } from './fixture.ts';
 import { reusableLaunchCode } from './launch-mode.ts';
 import { startStub } from './http/server.ts';
@@ -32,11 +35,13 @@ const root =
     ? null
     : exitOnConfigError(() => stubWorkflow());
 const without = exitOnConfigError(() => withoutCapabilities());
+const build = exitOnConfigError(() => stubBuild());
 const stub = await startStub({
   port,
   root,
   launchCode,
   without,
+  ...(build === undefined ? {} : { build }),
   reusableLaunchCode: reusableLaunchCode(process.argv, process.env),
 });
 

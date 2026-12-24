@@ -88,6 +88,7 @@ const STABLE_OPERATION_IDS = [
   'createWorkflow',
   'listWorkflows',
   'openWorkflow',
+  'answerStage',
 ];
 
 // This version has these operations and no others.
@@ -111,6 +112,7 @@ const OPERATIONS = [
   'POST /api/runs/{id}/stop stopRun',
   'POST /api/runs/{id}/resume resumeRun',
   'POST /api/runs/{id}/stages/{stage}/input sendStageInput',
+  'POST /api/runs/{id}/stages/{stage}/answer answerStage',
   'GET /api/runs/{id}/stages/{stage}/output getStageOutput',
 ];
 
@@ -134,6 +136,7 @@ const ERROR_CODES_BY_STATUS: Record<string, string[]> = {
     'input_off',
     'stage_ending',
     'input_limit',
+    'not_waiting',
     'harness_unavailable',
     'trust_required',
     'trust_pending',
@@ -142,7 +145,7 @@ const ERROR_CODES_BY_STATUS: Record<string, string[]> = {
     'no_workflow_open',
   ],
   '413': ['too_large'],
-  '422': ['invalid_workflow', 'bad_params', 'not_available'],
+  '422': ['invalid_workflow', 'bad_params', 'not_available', 'bad_answer'],
   '500': ['io_error'],
 };
 
@@ -150,12 +153,14 @@ const ERROR_CODES_BY_STATUS: Record<string, string[]> = {
 // P passed, R running, N pending (not started), B blocked.
 const STAGE_SEQUENCE_BY_RUN_STATUS: Record<string, RegExp> = {
   running: /^P*R?N*$/,
+  waiting: /^P*WN*$/,
   passed: /^P+$/,
   halted: /^P*BN*$/,
 };
 const STAGE_LETTER: Record<string, string> = {
   passed: 'P',
   running: 'R',
+  waiting: 'W',
   pending: 'N',
   blocked: 'B',
 };
@@ -931,11 +936,14 @@ describe('workflow canvas API contract', () => {
         (a) => (a['run'] as { status: string }).status,
       );
       // One running run is the example of `getRun`, the other the 202 of `stopRun`.
+      // The third running run is the 200 of `answerStage`, and the waiting one is an example of `getRun`.
       expect(statuses.sort()).toEqual([
         'halted',
         'passed',
         'running',
         'running',
+        'running',
+        'waiting',
       ]);
       for (const answer of answers) {
         expect(runProblems(answer['run'] as Record<string, unknown>)).toEqual(
@@ -1221,9 +1229,9 @@ describe('workflow canvas API contract', () => {
       expect(row).toMatch(/The root is level 1/);
     });
 
-    it('gives a stage of a view its kind, of the one kind this version knows', () => {
+    it('gives a stage of a view its kind, of the kinds this version knows', () => {
       const kind = spec.components.schemas['StageKind']!;
-      expect(kind['enum']).toEqual(['agent']);
+      expect(kind['enum']).toEqual(['agent', 'human_review', 'human_input']);
       expect(spec.components.schemas['Stage']!['required']).toEqual(
         expect.arrayContaining(['kind', 'range']),
       );
@@ -1787,7 +1795,7 @@ describe('workflow canvas API contract', () => {
 
     it('says that the outputs of a stage are what its result reported, and empty until it passes', () => {
       expect(words(String(schema('StageOutputs')['description']))).toMatch(
-        /The list is the stage's own report, kept when the stage passed, and the server does not look at the disk when it answers\..*The list is empty until the stage passes, and for a stage that is `running`, `pending` or `blocked`\. A run kept from before this field was added reads as empty for every stage/,
+        /The list is the stage's own report, kept when the stage passed, and the server does not look at the disk when it answers\..*The list is empty until the stage passes, and for a stage that is `running`, `waiting`, `pending` or `blocked`\. A run kept from before this field was added reads as empty for every stage/,
       );
     });
 
@@ -2294,7 +2302,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.40.1');
+      expect(info.version).toBe('1.41.0');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };
@@ -2449,7 +2457,10 @@ describe('workflow canvas API contract', () => {
     it('require the keys that a stage requires', () => {
       const required = new Set(stage()['required'] as string[]);
       for (const field of fieldsOf('existing')) {
-        expect(field.required, field.key).toBe(required.has(field.key));
+        // `agent` is required by the agent kind, and `Stage.agent` only when `kind` is `agent`.
+        expect(field.required, field.key).toBe(
+          required.has(field.key) || field.key === 'agent',
+        );
       }
     });
 
@@ -2567,7 +2578,7 @@ describe('workflow canvas API contract', () => {
       > = Object.fromEntries(
         (run['order'] as string[]).map((name) => [
           name,
-          { status: 'pending', outputs: [] },
+          { kind: 'agent', status: 'pending', outputs: [] },
         ]),
       );
       let status = 'running';
@@ -2575,9 +2586,10 @@ describe('workflow canvas API contract', () => {
       for (const event of page('halted').events) {
         if (event.type === 'stage_state') {
           const { status: state, reason, outputs = [] } = event;
+          // An event has no `kind`: a client reads it from the workflow, and these runs have agent stages only.
           stages[event.stage!] = reason
-            ? { status: state!, reason, outputs }
-            : { status: state!, outputs };
+            ? { kind: 'agent', status: state!, reason, outputs }
+            : { kind: 'agent', status: state!, outputs };
         } else if (event.type === 'run_finished') {
           status = event.status!;
           exitCode = event.exit_code!;
@@ -2991,6 +3003,8 @@ describe('workflow canvas API contract', () => {
       'CHECK_FAILED',
       'STOPPED',
       'LOOP_EXHAUSTED',
+      'REJECTED',
+      'NEEDS_PERSON',
     ];
 
     it('gives a stage of a loop body its pass and its earlier passes', () => {
@@ -3047,6 +3061,330 @@ describe('workflow canvas API contract', () => {
       );
       expect(description.indexOf('Version 1.40.0')).toBeGreaterThan(
         description.indexOf('Version 1.39.0'),
+      );
+    });
+
+    it('says that version 1.41.0 only adds human gates', () => {
+      const description = words(spec.info.description);
+      expect(description).toMatch(
+        /Version 1\.41\.0 only adds human gates \(see \*\*Human gates\*\*\), which a build reads only at slice 5/,
+      );
+      expect(description).toMatch(
+        /Versions are not mixed on one workspace while a run holds any of them\./,
+      );
+      expect(description.indexOf('Version 1.41.0')).toBeGreaterThan(
+        description.indexOf('Version 1.40.1'),
+      );
+    });
+
+    it('has the waiting status of a run and of a stage, and the two gate reasons', () => {
+      expect(schema('StageStatus')['enum']).toContain('waiting');
+      expect(schema('RunStatus')['enum']).toContain('waiting');
+      expect(schema('StageReason')['enum']).toEqual(
+        expect.arrayContaining(['REJECTED', 'NEEDS_PERSON']),
+      );
+    });
+
+    it('gives a waiting stage the fields that its form draws from', () => {
+      const waiting = {
+        kind: 'human_input',
+        status: 'waiting',
+        outputs: [],
+        wait_ends_at: '2026-10-24T05:12:41Z',
+        answer_open: true,
+        instruction: 'Which part should it touch?',
+        outcome: 'The scope is known.',
+        questions: [{ name: 'area', path: 'SCOPE.md' }],
+      };
+      expect(valueMatchesSchema(schema('RunStage'), waiting)).toBe(true);
+      const review = {
+        ...waiting,
+        kind: 'human_review',
+        questions: undefined,
+        note_path: 'NOTE.md',
+      };
+      expect(valueMatchesSchema(schema('RunStage'), review)).toBe(true);
+      expect(
+        valueMatchesSchema(schema('RunStage'), { ...waiting, questions: [] }),
+      ).toBe(false);
+      expect(
+        valueMatchesSchema(schema('RunStage'), { ...waiting, kind: 'gate' }),
+      ).toBe(false);
+      // Only a blocked stage has a reason.
+      expect(
+        valueMatchesSchema(schema('RunStage'), {
+          ...waiting,
+          reason: 'REJECTED',
+        }),
+      ).toBe(false);
+      expect(
+        valueMatchesSchema(schema('RunStage'), {
+          kind: 'human_review',
+          status: 'blocked',
+          reason: 'REJECTED',
+          outputs: [],
+        }),
+      ).toBe(true);
+    });
+
+    it('requires agent on an agent stage and refuses it on a gate', () => {
+      const stage = schema('Stage');
+      const range = { line: 1, end_line: 2 };
+      const agent = {
+        name: 'write',
+        kind: 'agent',
+        agent: 'k-developer',
+        range,
+      };
+      const review = {
+        name: 'approve',
+        kind: 'human_review',
+        human_review: 'Read it.',
+        range,
+      };
+      expect(valueMatchesSchema(stage, agent)).toBe(true);
+      expect(valueMatchesSchema(stage, review)).toBe(true);
+      // A gate has its instruction under the key of its kind, and no other.
+      const without: Record<string, unknown> = { ...review };
+      delete without['human_review'];
+      expect(valueMatchesSchema(stage, without)).toBe(false);
+      expect(
+        valueMatchesSchema(stage, { ...review, human_input: 'Tell me.' }),
+      ).toBe(false);
+      expect(
+        valueMatchesSchema(stage, {
+          ...review,
+          kind: 'human_input',
+          human_input: 'Tell me.',
+          human_review: undefined,
+        }),
+      ).toBe(true);
+      expect(valueMatchesSchema(stage, { ...agent, agent: undefined })).toBe(
+        false,
+      );
+      expect(
+        valueMatchesSchema(stage, { ...review, agent: 'k-developer' }),
+      ).toBe(false);
+    });
+
+    it('names a question by an output name', () => {
+      const question = schema('GateQuestion');
+      expect(valueMatchesSchema(question, { name: 'area', path: 'A.md' })).toBe(
+        true,
+      );
+      expect(valueMatchesSchema(question, { name: '1st', path: 'A.md' })).toBe(
+        false,
+      );
+    });
+
+    it('amends the passages on loops and on the replay of events', () => {
+      const description = words(spec.info.description);
+      expect(description).toMatch(
+        /or with `REJECTED`, when the tail is a `human_review` that a person rejected/,
+      );
+      expect(description).toMatch(
+        /`stage_state` when a stage moves to `running`, `waiting`, `passed` or `blocked`/,
+      );
+      expect(description).toMatch(
+        /A `waiting` event makes the stage `waiting` and the run `waiting`/,
+      );
+      expect(description).toMatch(
+        /A replay adds a missing `waiting` event only for a stage that has a `wait_ends_at`, and never for an earlier pass\./,
+      );
+      expect(words(schema('LoopRepeatEvent')['description'] as string)).toMatch(
+        /until its next `running` or `waiting` event/,
+      );
+    });
+
+    it('holds a waiting run to a live run: no end and no exit code', () => {
+      const run = {
+        run_id: '20261024-0412-a7b3c',
+        workflow: 'hello',
+        harness: 'kiro-cli',
+        goal: 'Say hello',
+        status: 'waiting',
+        started_at: '2026-10-24T04:12:05Z',
+        finished_at: null,
+        exit_code: null,
+        order: ['approve'],
+        stages: {
+          approve: {
+            kind: 'human_review',
+            status: 'waiting',
+            outputs: [],
+            wait_ends_at: '2026-10-24T05:12:05Z',
+            answer_open: true,
+            instruction: 'Read it.',
+          },
+        },
+        checks: {},
+      };
+      expect(valueMatchesSchema(schema('Run'), run)).toBe(true);
+      expect(
+        valueMatchesSchema(schema('Run'), {
+          ...run,
+          finished_at: '2026-10-24T05:12:05Z',
+        }),
+      ).toBe(false);
+      expect(valueMatchesSchema(schema('Run'), { ...run, exit_code: 1 })).toBe(
+        false,
+      );
+    });
+
+    it('requires wait_ends_at on a waiting event and on no other', () => {
+      const event = schema('StageStateEvent');
+      const waiting = {
+        seq: 3,
+        run_id: '20261024-0412-a7b3c',
+        at: '2026-10-24T04:12:08Z',
+        type: 'stage_state',
+        stage: 'approve',
+        status: 'waiting',
+        wait_ends_at: '2026-10-24T05:12:08Z',
+      };
+      expect(valueMatchesSchema(event, waiting)).toBe(true);
+      const without: Record<string, unknown> = { ...waiting };
+      delete without['wait_ends_at'];
+      expect(valueMatchesSchema(event, without)).toBe(false);
+      expect(valueMatchesSchema(event, { ...waiting, status: 'running' })).toBe(
+        false,
+      );
+    });
+
+    it('keeps the fields of a waiting stage to their kind', () => {
+      const stage = schema('RunStage');
+      const form = {
+        status: 'waiting',
+        outputs: [],
+        wait_ends_at: '2026-10-24T05:12:41Z',
+        answer_open: true,
+        instruction: 'Read it.',
+      };
+      const review = { ...form, kind: 'human_review' };
+      expect(valueMatchesSchema(stage, review)).toBe(true);
+      expect(
+        valueMatchesSchema(stage, {
+          ...review,
+          questions: [{ name: 'a', path: 'A.md' }],
+        }),
+      ).toBe(false);
+      expect(
+        valueMatchesSchema(stage, {
+          ...form,
+          kind: 'human_input',
+          questions: [{ name: 'a', path: 'A.md' }],
+          note_path: 'NOTE.md',
+        }),
+      ).toBe(false);
+      // The outcome is a field of the form, so a stage that is not waiting has none.
+      expect(
+        valueMatchesSchema(stage, {
+          kind: 'human_review',
+          status: 'passed',
+          outputs: [],
+          outcome: 'Read.',
+        }),
+      ).toBe(false);
+    });
+
+    it('requires the form fields on a waiting stage and keeps them off any other', () => {
+      const stage = schema('RunStage');
+      const review = {
+        kind: 'human_review',
+        status: 'waiting',
+        outputs: [],
+        wait_ends_at: '2026-10-24T05:12:41Z',
+        answer_open: true,
+        instruction: 'Read it.',
+      };
+      expect(valueMatchesSchema(stage, review)).toBe(true);
+      for (const missing of ['wait_ends_at', 'answer_open', 'instruction']) {
+        const without: Record<string, unknown> = { ...review };
+        delete without[missing];
+        expect(valueMatchesSchema(stage, without), missing).toBe(false);
+      }
+      const input = { ...review, kind: 'human_input' };
+      expect(valueMatchesSchema(stage, input)).toBe(false);
+      expect(
+        valueMatchesSchema(stage, {
+          ...input,
+          questions: [{ name: 'area', path: 'SCOPE.md' }],
+        }),
+      ).toBe(true);
+      const passed = {
+        kind: 'human_review',
+        status: 'passed',
+        outputs: [],
+        wait_ends_at: '2026-10-24T05:12:41Z',
+      };
+      expect(valueMatchesSchema(stage, passed)).toBe(true);
+      expect(valueMatchesSchema(stage, { ...passed, answer_open: true })).toBe(
+        false,
+      );
+      expect(
+        valueMatchesSchema(stage, { ...passed, instruction: 'Read it.' }),
+      ).toBe(false);
+    });
+
+    it('takes a review or an input as the body of answerStage, and nothing else', () => {
+      const request = schema('StageAnswerRequest');
+      expect(valueMatchesSchema(request, { decision: 'approve' })).toBe(true);
+      expect(
+        valueMatchesSchema(request, { decision: 'reject', note: 'Fix it.' }),
+      ).toBe(true);
+      expect(valueMatchesSchema(request, { answers: { area: 'cli' } })).toBe(
+        true,
+      );
+      expect(valueMatchesSchema(request, {})).toBe(false);
+      expect(
+        valueMatchesSchema(request, { decision: 'approve', answers: {} }),
+      ).toBe(false);
+      expect(valueMatchesSchema(request, { decision: 'approve', x: 1 })).toBe(
+        false,
+      );
+      // The rules of the answer are 422, so the schema holds shape and types only.
+      expect(valueMatchesSchema(request, { answers: {} })).toBe(true);
+      expect(valueMatchesSchema(request, { decision: 'maybe' })).toBe(true);
+      expect(valueMatchesSchema(request, { answers: { area: 1 } })).toBe(false);
+    });
+
+    it('answers a gate with 409 not_waiting and 422 bad_answer, and lists the operation', () => {
+      const operation = spec.paths['/api/runs/{id}/stages/{stage}/answer']![
+        'post'
+      ] as { operationId: string; responses: Record<string, unknown> };
+      expect(operation.operationId).toBe('answerStage');
+      expect(Object.keys(operation.responses)).toEqual(
+        expect.arrayContaining(['200', '400', '403', '404', '409', '422']),
+      );
+      expect(
+        words(
+          String(
+            spec.paths['/api/runs/{id}/stages/{stage}/answer']!['post'] &&
+              (operation as unknown as { description: string }).description,
+          ),
+        ),
+      ).toMatch(
+        /If a stop, or the end of the owner, comes first, the stage has stopped waiting and the answer is 409 `not_waiting`, which has that one meaning\./,
+      );
+    });
+
+    it('lists the gate keys as keys of slice 5 and does not reserve them', () => {
+      const text = String(spec.info.description);
+      expect(text).toMatch(/\| `stages\[\]\.human_review`\s*\|[^\n]*\| 5\s*\|/);
+      expect(text).toMatch(/\| `stages\[\]\.human_input`\s*\|[^\n]*\| 5\s*\|/);
+      expect(text).not.toMatch(/\| 5\s*\| the stage kinds/);
+    });
+
+    it('amends the passages that a gate changes', () => {
+      const description = words(spec.info.description);
+      expect(description).toMatch(
+        /a stage is `passed` before the one that is `running`, `waiting` or `blocked`/,
+      );
+      expect(description).toMatch(
+        /If the owner stops while a run is `running` or `waiting`/,
+      );
+      expect(description).toMatch(
+        /`stopRun` and `resumeRun` read `waiting` as `running`/,
       );
     });
 

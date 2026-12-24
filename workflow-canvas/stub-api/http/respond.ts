@@ -26,6 +26,8 @@ export const STATUS_BY_CODE: Record<ErrorCode, number> = {
   stage_ending: 409,
   input_limit: 409,
   input_command: 400,
+  not_waiting: 409,
+  bad_answer: 422,
   harness_unavailable: 409,
   trust_required: 409,
   trust_pending: 409,

@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.40.1
+  version: 1.41.0
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -238,6 +238,22 @@ info:
     Version 1.40.1 changes descriptions only: the server of this version
     reads the loop keys of slice 4, so the loop parts of 1.40.0 hold in every
     build of it. A client that sends no loop key gets the same answers.
+    Version 1.41.0 only adds human gates (see **Human gates**), which a build
+    reads only at slice 5: the stage kinds `human_review` and `human_input`
+    with their `stage_fields`, the status `waiting` of a run and of a stage,
+    `kind`, `wait_ends_at`, `answer_open`, `instruction`, `outcome`,
+    `questions` and `note_path` on a stage of a run, the stage reasons
+    `REJECTED` and `NEEDS_PERSON`, the operation `answerStage` with the error
+    codes `not_waiting` and `bad_answer`, and `Stage.agent` that is required
+    only when `kind` is `agent`. The passages on the stage order, the
+    statuses, the replay of events, a stop, a stop between two stages and the
+    sweep of a dead owner say how a gate changes them. A client reads `kind`
+    first, because a gate stage has no `agent`, and treats a stage kind or a
+    reason it does not know like a plain stage and any other blocked stage.
+    A program from before this version reads a run whose state holds
+    `waiting`, `REJECTED` or `NEEDS_PERSON` as unreadable, as it does for
+    `STOPPED`. Versions are not mixed on one workspace while a run holds any
+    of them.
 
     **Conventions**
 
@@ -457,11 +473,22 @@ info:
     - `LOOP_EXHAUSTED`: the stage is the tail of a loop and failed on its last
       pass with a reason that repeats (see **Loops**). A program older than
       version 1.40.0 reads a run with this reason as unreadable.
+    - `REJECTED`: a person answered a `human_review` gate with `reject`. It
+      repeats in a loop like a failed check (see **Loops** and **Human
+      gates**).
+    - `NEEDS_PERSON`: a gate had nobody to ask, or its prompt reached the end
+      of its input. It never repeats.
 
     A blocked stage may also have a `detail`, text for a person that says what
     blocked it when the runner has it, such as the declared file that is
     missing, or the check that failed and the last lines it printed. A run
     from before it was kept has none.
+
+    A stage of kind `human_review` or `human_input` is a gate: it has no
+    session and no `agent`, and it waits for a person (see **Human gates**).
+    The statuses of the stages are ordered: a stage is `passed` before the
+    one that is `running`, `waiting` or `blocked`, and the stages after it are
+    `pending`.
 
     A blocked stage ends the run as `halted`, with `exit_code` 1 in this
     version. The stages after it stay `pending`. The exceptions are a loop
@@ -474,7 +501,8 @@ info:
     tail and every stage between them. A pass of the tail fails when it is
     `blocked` with `RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`,
     `OUTPUT_MISSING`, `OUTPUT_UNCHANGED` or `CHECK_FAILED` from checks that
-    ran and failed. When it fails and its pass number is below
+    ran and failed, or with `REJECTED`, when the tail is a `human_review`
+    that a person rejected. When it fails and its pass number is below
     `max_iterations`, the run stays `running`: the tail is `blocked` first,
     then every stage of the body moves its pass to its `passes`, takes the
     next `iteration` and goes back to `pending`, a `loop_repeat` event says
@@ -489,6 +517,32 @@ info:
     specification](../../docs/design/workflows-spec.md#loops-slice-4) has
     the rules.
 
+    **Human gates.** A stage of kind `human_review` or `human_input` waits
+    for a person. It starts no session. A run is `waiting` while a stage is
+    `waiting`, and a client reads `waiting` as `running` wherever it reads a
+    live run. The stage carries `wait_ends_at`, the end of the 60 minutes
+    that the wait lasts (for display only: the 60 minutes run on the clock of
+    the owner, so after a suspend the countdown can differ), `answer_open`,
+    which is true when this server can take the answer, and what the form
+    draws from: the `instruction`, the `outcome` of the stage, the
+    `questions` of a `human_input` (each an output `name` and a `path`) and
+    the `note_path` of a `human_review`. The server reads them from the
+    workflow copy that the run kept, not from the file as stored. A client
+    draws the form only when `answer_open` is true, and says where the run
+    takes its answers when it is false, as when `konductor flow run` started
+    the run in a terminal. The answer goes to `answerStage`. A gate passes
+    when it is answered `approve` or with its answers. A review answered
+    `reject` is `blocked` with `REJECTED`, and the run ends `halted` unless a
+    loop repeats it. A gate that nobody answers in 60 minutes is `blocked`
+    with `TIMEOUT`. A stop ends the wait: the stage is `blocked` with
+    `STOPPED`. A gate with nobody to ask is `blocked` with `NEEDS_PERSON`. A
+    gate has no record of a session, so `getStageOutput` of a gate is 404
+    `no_output`. A run that was resumed keeps a gate that was before its
+    start, with its files and with no `wait_ends_at`, and asks a gate at or
+    after the start again. `stopRun` and `resumeRun` read `waiting` as
+    `running`. [The specification](../../docs/design/workflows-spec.md#human-gates-slice-5)
+    has the rules.
+
     **One run per workspace.** Only one run is active at a time in a
     workspace. A run holds one operating system lock on the workspace for as
     long as it runs, and the lock records the PID and the start time of the
@@ -500,16 +554,17 @@ info:
     kills its sessions and checks with their process group. When the owner is
     killed, the system frees the lock, and a session may still be running. The
     next run in the workspace, by any process, ends that session before it
-    starts its own. If the owner stops while a run is `running`, the run reads
-    as `halted` the next time anything in the workspace looks at it: the stage
-    that was running (or the next `pending` one if none was) is `blocked` with
+    starts its own. If the owner stops while a run is `running` or `waiting`,
+    the run reads as `halted` the next time anything in the workspace looks at
+    it: the stage that was `running` or `waiting` (or the next `pending` one
+    if none was) is `blocked` with
     the reason `SESSION_FAILED`, `exit_code` is 1, and `finished_at` is the
     time it was found. With no stage running, no stage changes when a stage is
     already `blocked` with a reason other than `LOOP_EXHAUSTED`, as a loop
     tail is before its repeat is written. If every stage had `passed`, there
     is none to block, and the run reads as `passed` with `exit_code` 0. A run
     with no `pending` stage after an exhausted `continue` tail reads as
-    `halted`. A `running` run is never left behind.
+    `halted`. A `running` or `waiting` run is never left behind.
 
     **Trust.** A project workflow runs only after the user confirms it in a
     terminal, with `konductor flow trust <name>`. `POST /api/run` answers 409
@@ -582,12 +637,19 @@ info:
     run as an ordered list of events, each with a `seq` that goes up by one
     from 1 within the run. A client resumes from the last `seq` it read. This
     version has four types: `stage_state` when a stage moves to `running`,
-    `passed` or `blocked`, `console` for a line of a stage's standard output,
+    `waiting`, `passed` or `blocked`, `console` for a line of a stage's
+    standard output,
     `loop_repeat` when a loop sends the run back to its entry, and
     `run_finished` when the run ends. Applied in order, the `stage_state`,
     `loop_repeat` and `run_finished` events give the same state as
     `GET /api/runs/{id}` at the same moment, where a `loop_repeat` sets every
-    stage of its body, from `entry` to `tail`, to `pending`.
+    stage of its body, from `entry` to `tail`, to `pending` and clears its
+    `wait_ends_at`. A `waiting` event makes the stage `waiting` and the run
+    `waiting`, with the `wait_ends_at` of the event, and the next `passed` or
+    `blocked` event of the stage makes the run `running` again or ends it. A
+    stage keeps its `wait_ends_at` once it has waited, until a `loop_repeat`
+    clears it. A replay adds a missing `waiting` event only for a stage that
+    has a `wait_ends_at`, and never for an earlier pass.
 
     A console line is live only. Before it leaves the server, any value that
     looks like a secret is removed from it (the note below says which), and it
@@ -677,6 +739,8 @@ info:
     | `stages[].on_fail`        | no                      | The name of this stage or an earlier one, where the run goes back to when this stage fails.   | 4     |
     | `stages[].max_iterations` | no, needs `on_fail`     | A whole number from 2 to 20, the most passes of the loop. It defaults to 3.                   | 4     |
     | `stages[].on_exhausted`   | no, needs `on_fail`     | `halt` or `continue`, what the run does when the last pass fails. It defaults to `halt`.      | 4     |
+    | `stages[].human_review`   | one stage-kind key      | A string of 1 to 2048 characters: a gate that waits for `approve` or `reject` and an optional note. | 5     |
+    | `stages[].human_input`    | one stage-kind key      | A string of 1 to 2048 characters: a gate that waits for one text for each of its `outputs`.  | 5     |
 
     A later slice reserves more keys. A key in the table above with a later
     slice, or in the table below, is not an unknown key but a known one that
@@ -687,7 +751,6 @@ info:
     | Slice | Reserved keys and stage kinds |
     | ----- | ----------------------------- |
     | 3b    | `intent.writes`; the stage kind `stages[].run` |
-    | 5     | the stage kinds `stages[].human_review` and `stages[].human_input` |
     | 6     | `stages[].parallel` |
     | 7     | the stage kind `stages[].uses` |
     | 8     | `stages[].renamed_from`, `stages[].required` |
@@ -921,6 +984,7 @@ paths:
                   - createWorkflow
                   - listWorkflows
                   - openWorkflow
+                  - answerStage
                   - startLibraryRun
                   - stageOutputIteration
                 project_root: ~/work/app
@@ -1043,6 +1107,42 @@ paths:
                           min_length: 1
                           max_length: 300
                           pattern: '^[^\r\n]*$'
+                      human_review:
+                        - key: name
+                          type: name
+                          required: true
+                          max_length: 64
+                          pattern: '^[a-z0-9][a-z0-9-]{0,63}$'
+                          reserved: [start, end, run, halt]
+                        - key: human_review
+                          type: text
+                          required: true
+                          min_length: 1
+                          max_length: 2048
+                        - key: outcome
+                          type: text
+                          required: false
+                          min_length: 1
+                          max_length: 300
+                          pattern: '^[^\r\n]*$'
+                      human_input:
+                        - key: name
+                          type: name
+                          required: true
+                          max_length: 64
+                          pattern: '^[a-z0-9][a-z0-9-]{0,63}$'
+                          reserved: [start, end, run, halt]
+                        - key: human_input
+                          type: text
+                          required: true
+                          min_length: 1
+                          max_length: 2048
+                        - key: outcome
+                          type: text
+                          required: false
+                          min_length: 1
+                          max_length: 300
+                          pattern: '^[^\r\n]*$'
                 new:
                   summary: The root, which has no file yet
                   value:
@@ -1078,6 +1178,42 @@ paths:
                           required: false
                           pattern: '^(?![A-Za-z]:)(?!/)(?:(?!\.{1,2}(?:/|$))[^\\/\x00-\x1f\x7f-\x9f]+)(?:/(?!\.{1,2}(?:/|$))[^\\/\x00-\x1f\x7f-\x9f]+)*$'
                           excludes: [prompt]
+                        - key: outcome
+                          type: text
+                          required: false
+                          min_length: 1
+                          max_length: 300
+                          pattern: '^[^\r\n]*$'
+                      human_review:
+                        - key: name
+                          type: name
+                          required: true
+                          max_length: 64
+                          pattern: '^[a-z0-9][a-z0-9-]{0,63}$'
+                          reserved: [start, end, run, halt]
+                        - key: human_review
+                          type: text
+                          required: true
+                          min_length: 1
+                          max_length: 2048
+                        - key: outcome
+                          type: text
+                          required: false
+                          min_length: 1
+                          max_length: 300
+                          pattern: '^[^\r\n]*$'
+                      human_input:
+                        - key: name
+                          type: name
+                          required: true
+                          max_length: 64
+                          pattern: '^[a-z0-9][a-z0-9-]{0,63}$'
+                          reserved: [start, end, run, halt]
+                        - key: human_input
+                          type: text
+                          required: true
+                          min_length: 1
+                          max_length: 2048
                         - key: outcome
                           type: text
                           required: false
@@ -1365,6 +1501,42 @@ paths:
                       min_length: 1
                       max_length: 300
                       pattern: '^[^\r\n]*$'
+                  human_review:
+                    - key: name
+                      type: name
+                      required: true
+                      max_length: 64
+                      pattern: '^[a-z0-9][a-z0-9-]{0,63}$'
+                      reserved: [start, end, run, halt]
+                    - key: human_review
+                      type: text
+                      required: true
+                      min_length: 1
+                      max_length: 2048
+                    - key: outcome
+                      type: text
+                      required: false
+                      min_length: 1
+                      max_length: 300
+                      pattern: '^[^\r\n]*$'
+                  human_input:
+                    - key: name
+                      type: name
+                      required: true
+                      max_length: 64
+                      pattern: '^[a-z0-9][a-z0-9-]{0,63}$'
+                      reserved: [start, end, run, halt]
+                    - key: human_input
+                      type: text
+                      required: true
+                      min_length: 1
+                      max_length: 2048
+                    - key: outcome
+                      type: text
+                      required: false
+                      min_length: 1
+                      max_length: 300
+                      pattern: '^[^\r\n]*$'
         '400':
           headers:
             X-Konductor-Api:
@@ -1555,6 +1727,42 @@ paths:
                       min_length: 1
                       max_length: 300
                       pattern: '^[^\r\n]*$'
+                  human_review:
+                    - key: name
+                      type: name
+                      required: true
+                      max_length: 64
+                      pattern: '^[a-z0-9][a-z0-9-]{0,63}$'
+                      reserved: [start, end, run, halt]
+                    - key: human_review
+                      type: text
+                      required: true
+                      min_length: 1
+                      max_length: 2048
+                    - key: outcome
+                      type: text
+                      required: false
+                      min_length: 1
+                      max_length: 300
+                      pattern: '^[^\r\n]*$'
+                  human_input:
+                    - key: name
+                      type: name
+                      required: true
+                      max_length: 64
+                      pattern: '^[a-z0-9][a-z0-9-]{0,63}$'
+                      reserved: [start, end, run, halt]
+                    - key: human_input
+                      type: text
+                      required: true
+                      min_length: 1
+                      max_length: 2048
+                    - key: outcome
+                      type: text
+                      required: false
+                      min_length: 1
+                      max_length: 300
+                      pattern: '^[^\r\n]*$'
         '400':
           headers:
             X-Konductor-Api:
@@ -1738,6 +1946,42 @@ paths:
                       min_length: 1
                       max_length: 300
                       pattern: '^[^\r\n]*$'
+                  human_review:
+                    - key: name
+                      type: name
+                      required: true
+                      max_length: 64
+                      pattern: '^[a-z0-9][a-z0-9-]{0,63}$'
+                      reserved: [start, end, run, halt]
+                    - key: human_review
+                      type: text
+                      required: true
+                      min_length: 1
+                      max_length: 2048
+                    - key: outcome
+                      type: text
+                      required: false
+                      min_length: 1
+                      max_length: 300
+                      pattern: '^[^\r\n]*$'
+                  human_input:
+                    - key: name
+                      type: name
+                      required: true
+                      max_length: 64
+                      pattern: '^[a-z0-9][a-z0-9-]{0,63}$'
+                      reserved: [start, end, run, halt]
+                    - key: human_input
+                      type: text
+                      required: true
+                      min_length: 1
+                      max_length: 2048
+                    - key: outcome
+                      type: text
+                      required: false
+                      min_length: 1
+                      max_length: 300
+                      pattern: '^[^\r\n]*$'
         '400':
           headers:
             X-Konductor-Api:
@@ -1882,6 +2126,42 @@ paths:
                       required: false
                       pattern: '^(?![A-Za-z]:)(?!/)(?:(?!\.{1,2}(?:/|$))[^\\/\x00-\x1f\x7f-\x9f]+)(?:/(?!\.{1,2}(?:/|$))[^\\/\x00-\x1f\x7f-\x9f]+)*$'
                       excludes: [prompt]
+                    - key: outcome
+                      type: text
+                      required: false
+                      min_length: 1
+                      max_length: 300
+                      pattern: '^[^\r\n]*$'
+                  human_review:
+                    - key: name
+                      type: name
+                      required: true
+                      max_length: 64
+                      pattern: '^[a-z0-9][a-z0-9-]{0,63}$'
+                      reserved: [start, end, run, halt]
+                    - key: human_review
+                      type: text
+                      required: true
+                      min_length: 1
+                      max_length: 2048
+                    - key: outcome
+                      type: text
+                      required: false
+                      min_length: 1
+                      max_length: 300
+                      pattern: '^[^\r\n]*$'
+                  human_input:
+                    - key: name
+                      type: name
+                      required: true
+                      max_length: 64
+                      pattern: '^[a-z0-9][a-z0-9-]{0,63}$'
+                      reserved: [start, end, run, halt]
+                    - key: human_input
+                      type: text
+                      required: true
+                      min_length: 1
+                      max_length: 2048
                     - key: outcome
                       type: text
                       required: false
@@ -2659,8 +2939,8 @@ paths:
       summary: Get the status of a run
       description: |
         Returns the state of a run, live or finished. Poll this about once a
-        second until the run `status` is `passed` or `halted`. Only this
-        answer gives the run's `params`.
+        second until the run `status` is `passed` or `halted`. A run that is
+        `waiting` is live. Only this answer gives the run's `params`.
       tags: [Run]
       parameters:
         - name: id
@@ -2696,14 +2976,50 @@ paths:
                       order: [write, review]
                       stages:
                         write:
+                          kind: agent
                           status: passed
                           outputs: [DRAFT.md]
                         review:
+                          kind: agent
                           status: running
                           outputs: []
                       checks:
                         plan-exists: verified
                         tests-pass: deferred
+                waiting:
+                  summary: A gate waits for a person
+                  value:
+                    run:
+                      run_id: 20261024-0412-a7b3c
+                      workflow: hello
+                      harness: kiro-cli
+                      goal: Add a greeting to the README
+                      params:
+                        goal: Add a greeting to the README
+                      status: waiting
+                      started_at: '2026-10-24T04:12:05Z'
+                      finished_at: null
+                      exit_code: null
+                      order: [write, approve, ship]
+                      stages:
+                        write:
+                          kind: agent
+                          status: passed
+                          outputs: [DRAFT.md]
+                        approve:
+                          kind: human_review
+                          status: waiting
+                          outputs: []
+                          wait_ends_at: '2026-10-24T05:12:41Z'
+                          answer_open: true
+                          instruction: Read the change and decide.
+                          outcome: The change is read.
+                          note_path: NOTE.md
+                        ship:
+                          kind: agent
+                          status: pending
+                          outputs: []
+                      checks: {}
                 passed:
                   summary: Every stage passed
                   value:
@@ -2721,9 +3037,11 @@ paths:
                       order: [write, review]
                       stages:
                         write:
+                          kind: agent
                           status: passed
                           outputs: [DRAFT.md]
                         review:
+                          kind: agent
                           status: passed
                           outputs: [REVIEW.md]
                       checks:
@@ -2744,10 +3062,12 @@ paths:
                       order: [write, review]
                       stages:
                         write:
+                          kind: agent
                           status: blocked
                           reason: RESULT_MISSING
                           outputs: []
                         review:
+                          kind: agent
                           status: pending
                           outputs: []
                       checks:
@@ -3019,7 +3339,11 @@ paths:
         `halted` with `exit_code` 1. Stages after it stay `pending`. A stop
         between two stages blocks the stage that was next, and that stage may
         have no `running` event of its own: its `running` and `blocked` events
-        arrive together, so it shows no time. A stop after a loop tail failed
+        arrive together, so it shows no time. A gate that a stop meets before
+        it asks logs `blocked` only, with no `waiting` event and no
+        `wait_ends_at`. A run that is `waiting` counts
+        as `running`: the owner ends the wait of the gate and blocks it with
+        `STOPPED`. A stop after a loop tail failed
         and before its entry starts is a stop between two stages: the repeat
         is recorded and the entry is `blocked`. Any run of the workspace can be
         stopped, whichever program started it. An older konductor reads a
@@ -3054,7 +3378,8 @@ paths:
             X-Konductor-Api:
               $ref: '#/components/headers/XKonductorApi'
           description: |
-            The request was saved. The run is still `running`. A request is
+            The request was saved. The run is still `running`, or `waiting` when a
+            gate waits. A request is
             not a result: the run can still end `passed` (its last stage was
             already passing), end `halted` for another reason (a limit hit
             first, or its owner died), or go on, when the program that owns it
@@ -3084,9 +3409,11 @@ paths:
                   order: [write, review]
                   stages:
                     write:
+                      kind: agent
                       status: passed
                       outputs: [DRAFT.md]
                     review:
+                      kind: agent
                       status: running
                       outputs: []
                   checks:
@@ -3304,7 +3631,7 @@ paths:
         The checks come in this order: the body (400 `bad_request`, then 400
         `input_command`), the run (404 `not_found`, for a malformed id as
         well), the stage (404 `not_found`), the state of the run (409
-        `not_running`), the server that started the run (403
+        `not_running`, for a `waiting` run too), the server that started the run (403
         `not_this_server`), then the stage itself (409 `not_running`,
         `input_off`, `stage_ending` or `input_limit`).
       tags: [Run]
@@ -3454,6 +3781,197 @@ paths:
           $ref: '#/components/responses/TooLarge'
         '500':
           $ref: '#/components/responses/StorageFailure'
+  /api/runs/{id}/stages/{stage}/answer:
+    post:
+      operationId: answerStage
+      summary: Answer a gate that waits for a person
+      description: |
+        Gives the answer of a person to a stage that is `waiting`, in a run
+        that this server started. A `human_review` takes `{ decision, note? }`
+        with `decision` `approve` or `reject`, and a `human_input` takes
+        `{ answers: { <output>: <text> } }`, one text for each question. Read
+        `answer_open` on the stage in `getRun` before showing the form. The
+        text goes to the files that the gate declares and to no other place.
+        It is kept out of every message, event and log of the run.
+
+        The checks come in this order: the body, which has neither shape, or
+        both, or a key this document does not name, or a value of another
+        type, or a text with a lone surrogate (400 `bad_request`), the
+        run and the stage (404 `not_found`, for a malformed id as well), the
+        server that started the run (403 `not_this_server`), that the stage is
+        a gate that is waiting (409 `not_waiting`), that the body has the shape
+        of the gate's kind (400 `bad_request`), and then the answer (422
+        `bad_answer`): a text that typed text refuses (over 2048 characters,
+        or holding a control character other than tab and line feed, or a
+        format character other than U+200C and U+200D), a `decision` other
+        than `approve` or `reject`, a missing or unknown question, or a `note`
+        for a stage with no note path. It answers 200 with the run once the
+        owner has taken the answer. If a stop, or the end of the owner, comes
+        first, the stage has stopped waiting and the answer is 409
+        `not_waiting`, which has that one meaning. The owner takes the answer
+        or the route withdraws it, under one lock, so an answer is applied or
+        refused, never both. A client keeps the typed text after a 409 and
+        reads the run again.
+      tags: [Run]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The `run_id` that `POST /api/run` returned.
+          schema:
+            $ref: '#/components/schemas/RunId'
+          example: 20261024-0412-a7b3c
+        - name: stage
+          in: path
+          required: true
+          description: The name of a gate of the run.
+          schema:
+            $ref: '#/components/schemas/StageName'
+          example: approve
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StageAnswerRequest'
+            examples:
+              review:
+                value:
+                  decision: approve
+                  note: Looks right to me.
+              input:
+                value:
+                  answers:
+                    area: The command line.
+      responses:
+        '200':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: The owner took the answer. The run after it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunStatusResponse'
+              example:
+                run:
+                  run_id: 20261024-0412-a7b3c
+                  workflow: hello
+                  harness: kiro-cli
+                  goal: Add a greeting to the README
+                  status: running
+                  started_at: '2026-10-24T04:12:05Z'
+                  finished_at: null
+                  exit_code: null
+                  order: [write, approve, ship]
+                  stages:
+                    write:
+                      kind: agent
+                      status: passed
+                      outputs: [DRAFT.md]
+                    approve:
+                      kind: human_review
+                      status: passed
+                      wait_ends_at: '2026-10-24T05:12:41Z'
+                      outputs: [NOTE.md]
+                    ship:
+                      kind: agent
+                      status: running
+                      outputs: []
+                  checks: {}
+        '400':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The body is not valid (`bad_request`): it has neither shape of the
+            request, or both, or a key this document does not name, or a value
+            of another type, or a text with a lone surrogate, which no UTF-8
+            file can hold, or it has the shape of the other kind of gate.
+            Sending it again cannot help.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: The request body is not valid.
+                code: bad_request
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The `Host` or `Origin` is refused (`forbidden_host`,
+            `forbidden_origin`), or this server did not start the run
+            (`not_this_server`), as when `konductor flow run` started it in a
+            terminal. Only the server that started a run can answer its gate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                host:
+                  value:
+                    error: The Host header does not match this server.
+                    code: forbidden_host
+                origin:
+                  value:
+                    error: The Origin header does not match this server.
+                    code: forbidden_origin
+                server:
+                  value:
+                    error: This server did not start the run, so it cannot answer its gate.
+                    code: not_this_server
+        '404':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: There is no run with this id, or the run has no stage with this name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: There is no run with this id.
+                code: not_found
+        '405':
+          $ref: '#/components/responses/MethodNotAllowedPost'
+        '409':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The stage is not waiting (`not_waiting`): it is not a gate, or it
+            has not started, or it passed or was blocked, or a stop or the end
+            of its owner came first. Read the run again with `getRun`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: The stage is not waiting for an answer.
+                code: not_waiting
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The answer is refused (`bad_answer`). The message never holds the
+            text that was sent. The gate keeps waiting, and the client can send
+            another answer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: The answer holds a character that cannot be used.
+                code: bad_answer
+        '500':
+          $ref: '#/components/responses/StorageFailure'
   /api/runs/{id}/stages/{stage}/output:
     get:
       operationId: getStageOutput
@@ -3467,7 +3985,8 @@ paths:
         (404 `not_found`, for a malformed id as well), the stage (404
         `not_found` for a name that is not one of the run's stages, as the
         path sends it with nothing decoded), and then the file (404
-        `no_output` when the pass kept none, 500 `io_error` when the file or
+        `no_output` when the pass kept none, as a gate does, because it has no
+        session, 500 `io_error` when the file or
         its folder is a link, is not a regular file, or holds a line that is
         not a record). The server finds the stage in the run's own list and
         makes the file name from it, so no text of the request is part of a
@@ -4083,11 +4602,45 @@ components:
           type: boolean
     Stage:
       type: object
-      required: [name, kind, agent, range]
+      required: [name, kind, range]
       description: |
-        One unit of work, done by one agent in a fresh session. It has the
-        keys of the stage in the file, and `kind` and `range`, which the
-        server works out from the text.
+        One unit of work, done by one agent in a fresh session, or a gate that
+        waits for a person. It has the keys of the stage in the file, and
+        `kind` and `range`, which the server works out from the text. `agent`
+        is there only when `kind` is `agent`, and a gate has the instruction
+        under the key that names its kind and no other.
+      allOf:
+        - if:
+            properties:
+              kind:
+                const: agent
+          then:
+            required: [agent]
+            properties:
+              agent:
+                $ref: '#/components/schemas/Name'
+        - if:
+            properties:
+              kind:
+                const: human_review
+          then:
+            required: [human_review]
+            properties:
+              agent: false
+              human_input: false
+              human_review:
+                type: string
+        - if:
+            properties:
+              kind:
+                const: human_input
+          then:
+            required: [human_input]
+            properties:
+              agent: false
+              human_review: false
+              human_input:
+                type: string
       properties:
         name:
           $ref: '#/components/schemas/StageName'
@@ -4095,6 +4648,16 @@ components:
           $ref: '#/components/schemas/StageKind'
         agent:
           $ref: '#/components/schemas/Name'
+        human_review:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          description: The instruction of a `human_review` gate.
+        human_input:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          description: The instruction of a `human_input` gate.
         prompt:
           type: string
           minLength: 1
@@ -4174,11 +4737,12 @@ components:
           range: { line: 12, end_line: 17 }
     StageKind:
       type: string
-      enum: [agent]
+      enum: [agent, human_review, human_input]
       description: |
-        The key of the file that names the kind of the stage. This version
-        knows one kind, `agent`. A later version may add kinds, so a client
-        draws a stage of a kind it does not know as a plain stage.
+        The key of the file that names the kind of the stage. `agent` is a
+        stage done by one agent, and `human_review` and `human_input` are
+        gates that wait for a person. A later version may add kinds, so a
+        client draws a stage of a kind it does not know as a plain stage.
     LineRange:
       type: object
       required: [line, end_line]
@@ -4466,14 +5030,28 @@ components:
       type: object
       required: [agent]
       description: |
+        A server sends the two gate kinds only when its build reads their keys
+        (slice 5), so a client that builds the form of a stage from this never
+        offers a kind that the build refuses with `NOT_SUPPORTED_BY_THIS_BUILD`.
         For each kind of stage, the keys of a stage that a client shows or
-        edits, in the order of the table under **Workflow text**, with what
-        each takes. A client can build the form of a stage from it. It is the same for
+        edits, in the order of the table under **Workflow text** (the key of a
+        gate kind comes right after `name`, where `agent` is for an agent
+        stage), with what each takes. A client can build the form of a stage from it. It is the same for
         every text, so it is there when `view` is `null` too. A later version
         may add kinds and keys, and a client leaves a key it does not know as
         it is in the text.
       properties:
         agent:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/StageField'
+        human_review:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/StageField'
+        human_input:
           type: array
           minItems: 1
           items:
@@ -4785,10 +5363,12 @@ components:
         for it.
     StageStatus:
       type: string
-      enum: [pending, running, passed, blocked]
+      enum: [pending, running, waiting, passed, blocked]
       description: |
-        `pending` has not started. `running` is in progress. `passed` finished
-        well. `blocked` did not pass and stopped the run.
+        `pending` has not started. `running` is in progress. `waiting` is a
+        gate that waits for a person. `passed` finished well. `blocked` did
+        not pass and stopped the run. A client reads `waiting` as `running`
+        where it reads a live stage.
     StageReason:
       type: string
       enum:
@@ -4802,6 +5382,8 @@ components:
         - CHECK_FAILED
         - STOPPED
         - LOOP_EXHAUSTED
+        - REJECTED
+        - NEEDS_PERSON
       description: |
         Why a stage is `blocked`, as a stable code. The list under **How a run
         goes** says when each is used. A later release may add reasons, so a
@@ -4828,10 +5410,18 @@ components:
       type: object
       required: [status, outputs]
       description: |
-        The state of one stage. A `blocked` stage has a `reason`, and no other
-        stage has one. A `blocked` stage may have a `detail`, and no other
-        stage has one. Every stage has `outputs`.
+        The state of one stage. A server that reads gates gives every stage its
+        `kind`, which a client reads first, because a gate has no agent. The
+        schema leaves `kind` optional so that a server that does not read
+        gates still matches it. A stage with no `kind` is an agent stage, and
+        its agent is the
+        `agent` of its `Stage` in the workflow. A `blocked` stage has a
+        `reason`, and no other stage has one. A `blocked` stage may have a
+        `detail`, and no other stage has one. Every stage has `outputs`. A
+        `waiting` stage has the fields that its form draws from.
       properties:
+        kind:
+          $ref: '#/components/schemas/StageKind'
         status:
           $ref: '#/components/schemas/StageStatus'
         reason:
@@ -4878,6 +5468,47 @@ components:
           description: |
             With `input_open`. When the one time limit of the stage ends. A
             client shows the time left from it.
+        wait_ends_at:
+          $ref: '#/components/schemas/Timestamp'
+          description: |
+            On a gate that has waited: when its 60 minutes end. It stays on the
+            stage once the gate has passed or was blocked, until a loop repeat
+            clears it, and a gate that a resume kept has none. For display
+            only: the 60 minutes run on the clock of the owner, so after a
+            suspend the countdown can differ.
+        answer_open:
+          type: boolean
+          description: |
+            On a `waiting` stage. True when this server can take the answer,
+            that is, when it started the run. A client draws the form only
+            when it is true.
+        instruction:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          description: |
+            On a `waiting` stage. The instruction of the gate, as plain text.
+        outcome:
+          type: string
+          minLength: 1
+          maxLength: 300
+          description: |
+            On a `waiting` stage that has an `outcome`. A client draws it with
+            the characters that typed text refuses removed.
+        questions:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/GateQuestion'
+          description: |
+            On a `waiting` `human_input` stage. One question for each output,
+            in file order.
+        note_path:
+          $ref: '#/components/schemas/Path'
+          description: |
+            On a `waiting` `human_review` stage that declares a note path. The
+            file that a note is written to.
       allOf:
         - if:
             properties:
@@ -4901,6 +5532,65 @@ components:
               outputs:
                 type: array
                 maxItems: 0
+        - if:
+            properties:
+              status:
+                const: waiting
+          then:
+            required: [wait_ends_at, answer_open, instruction]
+            properties:
+              wait_ends_at:
+                $ref: '#/components/schemas/Timestamp'
+              answer_open:
+                type: boolean
+              instruction:
+                type: string
+          else:
+            properties:
+              answer_open: false
+              instruction: false
+              outcome: false
+              questions: false
+              note_path: false
+        - if:
+            properties:
+              status:
+                const: waiting
+              kind:
+                const: human_input
+            required: [status, kind]
+          then:
+            required: [questions]
+            properties:
+              questions:
+                type: array
+        - if:
+            properties:
+              kind:
+                const: human_input
+            required: [kind]
+          then:
+            properties:
+              note_path: false
+        - if:
+            properties:
+              kind:
+                const: human_review
+            required: [kind]
+          then:
+            properties:
+              questions: false
+    GateQuestion:
+      type: object
+      required: [name, path]
+      description: One question of a `human_input` stage.
+      properties:
+        name:
+          $ref: '#/components/schemas/OutputName'
+          description: The name of the output, which keys the answer.
+        path:
+          $ref: '#/components/schemas/Path'
+          description: The file that the answer is written to.
     StagePass:
       type: object
       required: [iteration, status, reason, detail]
@@ -4944,6 +5634,33 @@ components:
           status: blocked
           reason: CHECK_FAILED
           detail: 'review-clean: exit status 1'
+    StageAnswerRequest:
+      description: |
+        The answer to a gate: `decision` and an optional `note` for a
+        `human_review`, or `answers` for a `human_input`. The schema holds the
+        shape and the types only: a body with both shapes, or neither, or a key
+        that is not named here, or a value of another type, or a text with a
+        lone surrogate, is 400 `bad_request`. The rules of the answer are 422 `bad_answer`, after the
+        other checks: `decision` is `approve` or `reject`, each text has at
+        most 2048 characters and holds no character that typed text refuses,
+        and `answers` has one text for each question and no other.
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [decision]
+          properties:
+            decision:
+              type: string
+            note:
+              type: string
+        - type: object
+          additionalProperties: false
+          required: [answers]
+          properties:
+            answers:
+              type: object
+              additionalProperties:
+                type: string
     StageInputRequest:
       type: object
       additionalProperties: false
@@ -4980,7 +5697,7 @@ components:
         the disk when it answers. A stage that passed has its declared
         outputs on disk, because the runner blocks a stage whose declared
         file is missing. The list is empty until the stage passes, and for a
-        stage that is `running`, `pending` or `blocked`. A run kept from
+        stage that is `running`, `waiting`, `pending` or `blocked`. A run kept from
         before this field was added reads as empty for every stage. A run
         state that holds more than 256 paths for a stage, or a path of more
         than 1024 bytes (bytes, not characters), is cut when it is served:
@@ -5065,7 +5782,7 @@ components:
           oneOf:
             - $ref: '#/components/schemas/Timestamp'
             - type: 'null'
-          description: The `finished_at` of the run. `null` while the run is `running`.
+          description: The `finished_at` of the run. `null` while the run is `running` or `waiting`.
         harness:
           $ref: '#/components/schemas/Harness'
         status:
@@ -5166,11 +5883,13 @@ components:
           $ref: '#/components/schemas/StageName'
         status:
           type: string
-          enum: [running, passed, blocked]
+          enum: [running, waiting, passed, blocked]
           description: |
             The status the stage moved to. It is a `StageStatus` other than
             `pending`: only a `loop_repeat` event moves a stage back to
-            `pending`.
+            `pending`. A gate logs `waiting` and then `passed` or `blocked`,
+            and one that is decided before it asks, or answered by a script,
+            logs `passed` or `blocked` only.
         reason:
           $ref: '#/components/schemas/StageReason'
         detail:
@@ -5184,6 +5903,10 @@ components:
           description: |
             The pass of a stage of a loop body, from 1. It is left out for a
             stage outside a body.
+        wait_ends_at:
+          $ref: '#/components/schemas/Timestamp'
+          description: |
+            With `waiting`. When the 60 minutes of the wait end.
       allOf:
         - if:
             properties:
@@ -5210,14 +5933,27 @@ components:
           else:
             properties:
               outputs: false
+        - if:
+            properties:
+              status:
+                const: waiting
+          then:
+            required: [wait_ends_at]
+            properties:
+              wait_ends_at:
+                $ref: '#/components/schemas/Timestamp'
+          else:
+            properties:
+              wait_ends_at: false
     LoopRepeatEvent:
       type: object
       required: [seq, run_id, at, type, entry, tail, iteration, reason]
       description: |
         A loop sent the run back from its tail to its entry. It comes after
         the `stage_state` event that blocked the tail and before the entry's
-        `running` event. Every stage of the body, from `entry` to `tail` in
-        `order`, is `pending` from this event until its next `running` event.
+        `running` or `waiting` event. Every stage of the body, from `entry` to `tail` in
+        `order`, is `pending` from this event until its next `running` or
+        `waiting` event.
       properties:
         seq:
           $ref: '#/components/schemas/EventSeq'
@@ -5292,8 +6028,10 @@ components:
           description: The `exit_code` of the run.
     RunStatus:
       type: string
-      enum: [running, passed, halted]
+      enum: [running, waiting, passed, halted]
       description: |
+        `waiting` means a stage waits for a person, and a client reads it as
+        `running` where it reads a live run.
         `halted` means a stage was blocked and the run stopped, or a loop was
         exhausted with `continue` and the run reached its end.
     CheckState:
@@ -5327,12 +6065,13 @@ components:
         - `checks` holds one entry per check of `intent.accept`, by id, and is
           an empty object for a workflow that declares none.
         - The stages run in `order`, and a loop runs its body again. A stage
-          is `passed` before the one that is `running` or `blocked`, and
-          `pending` after it. The exception is a tail `blocked` with
+          is `passed` before the one that is `running`, `waiting` or `blocked`,
+          and `pending` after it. The exception is a tail `blocked` with
           `LOOP_EXHAUSTED` in a run that went on: the stages after it may be
-          `running`, `passed` or `blocked`, and follow the same rule among
-          themselves. At most one stage is `running`.
-        - A `running` run has no `finished_at` or `exit_code`.
+          `running`, `waiting`, `passed` or `blocked`, and follow the same
+          rule among themselves. At most one stage is `running` or `waiting`.
+        - A `running` or `waiting` run has no `finished_at` or `exit_code`.
+          A run is `waiting` while a stage is `waiting`.
         - A `passed` run has every stage `passed` and `exit_code` 0.
         - A `halted` run has at least one stage `blocked` and `exit_code` above
           0. Only a run with a tail `blocked` with `LOOP_EXHAUSTED` has more
@@ -5362,11 +6101,11 @@ components:
           oneOf:
             - $ref: '#/components/schemas/Timestamp'
             - type: 'null'
-          description: '`null` while the run is `running`.'
+          description: '`null` while the run is `running` or `waiting`.'
         exit_code:
           type: [integer, 'null']
           description: |
-            `0` when the run passed, and `null` while it is `running`. When it
+            `0` when the run passed, and `null` while it is `running` or `waiting`. When it
             halted it is `1` in this version: a stage was blocked. A later
             version may use other values above 0, so a client treats any value
             above 0 as a halt.
@@ -5423,7 +6162,7 @@ components:
         - if:
             properties:
               status:
-                const: running
+                enum: [running, waiting]
           then:
             properties:
               finished_at:
@@ -5498,6 +6237,8 @@ components:
         - stage_ending
         - input_limit
         - input_command
+        - not_waiting
+        - bad_answer
         - harness_unavailable
         - trust_required
         - trust_pending
@@ -5569,7 +6310,7 @@ components:
 
             For `cannot_resume`:
 
-            - `not_halted`: the run is `running` or `passed`.
+            - `not_halted`: the run is `running`, `waiting` or `passed`.
             - `workflow_not_kept`: the run kept no copy of its workflow.
             - `workflow_changed`: the workflow in the place the run started
               from has other bytes than the copy, is gone, or has other stages.

@@ -22,6 +22,8 @@ export const ERROR_CODES = [
   'stage_ending',
   'input_limit',
   'input_command',
+  'not_waiting',
+  'bad_answer',
   'harness_unavailable',
   'trust_required',
   'trust_pending',

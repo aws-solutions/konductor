@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_STAGE_MS } from '../core/runs.ts';
 import { expectContract, expectError } from '../test-support/contract.ts';
-import { useStub, type TestStub } from '../test-support/harness.ts';
+import { useStub, type TestStub, AGENT_KIND } from '../test-support/harness.ts';
 
 const RESUME = '/api/runs/{id}/resume';
 const GOAL = { params: { goal: 'Add a greeting to the README' } };
@@ -103,14 +103,15 @@ describe('POST /api/runs/{id}/resume of a run that halted', () => {
     expect(run.resumed_from).toBe(old);
     expect(run.status).toBe('halted');
     expect(run.stages).toEqual({
-      draft: { status: 'passed', outputs: ['DRAFT.md'] },
+      draft: { ...AGENT_KIND, status: 'passed', outputs: ['DRAFT.md'] },
       review: {
+        ...AGENT_KIND,
         status: 'blocked',
         reason: 'RESULT_FAILURE',
         outputs: [],
         output_bytes: expect.any(Number),
       },
-      'wrap-up': { status: 'pending', outputs: [] },
+      'wrap-up': { ...AGENT_KIND, status: 'pending', outputs: [] },
     });
     expect(await runOf(stub(), old)).toEqual(before);
     const params = (await runOf(stub(), body.run_id)) as { params?: unknown };
