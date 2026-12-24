@@ -298,6 +298,40 @@ describe('GateForm, a review', () => {
   });
 });
 
+/** The form over a floor that outlives it, with a button that gives the stage the fields of a gate, as a run read does. */
+function Restaged({
+  ports,
+  before,
+  after,
+}: {
+  ports: GatePorts;
+  before: FollowedStage;
+  after: FollowedStage;
+}) {
+  const [held, setHeld] = useState<Readonly<Record<string, GateHeld>>>({});
+  const [later, setLater] = useState(false);
+  return (
+    <>
+      <button data-testid="restage" onClick={() => setLater(true)} />
+      <GateForm
+        ports={{
+          ...ports,
+          onLeave: () => undefined,
+          held,
+          hold: (key, patch) =>
+            setHeld((before) => ({
+              ...before,
+              [key]: { ...(before[key] ?? NOTHING_HELD), ...patch },
+            })),
+        }}
+        runId={RUN_ID}
+        stage={later ? after : before}
+        nowMs={AT}
+      />
+    </>
+  );
+}
+
 describe('GateForm, a 409 for a gate the server cannot check', () => {
   it('turns the form into the note that it is not available, with the time left, and sends nothing again', async () => {
     const answer = vi.fn<GatePorts['answer']>(() =>
@@ -325,6 +359,42 @@ describe('GateForm, a 409 for a gate the server cannot check', () => {
     expect(document.activeElement).toBe(
       screen.getByTestId('run-gate-unverified'),
     );
+  });
+
+  it('draws the form when a run read gives the stage its gate after the form had read that it is not available', async () => {
+    const read = vi.fn<GatePorts['readRunState']>(() =>
+      Promise.resolve({
+        ok: true,
+        state: {
+          stages: {
+            approve: {
+              kind: 'unknown',
+              waiting: true,
+              waitEndsAt: ENDS,
+              answerOpen: false,
+            },
+          },
+        },
+      } as unknown as RunStateReply),
+    );
+    const { ports } = portsOf({ read });
+    const waitingOnly = {
+      name: 'approve',
+      status: 'running',
+      console: [],
+      dropped: false,
+      waiting: true,
+      waitEndsAt: ENDS,
+    } as FollowedStage;
+    render(<Restaged ports={ports} before={waitingOnly} after={stageOf()} />);
+    await waitFor(() => screen.getByTestId('run-gate-unverified'));
+
+    fireEvent.click(screen.getByTestId('restage'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-approve')).toBeTruthy(),
+    );
+    expect(screen.queryByTestId('run-gate-unverified')).toBeNull();
   });
 
   it('keeps the note when the form goes and comes back, with no second refusal', async () => {

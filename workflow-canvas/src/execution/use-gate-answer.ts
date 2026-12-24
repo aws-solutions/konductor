@@ -90,6 +90,17 @@ export function useGateAnswer({
   const stageKindRef = useRef(stage.kind);
   stageKindRef.current = stage.kind;
 
+  // What the form's own read said of the gate does not outlast a run read that gives the gate to the stage itself.
+  useEffect(() => {
+    if (
+      known &&
+      sendRef.current.kind === 'unverified' &&
+      sendRef.current.from === 'read'
+    ) {
+      setSendRef.current({ kind: 'idle' });
+    }
+  }, [known]);
+
   useEffect(() => {
     if (known || runId === undefined) return;
     const controller = new AbortController();
@@ -132,7 +143,7 @@ export function useGateAnswer({
               setRead({ key, value: of });
               // Said above the panel too, so the notice of the floor stops asking for an answer.
               if (sendRef.current.kind !== 'unverified') {
-                setSendRef.current({ kind: 'unverified' });
+                setSendRef.current({ kind: 'unverified', from: 'read' });
               }
             }
           }
@@ -160,7 +171,7 @@ export function useGateAnswer({
       (error: unknown) => {
         if (error instanceof ApiError && error.code === 'gate_unverified') {
           // Kept with the send state above the panel, so a pick of another stage keeps it.
-          settle({ kind: 'unverified' });
+          settle({ kind: 'unverified', from: 'answer' });
           return;
         }
         // A post that gets no answer (status 0), or a gateway's 5xx, may come after the owner took it. The typed text

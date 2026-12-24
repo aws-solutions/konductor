@@ -530,7 +530,7 @@ info:
     `questions` of a `human_input` (each an output `name` and a `path`) and
     the `note_path` of a `human_review`. The server reads them from the
     workflow copy that the run kept, not from the file as stored. When a
-    stage of the run waits and that copy is gone or does not hash to the
+    stage of the run waits and that copy is gone, cannot be read or does not hash to the
     `workflow_hash` of the run, the
     server reads the saved workflow of the run's `scope` (a run with no recorded
     place is looked up as a bare name, as `getRunWorkflow` does) instead, but only
