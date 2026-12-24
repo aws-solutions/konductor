@@ -2,6 +2,7 @@
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { stopLiveRuns } from '../support/stub-workflow';
 import { WorkflowCanvasPage } from '../support/workflow-canvas-page';
 
 // A person at each gate of a run on the real server, through the page. The cases need a server that reads the gate keys
@@ -10,7 +11,7 @@ import { WorkflowCanvasPage } from '../support/workflow-canvas-page';
 // sets when the server takes the workflow.
 //
 // Opening a recipe moves the root of the server's one session, so this runs with the saving specs, late, and puts the
-// root back on `hello`, where the fixture that puts the sample back expects it.
+// root back on the recipe it found, where the specs after it expect it.
 test.describe.configure({ mode: 'serial' });
 
 const PROJECT = process.env['WC_REAL_PROJECT'] ?? '';
@@ -51,41 +52,39 @@ async function runToReview(page: Page) {
   return canvas;
 }
 
-async function stopLiveRun(page: Page) {
-  await stopRun(new WorkflowCanvasPage(page));
-}
+// The recipe the session is on when this file starts, which the cases put back, so the specs after them find the root
+// where they would on the stub.
+let rootBefore = 'hello';
 
-/** Stops the run if one goes: Stop run is pressed when it can be, and the run is waited for until it has halted. */
-async function stopRun(canvas: WorkflowCanvasPage) {
-  const pressed = await canvas.stopRun.click({ timeout: 3000 }).then(
-    () => true,
-    () => false,
-  );
-  if (pressed) {
-    await expect(canvas.runStatus).toContainText('Run halted', SLOW);
-  }
-}
+test.beforeAll(async ({ browser }) => {
+  const page = await browser.newPage();
+  await new WorkflowCanvasPage(page).openStartScreen();
+  const keep = page.getByRole('button', { name: /^Keep editing / });
+  await expect(keep).toBeVisible();
+  rootBefore = ((await keep.textContent()) ?? '').replace('Keep editing ', '');
+  await page.close();
+});
 
 test.beforeEach(() => {
   for (const name of FILES) rmSync(join(PROJECT, name), { force: true });
 });
 
 // A case that fails in the middle leaves its run at a gate, which the next case and the restore of the root cannot start
-// over, so every case ends by stopping the run it left.
-test.afterEach(async ({ page }) => {
-  await stopLiveRun(page);
+// over, so every case ends by stopping what is left, through the API, and checking that no run goes.
+test.afterEach(async ({ request }) => {
+  await stopLiveRuns(request);
 });
 
 test.afterAll(async ({ browser }) => {
   const page = await browser.newPage();
-  await openRecipe(page, 'hello');
+  await openRecipe(page, rootBefore);
   await page.close();
 });
 
 test('approves a review with a note, writes the note, and goes on to the input', async ({
   page,
 }) => {
-  const canvas = await runToReview(page);
+  await runToReview(page);
 
   await page.getByLabel('Note').fill('Reads well.');
   await page.getByTestId('run-gate-approve').click();
@@ -95,13 +94,12 @@ test('approves a review with a note, writes the note, and goes on to the input',
     SLOW,
   );
   expect(read('REVIEW-NOTE.md')).toBe('Reads well.\n');
-  await stopRun(canvas);
 });
 
 test('rejects a review, which sends the run back to the draft and asks again on the second pass', async ({
   page,
 }) => {
-  const canvas = await runToReview(page);
+  await runToReview(page);
 
   await page.getByTestId('run-gate-reject').click();
 
@@ -111,7 +109,6 @@ test('rejects a review, which sends the run back to the draft and asks again on 
   await expect(page.getByRole('list', { name: 'Earlier passes' })).toHaveText(
     'Pass 1: rejected by a person',
   );
-  await stopRun(canvas);
 });
 
 test('answers an input, writes a file for each question, and the run passes', async ({

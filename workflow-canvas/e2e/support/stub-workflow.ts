@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { APIRequestContext } from '@playwright/test';
+import { expect, type APIRequestContext } from '@playwright/test';
 import { SAMPLE_FILES } from '../../stub-api/core/sample.ts';
 import { API_URL } from '../../playwright.shared';
 import { sharedSession } from './session';
@@ -58,4 +58,29 @@ export async function overwriteWorkflow(
 export async function restoreSample(request: APIRequestContext): Promise<void> {
   const { text } = await currentWorkflow(request);
   if (text !== SAMPLE_TEXT) await overwriteWorkflow(request, SAMPLE_TEXT);
+}
+
+/**
+ * Stops every run of the root workflow that goes or waits, through the API, and waits until none does, so a case that
+ * failed in the middle does not leave a run to hold the workspace for the cases after it.
+ */
+export async function stopLiveRuns(request: APIRequestContext): Promise<void> {
+  const live = async (): Promise<string[]> => {
+    const reply = await request.get(`${API_URL}/api/runs`, {
+      headers: headers(),
+    });
+    const { runs } = (await reply.json()) as {
+      runs: { run_id: string; status: string }[];
+    };
+    return runs
+      .filter((run) => run.status === 'running' || run.status === 'waiting')
+      .map((run) => run.run_id);
+  };
+  for (const id of await live()) {
+    await request.post(`${API_URL}/api/runs/${id}/stop`, {
+      headers: headers({ 'Content-Type': 'application/json' }),
+      data: {},
+    });
+  }
+  await expect.poll(live, { timeout: 15_000 }).toEqual([]);
 }
