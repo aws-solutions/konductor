@@ -1755,7 +1755,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 ### 7b: The stub validator
 
-- **Adds:** the rules of 7a, 7a2 and 7a3 in `workflow-canvas/stub-api/core`, both `uses` cases of
+- **Adds:** the rules of 7a, 7a2 and 7a3 in `workflow-canvas/stub-api/core`, with `uses` in `Stage.kind` of
+  `workflow-canvas/stub-api/core/model.ts` as a kind of its own so the validator reads a `uses` stage, both `uses` cases of
   `workflow-canvas/stub-api/core/validator.test.ts` changed as in 7a (the kind table row drops `uses`, and the
   `STAGE_KIND_AMBIGUOUS` case moves to `run`), the `with` and `with.<name>` rows in `stub-api/core/keys.ts` and, for the drift test, in the key table of
   `workflow-canvas/api/openapi.yaml` (the slice 7 row of its reserved-keys table stays the stage kind `stages[].uses`
@@ -1857,8 +1858,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   with no repeat; a child with an exhausted `continue` tail and a later stage blocked with `SESSION_FAILED`, which gives
   `SESSION_FAILED` and no repeat; a grandchild that fails, which gives `CHILD_FAILED` on the child's `uses` stage and
   again on the parent's; a declared output that the child did not leave (`OUTPUT_MISSING`), one it left as it was
-  (`OUTPUT_UNCHANGED`) and a `done_when` check that fails (`CHECK_FAILED`) on the `uses` stage; a reserve that fails, which blocks the stage with no `running` write and
-  keeps the earlier `child_run`; a `workflow.yml` or `params.json` write that fails after the reserve, which discards the
+  (`OUTPUT_UNCHANGED`) and a `done_when` check that fails (`CHECK_FAILED`) on the `uses` stage; a reserve that fails on the first pass, which blocks the stage with no `running` write and
+  leaves `child_run` `null`; a `workflow.yml` or `params.json` write that fails after the reserve, which discards the
   folder and keeps the id, each with the `detail` `Child <name> could not be started.`
 - **Demo:** a test halts a child run and reads `CHILD_FAILED` and its `detail` on the parent's stage.
 
@@ -1869,7 +1870,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Needs:** 7e2.
 - **Tests:** functional, on the fake harness: a parent loop that repeats the child twice and leaves two child runs on
   disk, the `running` event of each pass carrying its own child's id, with `CHILD_FAILED` repeating under `on_fail` and, at the last pass, `LOOP_EXHAUSTED` with `Last pass ended with
-  CHILD_FAILED.` under `halt` and under `continue`; no repeat
+  CHILD_FAILED.` under `halt` and under `continue`; a reserve that fails on a second pass, which keeps the first
+  pass's `child_run`; no repeat
   lines in a child stage; a parent `on_fail` over a child whose check could not start, which halts with no second child
   run; a session of a child run that times out, which gives `TIMEOUT` on the `uses` stage; a child run that runs past 30
   minutes in all on the fake clock, where the `uses` stage is not `TIMEOUT`; checks of a parent and a
@@ -1949,8 +1951,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 ### 7g2: The stub reads child runs
 
-- **Adds:** in the stub, `uses` in `Stage.kind` of `workflow-canvas/stub-api/core/model.ts` as a kind of its own, with
-  `StageFields` taking it as an optional key, as it takes a gate kind, the `uses` entry of `STAGE_FIELDS` served at
+- **Adds:** in the stub, `StageFields` taking `uses` as an optional key, as it takes a gate kind, the `uses` entry of `STAGE_FIELDS` served at
   `STUB_BUILD` 7, which `workflow-canvas/test-support/field-rules-contract.test.ts` and
   `workflow-canvas/test-support/workflow-extras-contract.test.ts`
   read as a kind the page does not draw before 7i, the place rule of `checkWorkflow` (the root's place, the project-first lookup for another
@@ -2051,11 +2052,13 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Needs:** 7g, 7h2.
 - **Tests:** Playwright against the real server and the fake harness: run `ship-feature` and follow the link to the child
   run and back; a child that waits for an answer, answered in the child run; a child that fails and the parent's
-  repeat; a child run that could not be started, which shows `Child <name> could not be started.` and no link to a child run; a
-  failed reserve on a second pass, which labels the link as the last child run that started; a `uses` stage with no loop blocked with `CHILD_FAILED`, which shows its sentence and its `detail`; a
+  repeat; a `uses` stage with no loop blocked with `CHILD_FAILED`, which shows its sentence and its `detail`; a
   `uses` tail exhausted at its last pass, which shows `LOOP_EXHAUSTED` with the `detail` `Last pass ended with
   CHILD_FAILED.` and no `CHILD_FAILED` sentence; a `uses` stage blocked with `SESSION_FAILED` from its child, which shows the `detail` and no `CHILD_FAILED`
-  sentence; stop from the child run. Real screenshots of the Execution tab, light and dark, go in the pull request.
+  sentence; stop from the child run. The fake harness cannot make a reserve fail, so two cases are served from
+  `workflow-canvas/e2e/support/run-routes.ts` fixtures: a child run that could not be started, which shows
+  `Child <name> could not be started.` and no link to a child run, and a failed reserve on a second pass, which labels
+  the link as the last child run that started. Real screenshots of the Execution tab, light and dark, go in the pull request.
 - **Demo:** the example file runs from the canvas, and a person opens the child run.
 
 ### 7k: Release
