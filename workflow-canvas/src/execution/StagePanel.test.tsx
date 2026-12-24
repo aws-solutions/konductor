@@ -191,7 +191,7 @@ describe('StagePanel', () => {
     );
   });
 
-  it('says no time left for a wait it has no clock for', () => {
+  it('says the page is not following the run, and no time left, for a wait of an unchecked workflow it cannot answer', () => {
     renderPanel({
       stage: stageOf({
         waiting: true,
@@ -201,7 +201,8 @@ describe('StagePanel', () => {
       }),
     });
 
-    expect(screen.getByTestId('run-gate-unverified')).toBeTruthy();
+    expect(screen.getByTestId('run-gate-not-answerable')).toBeTruthy();
+    expect(screen.queryByTestId('run-gate-unverified')).toBeNull();
     expect(screen.queryByTestId('run-gate-time')).toBeNull();
   });
 

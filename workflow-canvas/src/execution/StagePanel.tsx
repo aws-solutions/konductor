@@ -171,10 +171,15 @@ function AgentTab({
     stage,
     chosen,
   );
-  if (stage.waiting === true && stage.kind === UNVERIFIED_KIND) {
+  // With no way to answer, the page is not following the run, which is the truer thing to say.
+  if (
+    gate !== undefined &&
+    stage.waiting === true &&
+    stage.kind === UNVERIFIED_KIND
+  ) {
     return (
       <div className="wf-stage-agent">
-        <GateUnverified stage={stage} nowMs={gate?.nowMs} />
+        <GateUnverified stage={stage} nowMs={gate.nowMs} />
       </div>
     );
   }
