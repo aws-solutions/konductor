@@ -1604,9 +1604,10 @@ build with the feature, and the release-binary test asserts the released slice (
 **Step size.** Each step changes one layer: the engine (the core and adapters crates and the `flow` commands), the
 server, the stub and the contract, the canvas page, or the docs. It adds one behavior, which its title names and which
 is one rule group of the spec, with the tests that name it, and it is one pull request a reviewer can read in one
-sitting. Four things may cross a layer: moving an existing test case that the step would break, a guard that keeps
-another layer refusing the behavior until its own step lands, the doc lines that describe the step's own behavior, and
-the stub constants that the drift test compares with the contract.
+sitting. Five things may cross a layer: moving an existing test case that the step would break, a guard that keeps
+another layer refusing the behavior until its own step lands, the doc lines that describe the step's own behavior,
+the stub constants that the drift test compares with the contract, and the CI lines that build with the step's
+feature.
 The release step raises the build slice in the engine and the stub together (D13) and is the one step that touches
 every layer. A step that breaks the rule is split.
 
@@ -1638,9 +1639,6 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | 7i2  | canvas         | Reuse canvas: the loop choices and the graph                                                  |
 | 7j   | canvas         | Reuse canvas: the Execution tab                                                               |
 | 7k   | every layer    | The release                                                                                   |
-
-A finding that a step is too large is answered by this table: a step is split when it holds more than its row, and not
-for the number of rules or tests in its row.
 
 - **Why:** a review or a plan that many workflows need should be written once, with its own loops, gates and checks.
 - **YAML keys:** `stages[].uses` and `stages[].with`, and the loop keys, `outputs` and `done_when` on a `uses` stage.
@@ -1804,7 +1802,8 @@ for the number of rules or tests in its row.
   summary lists a used workflow's `run` check whole; a shipped workflow that reaches a Library entry with a `run`
   check (a test-only shipped store) needs confirmation, and one that reaches a `typed_input` stage, which the summary lists; `flow trust` on a user
   workflow that reaches a `run` check, which writes a record, and on one that reaches only workflows with neither, which
-  prints that no trust is needed, exits 0 and writes no record; `flow check --json` of a file with a `uses` stage,
+  prints that no trust is needed, exits 0 and writes no record; a `flow run` of a user workflow that reaches a `run` check, with
+  no terminal, which exits 77; `flow check --json` of a file with a `uses` stage,
   whose `trust_hash` covers the whole set and changes when a used workflow's bytes change. Functional: a trusted file whose used workflow is edited asks again, and a `y` records the
   hash of the whole set.
 - **Demo:** `flow trust ship-feature` lists `review-code` and its agent.
@@ -1865,7 +1864,8 @@ for the number of rules or tests in its row.
   run; a session of a child run that times out, which gives `TIMEOUT` on the `uses` stage; a child run that runs past 30
   minutes in all on the fake clock, where the `uses` stage is not `TIMEOUT`; checks of a parent and a
   child that share the hour; a child `human_review` rejected on the first child run and approved on the second, from
-  one script list under its child key.
+  one script list under its child key; the repeat context of the stage after a `CHILD_FAILED` tail, with the failed
+  `done_when` ids of the `uses` stage or none.
 - **Demo:** a test repeats a child run twice under a parent loop.
 
 ### 7e4: Waiting
@@ -1920,8 +1920,8 @@ for the number of rules or tests in its row.
   `cannot_resume`, and the 404 `no_output` of a `uses` stage. The `used` view is
   `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, with `params` leaving out `goal`, and the `stage_fields` entry of `uses` has `name`, `uses` of type
   `name`, required, with the pattern of the spec and `max_length` 72, and `outcome`, with `with` left to the `used` view,
-  sent only when the build reads slice 7. `CHILD_FAILED` and the kind `uses` join `STAGE_REASONS` and the stage kinds
-  of `workflow-canvas/stub-api/core/model.ts`, which the drift test compares with the contract. The canvas case of `workflow-canvas/src/api/workflow-extras.test.ts` that uses
+  sent only when the build reads slice 7. `CHILD_FAILED` joins `STAGE_REASONS`, which the drift test compares with the contract, and `uses`
+  joins the `StageKind` type of `workflow-canvas/stub-api/core/model.ts`. The canvas case of `workflow-canvas/src/api/workflow-extras.test.ts` that uses
   `uses` as an unknown kind moves to `run`.
 - **Needs:** 7b, 7c.
 - **Tests:** `npm run api:lint` and the drift test, with the `it.each(STAGE_REASONS)` cases of

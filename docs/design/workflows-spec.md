@@ -85,8 +85,9 @@ defaults to the file name without `.yml` and must equal it when present (`NAME_M
 | `stages[].done_when`   | list of check id                      | no                     | `[]`          | 3a    |
 | `stages[].typed_input` | boolean                               | no                     | `false`       | 3a    |
 
-Keys of later slices are reserved (D3). A build whose key table lists a key or check kind that it does not read
-reports `NOT_SUPPORTED_BY_THIS_BUILD` and names the slice, and a key its table does not list is `UNKNOWN_KEY`. [Reserved keys](#reserved-keys) lists them, and
+Keys of later slices are reserved (D3). A build whose key table (`KEY_TABLE` in `workflow-engine/core/src/keys.rs`, which
+holds the keys of every slice) lists a key or check kind that it does not read reports `NOT_SUPPORTED_BY_THIS_BUILD`
+and names the slice, and a key that table does not list is `UNKNOWN_KEY`. [Reserved keys](#reserved-keys) lists them, and
 [Planned keys](#planned-keys-slice-13) describes the slice 13 keys. A released key never changes meaning (D20). Every
 key belongs to exactly one slice, and a test checks it ([plan](workflows-plan.md#rules-for-every-slice)). A slice
 that ships in lettered steps tags a key with the step (`3a`).
@@ -940,7 +941,8 @@ The last pass ended at stage <tail> with <reason>. Failed checks: <ids>.
 
 - `<k>` is the pass number of the stage, `<n>` is the tail's `max_iterations`, and `<entry>` and `<tail>` are stage
   names. When the entry is the tail, the first line reads `This is pass <k> of at most <n> of stage <tail>.`
-- `<reason>` is a reason code from the list above. `<ids>` are the check ids that failed, separated by `, `, in the
+- `<reason>` is a reason code from the list above. For a `CHILD_FAILED` tail the ids are those of the `done_when` checks
+  of the `uses` stage that failed, or none when the child failed with no check of its own. `<ids>` are the check ids that failed, separated by `, `, in the
   order of `done_when`. When no check failed, the second line ends after `<reason>.` and has no `Failed checks` text.
 - The lines carry no message text and no command output, so a check's output never reaches a prompt through them. A
   stage that needs more reads the files it wrote and the record of the pass before ([Output
@@ -1546,7 +1548,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     left to the `used` view, sent only by a server whose build reads slice 7;
   - a `used` view on a stage, `{ name, scope, outcome, stage_count, params, asks_input, asks_review }` or `null` when the server cannot
     read the used workflow, where `scope` is `project`, `user` or `shipped`, as a run's state names the place, each param
-    other than `goal` is `{ name, required, default }`, `asks_input` is true when the used workflow reaches a
+    other than `goal` is `{ name, required, default }` with `default` `null` for a param that has none, `asks_input` is true when the used workflow reaches a
     `human_input` stage at any depth, which the Designer's `on_fail` choice reads, and `asks_review` is true when it
     reaches a `human_review` stage at any depth, which the Designer's `on_exhausted` choice reads;
   - `parent` on a run, `{ run_id, stage }`, and `child_run` on a run stage, on its `passes` entries and on `stage_state`
@@ -2172,7 +2174,7 @@ These keys and stage kinds belong to later slices (D3). A build whose key table 
 | 4     | `stages[].on_fail`, `stages[].max_iterations`, `stages[].on_exhausted`                                                                                     |
 | 5     | the stage kinds `stages[].human_review` and `stages[].human_input`                                                                                         |
 | 6     | `stages[].parallel`                                                                                                                                        |
-| 7     | the stage kind `stages[].uses` and the key `stages[].with`                                                                                                 |
+| 7     | the stage kind `stages[].uses`, and the key `stages[].with` from step 7a of the plan, which adds it to `KEY_TABLE`                                       |
 | 8     | `stages[].renamed_from`, `stages[].required`                                                                                                               |
 | 11b   | `fallback_sop`                                                                                                                                             |
 | 12    | `runner_options`                                                                                                                                           |
