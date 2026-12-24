@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { UNVERIFIED_KIND } from './gate-rules';
 import type { FollowedRun } from './run-follow';
 
 /**
@@ -93,7 +94,10 @@ export function gateAttention(
       : undefined;
   return stage === undefined
     ? undefined
-    : attentionFor(stage.name, 'gate_waiting');
+    : attentionFor(
+        stage.name,
+        stage.kind === UNVERIFIED_KIND ? 'gate_unverified' : 'gate_waiting',
+      );
 }
 
 /**

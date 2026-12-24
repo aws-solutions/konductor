@@ -91,6 +91,21 @@ describe('gateAttention', () => {
     });
   });
 
+  it('asks for no answer for a waiting stage the server sent as unknown, with no form to open', () => {
+    const unchecked = {
+      ...waiting,
+      stages: waiting.stages.map((stage) =>
+        stage.name === 'approve' ? { ...stage, kind: 'unknown' } : stage,
+      ),
+    };
+
+    expect(gateAttention(unchecked, true)).toMatchObject({
+      stage: 'approve',
+      reason: 'gate_unverified',
+      action: 'Open the stage',
+    });
+  });
+
   it('names none for a run with no waiting stage, no run, or an ended run', () => {
     expect(gateAttention(undefined, true)).toBeUndefined();
     expect(gateAttention(startFollowing(ORDER), true)).toBeUndefined();

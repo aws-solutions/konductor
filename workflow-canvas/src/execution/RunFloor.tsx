@@ -14,6 +14,7 @@ import { runDrawingSpec } from './core/run-drawing';
 import { shownOutcome } from '../designer/core/outcome-text';
 import { stageCheckRows, type CheckRow } from './core/run-checks';
 import { attentionFor, gateAttention, type Attention } from './core/attention';
+import { UNVERIFIED_KIND } from './core/gate-rules';
 import type { StageSpans } from './core/stage-clock';
 import { NO_STAGE_SPANS } from './core/stage-clock';
 import { stageRows } from './core/stage-rows';
@@ -210,7 +211,9 @@ export function RunFloor({
     run?.stages.find((stage) => stage.name === waitingStage)?.iteration ?? 1;
   const unverified =
     gateHeld[`${runId ?? ''}:${waitingStage ?? ''}:${waitingPass}`]?.send
-      .kind === 'unverified';
+      .kind === 'unverified' ||
+    run?.stages.find((stage) => stage.name === waitingStage)?.kind ===
+      UNVERIFIED_KIND;
   const asked = useMemo(
     () =>
       waitingStage === undefined
