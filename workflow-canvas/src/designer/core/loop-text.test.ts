@@ -136,7 +136,7 @@ describe('the loop keys a save writes', () => {
     ]);
     expect(result).toEqual({
       ok: false,
-      reason: '`max_iterations` must be a whole number from 2 to 20.',
+      reason: '`max_iterations` must be a whole number.',
     });
   });
 });
