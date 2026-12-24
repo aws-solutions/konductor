@@ -2,6 +2,7 @@
 import {
   gateKindOf,
   instructionOf,
+  withInstruction,
   isGate,
   type EditableCheck,
   type GateKind,
@@ -209,8 +210,9 @@ export function draftOf(
         ...(kind !== undefined && isGate(kind)
           ? {
               kind,
-              instruction:
-                instructionOf({ kind, human_review, human_input }) ?? '',
+              ...optionalInstruction(
+                instructionOf({ kind, human_review, human_input }),
+              ),
             }
           : {}),
         ...(on_fail === undefined
@@ -306,12 +308,19 @@ export function rebaseCheckSources(
   };
 }
 
+/** The instruction of a draft stage, left out when the file has none. */
+function optionalInstruction(instruction: string | undefined) {
+  return instruction === undefined ? {} : { instruction };
+}
+
 /** The stages of a draft as the API names them. */
 export function stagesOf(draft: Draft): StageKeys[] {
   return draft.stages.map(({ name, agent, kind, instruction }) => ({
     name,
     agent,
-    ...(kind === undefined ? {} : { kind, [kind]: instruction ?? '' }),
+    ...(kind === undefined
+      ? {}
+      : { kind, ...withInstruction(kind, instruction) }),
   }));
 }
 
