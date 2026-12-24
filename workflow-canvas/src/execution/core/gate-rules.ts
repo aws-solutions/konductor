@@ -115,6 +115,8 @@ export const UNVERIFIED_KIND = 'unknown';
 
 /** The row for a stage of a read: a waiting stage must be a gate, and only a gate waits. */
 export function stageRow(waiting: boolean, kind: unknown): GateRow | undefined {
+  // Lenient on purpose: the contract allows the kind `unknown` only on a waiting stage, and a stage that is not waiting
+  // is read as idle, as a stray `wait_ends_at` is, so one stray field does not end the follow.
   if (!waiting) return GATE_TABLE.idle;
   if (kind === UNVERIFIED_KIND) return GATE_TABLE.unverified;
   return kind === 'human_review' || kind === 'human_input'

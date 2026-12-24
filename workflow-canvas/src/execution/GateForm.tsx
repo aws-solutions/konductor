@@ -39,7 +39,8 @@ function statusText(send: GateSendState): string {
 
 /**
  * What a stage that waits says when the server could not check the workflow of its run: it waits for a person, and
- * this page has no form for it. It is the one rendering of that state, whichever way the page learned it.
+ * this page has no form for it. The panel draws it when the followed stage has the kind `unknown`. A form that learns it
+ * from its own read, or from a refused answer, draws the same words inside itself, with the keyboard on the note.
  */
 export function GateUnverified({
   stage,

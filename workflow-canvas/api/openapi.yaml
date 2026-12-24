@@ -5435,7 +5435,8 @@ components:
         reads first, because a gate has no agent. A `blocked` stage has a
         `reason`, and no other stage has one. A `blocked` stage may have a
         `detail`, and no other stage has one. Every stage has `outputs`. A
-        `waiting` stage has the fields that its form draws from.
+        `waiting` stage has the fields that its form draws from, unless its
+        kind is `unknown`, which has none.
       properties:
         kind:
           oneOf:
@@ -5504,14 +5505,16 @@ components:
           type: boolean
           description: |
             On a `waiting` stage. True when this server can take the answer,
-            that is, when it started the run. A client draws the form only
-            when it is true.
+            that is, when it started the run and knows the gate. It is false
+            for a stage of the kind `unknown`, whoever started the run. A
+            client draws the form only when it is true.
         instruction:
           type: string
           minLength: 1
           maxLength: 2048
           description: |
-            On a `waiting` stage. The instruction of the gate, as plain text.
+            On a `waiting` stage that is not of the kind `unknown`. The
+            instruction of the gate, as plain text.
         outcome:
           type: string
           minLength: 1

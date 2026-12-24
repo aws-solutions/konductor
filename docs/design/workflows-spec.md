@@ -1219,7 +1219,7 @@ prompt, because a reference may not name an output of a later stage.
 - The runs list shows a `waiting` run as waiting for a person and offers no Resume. Stop run stays in the header of the Run view.
 - The Execution tab marks a `waiting` stage with the waiting-for-you pattern of the page. It shows the `outcome`, with the characters that [Typed text](#typed-text) refuses removed, and the instruction as plain text and labels each question with its output name and its path. For a review it
   shows **Approve** and **Reject** with a note field and its path when the stage declares a note path. For an input it shows one field for each question. It shows the time
-  left of the 60 minutes, and a line that says where the run takes its answers when `answer_open` is false. A stage blocked with `REJECTED` or `NEEDS_PERSON` shows one plain sentence, and a gate blocked with `SESSION_FAILED` shows its `detail` when it has one, else one plain gate sentence, in place of the
+  left of the 60 minutes, and a line that says where the run takes its answers when `answer_open` is false. A stage that waits and has the kind `unknown`, or whose answer is refused with 409 `gate_unverified`, shows no form: it shows that the form is not available and the time left, its notice in the floor bar and its mark on the card ask for no answer and open the stage, and the page keeps following the run and draws the form if a later read gives the gate. A stage blocked with `REJECTED` or `NEEDS_PERSON` shows one plain sentence, and a gate blocked with `SESSION_FAILED` shows its `detail` when it has one, else one plain gate sentence, in place of the
   `SESSION_FAILED` sentence, and a rejected earlier pass says so in its
   pass list.
 - **The answer route.** `answerStage` is `POST /api/runs/{id}/stages/{stage}/answer`. A review takes `{ decision, note? }`
@@ -1232,7 +1232,7 @@ prompt, because a reference may not name an output of a later stage.
   path). The body is at most 256 KiB (413 `too_large`), and a run that has ended is 409 `not_waiting` whoever started it. It answers 200 with the run once the owner has taken the answer. If a stop or the end of the owner comes first, the
   stage has stopped waiting and the answer is 409 `not_waiting`, the one meaning of that code. The owner takes the
   answer, or the route withdraws it, under one in-process lock, as for typed input, so an answer is applied or refused, never both. The form
-  keeps the typed text after a 409 or a refusal, and the events the page already reads say what became of the stage. `capabilities` lists `answerStage`. A waiting stage carries
+  keeps the typed text after a 409 `not_waiting` or a refusal, and a 409 `gate_unverified` ends the form for that pass, and the events the page already reads say what became of the stage. `capabilities` lists `answerStage`. A waiting stage carries
   `answer_open`, true when this server can take the answer, and a client draws the form only when it is true.
 - The canvas API contract takes the next minor version. It carries the two keys and the `waiting` status of a run and
   of a stage, `wait_ends_at` on a stage that has waited (for display only: the 60 minutes run on the owner's monotonic clock, so after a suspend the countdown can differ) and `answer_open` on a waiting stage, `kind` on every `RunStage`, and `instruction`, `outcome`, the question names and paths and the note path of a review on a waiting `RunStage` (the form draws from them, which the server reads from the workflow copy the run kept, not from
