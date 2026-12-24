@@ -1601,8 +1601,8 @@ only, and 7a leaves it so. The stub has no build setting: its build is the const
 read, for the stub demos, Playwright and the screenshots. Tests, demos and CI jobs of 7a to 7j
 build with the feature, and the release-binary test asserts the released slice (5, or 6 if slice 6 ships first) until 7k.
 
-**Step size.** Each step changes one layer: the engine (the core and adapters crates and the `flow` commands), the
-server, the stub and the contract, the canvas page, or the docs. It adds one behavior, which its title names and which
+**Step size.** Each step changes one layer: the engine (the core crate, the adapters crate outside `src/canvas/`, and
+the `flow` commands), the server (`workflow-engine/adapters/src/canvas/`), the stub and the contract, the canvas page, or the docs. It adds one behavior, which its title names and which
 is one rule group of the spec, with the tests that name it, and it is one pull request a reviewer can read in one
 sitting. Five things may cross a layer: moving an existing test case that the step would break, a guard that keeps
 another layer refusing the behavior until its own step lands, the doc lines that describe the step's own behavior,
@@ -1688,7 +1688,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
     on an agent stage and on a `human_review` stage (`INVALID_VALUE`); `outcome`, `outputs`, `done_when` and the loop keys (clean);
   - `with`: a list, a number value (`WRONG_TYPE`), a value of 4096 and of 4097 characters, a value with a line feed or a
     zero-width space, a lone reference (clean), a reference with text around it, an unknown reference, a reference to a
-    later stage's output and one to this stage's own output (`INVALID_VALUE`), and a `\{` escape (clean);
+    later stage's output and one to this stage's own output (`INVALID_VALUE`), a key that breaks the param name pattern
+    (`INVALID_NAME` at the key), and a `\{` escape (clean);
   - loops: the three loop keys on a `uses` stage, and a `uses` stage as a tail and in a body (clean), and a loop key or a
     body stage that is none of agent, `human_review` and `uses` (`INVALID_VALUE`);
   - `stage_prompt` golden cases: a `uses` stage listed as `name (uses <target>)` in `<earlier>` and in `<later>`, with
@@ -1734,12 +1735,12 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Needs:** 7a2.
 - **Tests:** unit, each with its position:
   - `with` keys: the key `goal` and an unknown key (`INVALID_VALUE` at the key), a key that breaks the param name
-    pattern (`INVALID_NAME` at the key, also beside a `USES_` code), and no `with` key or param diagnostic
+    pattern (`INVALID_NAME` at the key and no `INVALID_VALUE` there, also beside a `USES_` code), and no `with` key or param diagnostic
     beside a stage with a `USES_` code;
   - params: a pass-through, an unset optional parent param that leaves the child's default in force, a `with` that wins,
     and a required param with no source, with a default and with a parent param;
   - worst case: a `uses` stage outside a body, in a body of 3 passes and as a tail, a used workflow that has a loop, a
-    total of exactly 100 and of 101 with the position at the `uses` value, and a stage with a `USES_` code counting 1;
+    total of exactly 100 and of 101 with the position at the `uses` value, and a stage with a `USES_` code counting 1 for each pass, also in a body of 3 passes;
   - loops: a `uses` stage that reaches a `human_input` stage at depth 1 and at depth 3, in a body and as a tail
     (`INVALID_VALUE` at the `on_fail` value), one that reaches only a `human_review` (clean), and a `uses` stage with
     `USES_TARGET_INVALID` in a body whose target holds a `human_input` stage (no `INVALID_VALUE` beside the code);
@@ -2022,7 +2023,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Needs:** 7g, 7h2.
 - **Tests:** Playwright against the real server and the fake harness: run `ship-feature` and follow the link to the child
   run and back; a child that waits for an answer, answered in the child run; a child that fails and the parent's
-  repeat; a child run that could not be started, which shows `Child <name> could not be started.`; a `uses` stage blocked with `SESSION_FAILED` from its child, which shows the `detail` and no `CHILD_FAILED`
+  repeat; a child run that could not be started, which shows `Child <name> could not be started.`; a `uses` stage blocked with `CHILD_FAILED` at its last pass, which shows its sentence and its `detail`; a `uses` stage blocked with `SESSION_FAILED` from its child, which shows the `detail` and no `CHILD_FAILED`
   sentence; stop from the child run. Real screenshots of the Execution tab, light and dark, go in the pull request.
 - **Demo:** the example file runs from the canvas, and a person opens the child run.
 

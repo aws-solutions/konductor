@@ -86,7 +86,8 @@ defaults to the file name without `.yml` and must equal it when present (`NAME_M
 | `stages[].typed_input` | boolean                               | no                     | `false`       | 3a    |
 
 Keys of later slices are reserved (D3). A build whose key table (`KEY_TABLE` in `workflow-engine/core/src/keys.rs`, which
-tags each key it lists with its slice) lists a key or check kind that it does not read reports `NOT_SUPPORTED_BY_THIS_BUILD`
+tags each key it lists with its slice) lists a key or check kind, or whose `keys.rs` tags a form with a constant beside
+that table (`PARAM_TYPE_SLICE`, `INTENT_STRING_FORM`), that it does not read reports `NOT_SUPPORTED_BY_THIS_BUILD`
 and names the slice, and a key that table does not list is `UNKNOWN_KEY`. [Reserved keys](#reserved-keys) lists them, and
 [Planned keys](#planned-keys-slice-13) describes the slice 13 keys. A released key never changes meaning (D20). Every
 key belongs to exactly one slice, and a test checks it ([plan](workflows-plan.md#rules-for-every-slice)). A slice
@@ -1349,7 +1350,7 @@ stages:
   this file run after the child run passes. `flow show` prints `uses` and `with` as written and does not expand the
   used workflow.
 - **`with`.** `with` sets params of the used workflow. A value that is not a mapping, and an entry whose value is not a
-  string, are `WRONG_TYPE`. A key that breaks the param name pattern is `INVALID_NAME` at the key. Each key is a param name that the used workflow declares and that is not `goal`, or else
+  string, are `WRONG_TYPE`. A key that breaks the param name pattern is `INVALID_NAME` at the key and reports no other code. Each key is a param name that the used workflow declares and that is not `goal`, or else
   `INVALID_VALUE` at the key, so the child's goal is always this run's goal. A value is one line and holds at most 4096 characters and
   no character of Unicode category Cc or Cf (a longer text is a file that the child reads), or else `INVALID_VALUE`, at the value. A value is read as
   a template with the reference pattern and the escape of [Stage prompts](#stage-prompts), and is either text with no
@@ -1390,7 +1391,7 @@ stages:
   code of its first error by position and the line, and no value from it. Each distinct used workflow is read and
   checked once.
 - **One `USES_` code for a stage.** A stage reports `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else
-  `USES_TARGET_INVALID`. A stage with a `USES_` code counts 1 in the worst case, and the `with` key rule (a param of the used workflow, not
+  `USES_TARGET_INVALID`. A stage with a `USES_` code counts 1 for each pass in the worst case, so `max_iterations` in a body, and the `with` key rule (a param of the used workflow, not
   `goal`), the param rule above and the `human_input` and `human_review` reach rules are not checked for it. The shape, key-pattern, value and reference rules of `with` are checked. A chain A to B to C to D is clean, and A to B to C to D to E is `USES_TOO_DEEP` at the `uses` value of A's stage.
 - **Cycles and depth.** A `uses` stage whose used workflow reaches, through `uses`, a workflow on the chain that starts at
   the checked file (the checked file and the used workflow included) is `USES_CYCLE`, at its `uses` value, and reports no other `USES_` code. The
@@ -2165,8 +2166,8 @@ the Keys table or the reserved keys.
 
 ## Reserved keys
 
-These keys and stage kinds belong to later slices (D3). A build whose key table lists one and that does not read its
-slice reports `NOT_SUPPORTED_BY_THIS_BUILD` and names the slice. Each is written as its key path:
+These keys and stage kinds belong to later slices (D3). A build whose key table lists one, or whose `keys.rs` tags it with a
+constant beside that table (`PARAM_TYPE_SLICE`, `INTENT_STRING_FORM`), and that does not read its slice reports `NOT_SUPPORTED_BY_THIS_BUILD` and names the slice. Each is written as its key path:
 
 | Slice | Keys and stage kinds                                                                                                                                       |
 | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
