@@ -1846,7 +1846,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Needs:** 7a3.
 - **Tests:** unit, each with its position:
   - `USES_CYCLE` for a self use, a two-file cycle, a three-file cycle and a chain that enters a cycle without being on it
-    (A to B to C to B), reported at the stage in the checked file that enters it, with no other `USES_` code beside it,
+    (A to B to C to B), and one whose cycle starts below the used workflow (A to B to C to D to C, `USES_CYCLE` at A's
+    stage and no `USES_TOO_DEEP`, with a `corpus-uses` case), reported at the stage in the checked file that enters it, with no other `USES_` code beside it,
     and a cycle in a stage that also has a broken `with` value; the same name in two places is no cycle;
     `USES_TOO_DEEP` at A's stage for A to B to C to D to E and clean for A to B to C to D; one code for a stage that has
     two causes, in the order of the spec; a missing target as the fifth workflow of the chain (A to B to C to D to a missing E), which is no level
@@ -1859,7 +1860,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `corpus-uses` case for each rule.
 - **Needs:** 7a4.
 - **Tests:** unit, each with its position:
-  - `with` keys: the key `goal` and an unknown key (`INVALID_VALUE` at the key), a key that breaks the param name
+  - `with` keys: a stage whose `uses` value is `a/b`, with `with: { x: y }`, which reports `INVALID_NAME` only, with a
+    `corpus-uses` case; the key `goal` and an unknown key (`INVALID_VALUE` at the key), a key that breaks the param name
     pattern (`INVALID_NAME` at the key and no `INVALID_VALUE` there, also beside a `USES_` code), and no `with` key or param diagnostic
     beside a stage with a `USES_` code;
   - params: a pass-through, an unset optional parent param that leaves the child's default in force, a `with` that wins,
@@ -1888,6 +1890,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   corpus `.json` files, leaves the map out.
 - **Needs:** 7a5.
 - **Tests:** unit, each with its position:
+  - worst case: a stage whose `uses` value is `a/b`, which counts 1 for each pass;
   - worst case: a `uses` stage outside a body, in a body of 3 passes and as a tail, a used workflow that has a loop, a
     total of exactly 100 and of 101 with the position at the `uses` value, and a stage with a `USES_` code counting 1 for each pass, also in a body of 3 passes;
   - loops: a `uses` stage that reaches a `human_input` stage at depth 1 and at depth 3, in a body and as a tail

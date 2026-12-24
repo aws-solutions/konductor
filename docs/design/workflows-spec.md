@@ -1399,11 +1399,12 @@ stages:
   code of its first error by position and the line, and no value from it. Each distinct used workflow is read and
   checked once.
 - **One `USES_` code for a stage.** A stage reports `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else
-  `USES_TARGET_INVALID`. A stage with a `USES_` code counts 1 for each pass in the worst case (`max_iterations` in a body). The `with` key
+  `USES_TARGET_INVALID`. A stage with a `USES_` code, or whose `uses` value is not a valid name (`WRONG_TYPE` or
+  `INVALID_NAME`), counts 1 for each pass in the worst case (`max_iterations` in a body). The `with` key
   rule (a param of the used workflow, not `goal`), the param rule above and the `human_input` and `human_review` reach
   rules are not checked for it. The shape, key-pattern, value and reference rules of `with` are checked.
-- **Cycles and depth.** A `uses` stage whose used workflow reaches, through `uses`, a workflow on the chain that starts at
-  the checked file (the checked file and the used workflow included) is `USES_CYCLE`, at its `uses` value, and reports no other `USES_` code. A chain A to B to C to D is clean, and A to B to C to D to E is `USES_TOO_DEEP` at
+- **Cycles and depth.** A `uses` stage whose used workflow reaches, through `uses`, a workflow on the chain, the path of `uses` from the
+  checked file to the workflow being read, is `USES_CYCLE`, at its `uses` value, and reports no other `USES_` code. A chain A to B to C to D is clean, and A to B to C to D to E is `USES_TOO_DEEP` at
   the `uses` value of A's stage. The
   used workflow is not checked further, and the stage counts as the rule above says. A workflow is told apart by its place
   and name. A chain of `uses` has at most 3 levels below the checked file, so a stage whose used workflow
