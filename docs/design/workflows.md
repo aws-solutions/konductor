@@ -1886,15 +1886,14 @@ stages:
   file reaches shipped ones. Why: user and shipped workflows need no trust, so one that reached a file of a
   repository would run it with none. Rejected: one lookup order for every file, which gives that hole; and a trust
   record for each used workflow, which asks again for a file the user already read in the summary of the top file.
-  Consequences: the hash adds frames `u` and `q`, and a file with no `uses` stage hashes as before, so the tag stays
+  Consequences: the hash adds frames `u` and `q`, and a file with no `uses` stage hashes to the digest it has with no slice 7 code, so the tag stays
   and no record is lost. This amends the sentence of [Trust](workflows-spec.md#trust) that ties the tag to the layout. Reversible: a
   later slice can add a way to name a file of another place with its own trust.
 - **D146. A child run that missed its bar is `CHILD_FAILED` and repeats, and every other end keeps its reason.** The
   reason is for a first blocked stage of the child run that a loop would repeat, `LOOP_EXHAUSTED` and `REJECTED`
   included. Why: another child run can do better after such a failure, and a session that cannot start, a timeout, a stop
   and a missing person would meet the same cause again (D142). Rejected: repeating every child failure, and a reason
-  for each child reason. Consequences: no released `on_fail` changes meaning, because a stage that has a `uses` key
-  could not carry one before slice 7 (D20). The worst case of a file counts the used workflows, so one cap of 100
+  for each child reason. Consequences: no released `on_fail` changes meaning, because a `uses` stage has no `on_fail` in any released file (D20). The worst case of a file counts the used workflows, so one cap of 100
   sessions covers a whole tree of runs. Reversible: a form that turns a failed child into an output waits for the
   conditions of slice 12.
 

@@ -70,7 +70,7 @@ Claude native files. Those exports are slice 14.
 | 7i   | Workflow stage controls and the graph node                                         | Draw a stage that uses a workflow in the canvas                                                         | 7g, 7h                               |
 | 7j   | The child run in the run view                                                      | Follow a stage into its child run in the canvas                                                         | 7g, 7h                               |
 | 7k   | The slice 7 release                                                                | Run one workflow from a stage of another                                                                | 7i, 7j                               |
-| 8    | Layers and patches                                                                 | Change a shipped workflow without copying it                                                            | 7                                    |
+| 8    | Layers and patches                                                                 | Change a shipped workflow without copying it                                                            | 7k                                   |
 | 9    | Canvas patch editing                                                               | Edit a shipped workflow in the canvas                                                                   | 8                                    |
 | 10   | Customization in chat                                                              | Ask the agent to adapt a workflow                                                                       | 8                                    |
 | 11b  | Later SOP ports and `fallback_sop`                                                 | Run more SOPs as workflows                                                                              | 11a, 2 to 7                          |
@@ -188,6 +188,18 @@ flowchart LR
 | 5l3  | 5l2                                  | The sentences replace the ones the form's stage shows when it ends.                                                                                        |
 | 5m   | 5h, 5j, 5k2, 5l3                     | It runs the whole slice through the real server.                                                                               |
 | 5n   | 5g, 5m                               | The constant moves once, when the engine, the terminal and the canvas all honor the keys (D13).                                                            |
+| 7a   | 5n                                   | The gate rules and the loop rules that it extends are in the build.                                                                                            |
+| 7b   | 7a                                   | The stub checks the files that the engine checks.                                                                                                              |
+| 7c   | 7a                                   | The state fields read the stage kind that 7a adds.                                                                                                             |
+| 7d   | 7a                                   | The reach of a file is what 7a reads.                                                                                                                          |
+| 7e   | 7c, 7d                               | The runner needs the state fields and the trust hash that covers the tree.                                                                                     |
+| 7e2  | 7e                                   | Waiting, stop and the settle need a child run to act on.                                                                                                       |
+| 7f   | 7e2                                  | A resume starts a child run, and a stop can end it.                                                                                                            |
+| 7g   | 7b, 7c                               | The contract and the stub carry what the checks and the state add.                                                                                             |
+| 7h   | 7f, 7g                               | The server serves the runs and the contract.                                                                                                                   |
+| 7i   | 7g, 7h                               | The Designer reads the `used` view that the server gives.                                                                                                      |
+| 7j   | 7g, 7h                               | The run view reads a child run from the real server.                                                                                                           |
+| 7k   | 7i, 7j                               | The constant moves once, when the engine and the canvas honor the keys (D13).                                                                                  |
 | 11a  | 2, 3a                                | The port uses params, outputs and checks.                                                                                                                  |
 | 14   | 2, 3a                                | An export states outputs and param defaults (slice 2) and renders the checks (3a).                                                                         |
 
@@ -1566,8 +1578,7 @@ build with the feature, and the release-binary test asserts the build slice of 5
 
 ### 7a: Format and checks in Rust
 
-- **Adds:** the `preview-slice-7` feature and its skipped-slice list; the keys `uses` and `with` in the key table
-  (`uses` as a stage kind, tag 7) and in the core types, `flow check` and `flow show` output (`flow show` prints `uses`
+- **Adds:** the `preview-slice-7` feature and its skipped-slice list; the keys `with` and `with.<name>` in the key table (tag 7, as `outputs.<name>` has it), the rules for `uses` (already a stage kind of tag 7) and in the core types, `flow check` and `flow show` output (`flow show` prints `uses`
   and `with` and does not expand the used workflow); a way for the checker to read a workflow that the file may reach,
   through the `WorkflowSource` port, with the adapters' `Lookup` gaining a search that starts at a place and goes
   farther; the codes `USES_TARGET_MISSING`, `USES_TARGET_INVALID`, `USES_CYCLE` and `USES_TOO_DEEP`; the rules for the
@@ -1579,7 +1590,7 @@ build with the feature, and the release-binary test asserts the build slice of 5
   stub case at `stages.write.uses`; a case that already lists `run` beside `uses` drops `uses`), and to `parallel` for the plain-key cases. The corpus file
   `workflow-canvas/api/corpus/stage-kind-ambiguous.yml` and its `.json` move to `run` too. `stage_prompt` lists a
   `uses` stage as `name (uses <target>)`, with golden cases for it in `<earlier>` and `<later>`. `flow run` of a file with a `uses` stage exits 64, and
-  `startRun` answers 422 `not_available`, with the message "this build does not run used workflows here". The
+  `startRun` answers 422 `not_available`, and the real server's workflow routes refuse a `uses` file the same way, with the message "this build does not run used workflows here". The
   corpus is `workflow-canvas/api/corpus-uses/`: a case is one `.yml` and one `.json`, and a case that needs several
   files is a folder with one `.yml` for each file and one `.json`. The stub resolves from its project folder and the
   Library, so a case that needs a user file runs against the engine only.
@@ -1599,7 +1610,7 @@ build with the feature, and the release-binary test asserts the build slice of 5
     (`USES_TARGET_MISSING`), a shipped file reaching a bare name that only a project file has, and a planned Library row;
   - `USES_TARGET_INVALID` with the first code and its line in the message and no value from the file, and no `with` or
     param diagnostic beside a missing or invalid target;
-  - `USES_CYCLE` for a self use, a two-file cycle and a three-file cycle, reported at the stage in the checked file
+  - `USES_CYCLE` for a self use, a two-file cycle, a three-file cycle and a chain that enters a cycle without being on it (A to B to C to B), reported at the stage in the checked file
     that enters it, with no `USES_TARGET_INVALID` or `USES_TOO_DEEP` beside it and the stage counting 1; the same name
     in two places is no cycle; `USES_TOO_DEEP` for a chain of 4 and clean for a chain of 3;
   - worst case: a `uses` stage outside a body, in a body of 3 passes and as a tail, a used workflow that has a loop, a
@@ -1614,8 +1625,7 @@ build with the feature, and the release-binary test asserts the build slice of 5
 ### 7b: The stub validator
 
 - **Adds:** the same rules in `workflow-canvas/stub-api/core`, a resolver over the stub's own workflow store and the
-  Library, the corpus check against the stub loader, the build parameter (read only by its test harness) and dropping the
-  `uses` rows of `validator.test.ts`.
+  Library, the corpus check against the stub loader and the build parameter (read only by its test harness).
 - **Needs:** 7a.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders.
 - **Demo:** the stub refuses and accepts the same files as `flow check`.
@@ -1662,7 +1672,7 @@ build with the feature, and the release-binary test asserts the build slice of 5
   cannot start, a rejected review, an exhausted loop in the child, `SESSION_FAILED`, `TIMEOUT`, `STOPPED`,
   `NEEDS_PERSON`); a child with an exhausted `continue` tail and a later stage blocked with `SESSION_FAILED`, which
   gives `SESSION_FAILED` and no repeat; a parent loop that repeats the child twice and leaves two child runs on disk, and
-  `CHILD_FAILED` at the last pass with `halt` and with `continue`; no repeat lines in a child stage; a grandchild; an
+  `CHILD_FAILED` at the last pass with `halt` and with `continue`; a grandchild that fails, which gives `CHILD_FAILED` on the child's `uses` stage and again on the parent's, and repeats under `on_fail`; a declared output that the child did not leave (`OUTPUT_MISSING`) and a `done_when` check that fails (`CHECK_FAILED`) on the `uses` stage, both repeating; no repeat lines in a child stage; a grandchild; an
   agent that is missing two levels down, which refuses the run before any session; a param over its limit in a child;
   the console and script names; a `flow run` with no terminal and a gate two levels down, which exits 64 with the
   path, and the same on the fake harness, which does not; every functional test asserts that the sessions started are at
@@ -1680,7 +1690,7 @@ build with the feature, and the release-binary test asserts the build slice of 5
   and then `running` again, and a log that lags by one mirror event; a gate in a grandchild; a stop during a child
   session, one asked by the id of the child and one during a wait; an owner killed while a grandchild runs, with each
   run settled and each session group swept; a reader that finds the lock held by the run at the top and does not settle
-  the child; checks of a parent and a child that share the hour, and a gate wait that does not count.
+  the child; checks of a parent and a child that share the hour, and a gate wait that does not count; 21 runs with child runs among them, which keep `stages/` for the newest 20, and a top run with 21 child runs that loses no record of its own tree.
 - **Demo:** a test stops a parent from the id of its child run and reads both runs `halted`.
 
 ### 7f: Resume and verify
@@ -1690,7 +1700,7 @@ build with the feature, and the release-binary test asserts the build slice of 5
 - **Needs:** 7e2.
 - **Tests:** a resume that keeps a `uses` stage and one that runs it again, with the old child run untouched; a resume
   of a child run's id refused with the reason `child_run`; `flow verify` of the parent runs its own checks only, and
-  of a child run's id runs the used workflow's checks; a used workflow edited between the run and the resume, which is read again, asks the trust question and is not `workflow_changed`; a trust record that is unchanged.
+  of a child run's id runs the used workflow's checks; a used workflow edited between the run and the resume, which is read again, asks the trust question and is not `workflow_changed`; a trust record that is unchanged; `flow verify` of a child run's id that asks the trust question for its own file.
 - **Demo:** a test resumes a halted parent and sees the child start from its first stage.
 
 ### 7g: Contract and stub run model
@@ -1713,7 +1723,7 @@ build with the feature, and the release-binary test asserts the build slice of 5
   `no_output` for a `uses` stage, and a `listRuns` that does not list a child run.
 - **Needs:** 7f, 7g.
 - **Tests:** the stub suite against the real server, with the skips of 7g removed; a child run that waits and is
-  answered by its id, and typed input sent to a child stage by its id; a stop by a child run's id; `getRun` of a child run after the parent ends.
+  answered by its id, typed input sent to a child stage by its id, and `answerStage` on a waiting `uses` stage (409 `gate_unverified`); a stop by a child run's id; `getRun` of a child run after the parent ends.
 - **Demo:** `curl` on a run served by `flow view` shows a `uses` stage, its `child_run` and the child run.
 
 ### 7i: Designer controls and the graph node
@@ -2045,7 +2055,7 @@ Each stub gives Adds, Needs and Demo. A full section is written when the slice i
 - **5, human gates.** Specified in [Slice 5: Human gates](#slice-5-human-gates).
 - **6, parallel stages.** Adds `stages[].parallel`. Needs 1g. Demo: you can run the review passes at the same time.
 - **7, reuse.** Specified in [Slice 7: Reuse](#slice-7-reuse).
-- **8, layers and patches.** Adds `renamed_from` and `required` and the patch layers. Needs 7. Demo: you can change a
+- **8, layers and patches.** Adds `renamed_from` and `required` and the patch layers. Needs 7k. Demo: you can change a
   shipped workflow without copying it.
 - **9, canvas patch editing.** Needs 8. Demo: you can edit a shipped workflow in the canvas and save a patch. D12
   rejects edit operations and this slice plans them, so one of them changes first (see

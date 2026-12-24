@@ -20,7 +20,7 @@ The user level is the user's home, whatever `--target` an install used. `konduct
 never write to `.konductor/workflows/`.
 
 A bare name resolves to the project file, then the user file, then the shipped workflow (D5). `library/<name>` always
-names the shipped one. A shipped workflow ported from an SOP is named `library/<sop-name>`, where `<sop-name>` is the
+names the shipped one. A `uses` stage resolves from its own file's place ([Reuse](#reuse-slice-7)). A shipped workflow ported from an SOP is named `library/<sop-name>`, where `<sop-name>` is the
 SOP's file name without `.sop.md`. The SOP `k-adversarial-pull-request-review.sop.md` becomes
 `library/k-adversarial-pull-request-review`, and the name fits the name pattern under [Rules for every
 file](#rules-for-every-file). A port whose SOP file name does not fit that pattern, for example because it has an
@@ -1354,14 +1354,16 @@ stages:
   parent param is `INVALID_VALUE` at the `uses` value, and the message names it.
 - **Where a name resolves.** A bare name resolves as in [Where workflows live](#where-workflows-live), from the place of
   the file that holds the stage and then farther from the project. A project file reaches project, user and shipped
-  workflows. A user file reaches user and shipped workflows. A shipped workflow reaches shipped workflows only.
+  workflows. A user file reaches user and shipped workflows. A shipped workflow reaches shipped workflows only. A file
+  given to `flow check` or `flow show` by path counts as a project file of the working folder.
   `library/<name>` is always the shipped one. So a workflow outside a repository never runs a file of the repository,
   which has no trust of its own (D145). A name that matches no workflow the file may reach, or a Library row that is
   planned, is `USES_TARGET_MISSING`, at the `uses` value.
 - **A used workflow checks clean.** `flow check` checks each used workflow, as the build checks any file. If it has a
   diagnostic, the parent has `USES_TARGET_INVALID` at the `uses` value, and the message names the used workflow, the
-  code of its first diagnostic and the line, and no value from it. The `with` rules and the param rule above are not
-  checked for a stage that has `USES_TARGET_MISSING` or `USES_TARGET_INVALID`.
+  code of its first diagnostic by position and the line, and no value from it. Each distinct used workflow is read and
+  checked once. A stage with any of the four `USES_` codes counts 1 in the worst case, and the `with` rules and the
+  param rule above are not checked for it.
 - **Cycles and depth.** A `uses` stage whose used workflow reaches, through `uses`, a workflow already on the chain from
   the file that is checked (that file included) is `USES_CYCLE`, at its `uses` value, and reports nothing else. The
   used workflow is not checked further, and the stage counts 1 in the worst case. A workflow is told apart by its place
@@ -1369,7 +1371,7 @@ stages:
   already has a chain of 3 below it is `USES_TOO_DEEP`, at its `uses` value.
 - **A run has a worst case, with its children.** The worst case of [Loops](#load-rules) counts a `uses` stage as the worst
   case of its used workflow: that file's own sum, its own `uses` stages included. Inside a body it is multiplied by the
-  `max_iterations` of the loop, as any stage is. A `uses` stage with a target diagnostic counts 1. A total over 100
+  `max_iterations` of the loop, as any stage is. A total over 100
   sessions is `LOOP_TOO_LONG`, at the `uses` value of the stage that takes it over, so a tree of runs is held to the
   cap that one file is.
 - **Loops.** The three loop keys are allowed on a `uses` stage, and a `uses` stage may sit in a body of another loop. A
@@ -1394,7 +1396,7 @@ The runner runs a `uses` stage like this:
 | Blocked stages of the child run                                                                  | The `uses` stage is blocked with | `on_fail` repeats it |
 | ------------------------------------------------------------------------------------------------ | -------------------------------- | -------------------- |
 | One has `CHECK_FAILED` for a check that could not start, `SESSION_FAILED`, `TIMEOUT`, `STOPPED` or `NEEDS_PERSON` | that reason, from the first such stage in file order | no |
-| None does. The first in file order has `RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`, `OUTPUT_MISSING`, `OUTPUT_UNCHANGED`, `CHECK_FAILED` for a check that ran and failed, `REJECTED` or `LOOP_EXHAUSTED` | `CHILD_FAILED`, from the first blocked stage | yes |
+| None does. The first in file order has `RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`, `OUTPUT_MISSING`, `OUTPUT_UNCHANGED`, `CHECK_FAILED` for a check that ran and failed, `REJECTED`, `LOOP_EXHAUSTED` or `CHILD_FAILED` | `CHILD_FAILED`, from the first blocked stage | yes |
 
 A repeat of a `uses` stage starts another child run from its first stage, and the earlier child run stays on disk (D146).
 
@@ -1403,7 +1405,8 @@ A repeat of a `uses` stage starts another child run from its first stage, and th
   workflow add their own repeat lines.
 - **Waiting.** While a stage of the child run waits for a person, the child run reads `waiting`, and so do the `uses`
   stage that holds it and every run above it, with the `wait_ends_at` of the gate. They read `running` again when it
-  ends. A person answers at the child run, by its run id and its stage name, in the terminal or through the canvas route.
+  ends. A waiting `uses` stage carries `answer_open` false and no form fields, and `answerStage` on it answers 409
+  `gate_unverified`. A person answers at the child run, by its run id and its stage name, in the terminal or through the canvas route.
   A `flow run` of a workflow whose used workflows hold a gate, with no terminal to ask at, exits 64 before it starts
   anything, and the message names the first gate with its path, as `check/approve`. The fake harness is exempt, as for a gate.
 - **Refusals at the start.** Every refusal that a run makes before it starts a stage (an agent that is not installed, a
@@ -1438,8 +1441,8 @@ child. Its `workflow_hash` and `scope` are those of its own file.
 - **Stop.** A stop request for a child run is written to the run at the top, and every run of the tree reads the request
   of the run at the top. The stage of the child that was running is `blocked` with `STOPPED`, the child run is `halted`,
   the `uses` stage is `blocked` with `STOPPED`, and the run halts as for any stop.
-- **Folders kept.** The rule that keeps `stages/` for the newest 20 runs counts a child run as a run, so a run that
-  starts many child runs keeps the records of fewer runs.
+- **Folders kept.** The rule that keeps `stages/` for the newest 20 runs counts a child run as a run. Only the start of
+  a run at the top removes `stages/`, and it never removes those of a run in its own tree.
 
 ### Resume, verify and trust with reuse
 
@@ -1452,7 +1455,7 @@ child. Its `workflow_hash` and `scope` are those of its own file.
   answers 409 `cannot_resume` with the reason `child_run`, and `flow run` has no way to name one.
 - **Verify.** `flow verify <run-id>` runs the checks in `intent.accept` of the workflow of that run, and only those. It
   does not run the checks of a used workflow again. A child run's id is a run of the used workflow, so `flow verify` on it
-  runs that workflow's checks.
+  runs that workflow's checks, and asks the trust question for that file by its own hash.
 - **Trust.** The trust hash covers the workflows a file reaches. After the `p` frames of [Trust](#trust) and before the
   `c` frames, it adds one frame of kind `u` for each used workflow, at any depth and once each: the path is `project/<name>`,
   `user/<name>` or `library/<name>` for the place where the workflow was found, and the content is its bytes. A workflow is
@@ -1482,7 +1485,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   `waiting` and says that the answer is asked at the child run, and the link goes there. A stage blocked with
   `CHILD_FAILED` shows one plain sentence and its `detail`.
 - The canvas API contract takes the next minor version. It carries: `uses` and `with` on the stage; the stage kind
-  `uses` in `StageKind`, its `stage_fields` entry and a `used` view on a stage, `{ outcome, stages, params }` or `null`
+  `uses` in `StageKind`, its `stage_fields` entry and a `used` view on a stage, `{ outcome, stage_count, params }` or `null`
   when the server cannot read the used workflow, with each param as `{ name, required, default }`; `parent` on a run,
   `{ run_id, stage }`; `child_run` on a run stage and on its `passes` entries and on `stage_state` events; the reason
   `CHILD_FAILED`; the reason `child_run` of the `cannot_resume` answer; and the four diagnostic codes. `getStageOutput`
@@ -1521,9 +1524,9 @@ The canvas edits the two keys with controls and shows them in the graph and the 
 | --------------------- | ------------ | ------------------------------------------------------------------------ |
 | `USES_TARGET_MISSING` | diagnostic   | `uses` names no workflow that its file may reach, or a planned Library row |
 | `USES_TARGET_INVALID` | diagnostic   | The used workflow has a diagnostic                                       |
-| `USES_CYCLE`          | diagnostic   | A workflow reaches itself through `uses`                                 |
+| `USES_CYCLE`          | diagnostic   | A chain of `uses` from the checked file returns to a workflow on it      |
 | `USES_TOO_DEEP`       | diagnostic   | A chain of `uses` has more than 3 levels below the workflow that is run |
-| `CHILD_FAILED`        | stage reason | The child run halted at a stage that a loop would repeat, or exhausted a loop |
+| `CHILD_FAILED`        | stage reason | The child run halted at a stage that a loop would repeat, or exhausted a loop, or whose own child run failed |
 
 Reuse adds no exit code. A halted run, a child run's failure included, exits 1.
 
@@ -1548,7 +1551,7 @@ prompt keys, a missing `prompt_file` and an unknown `done_when` id use `INVALID_
 | `LOOP_TOO_LONG`               | error    | The worst case of a file is over 100 sessions                                                          |
 | `USES_TARGET_MISSING`         | error    | `uses` names no workflow that its file may reach, or a planned Library row                              |
 | `USES_TARGET_INVALID`         | error    | The used workflow has a diagnostic                                                                      |
-| `USES_CYCLE`                  | error    | A workflow reaches itself through `uses`                                                                |
+| `USES_CYCLE`                  | error    | A chain of `uses` from the checked file returns to a workflow on it                                     |
 | `USES_TOO_DEEP`               | error    | A chain of `uses` has more than 3 levels below the workflow that is run                                |
 
 Every first-release code is an error and stops the command with exit 65. A later slice may add warnings, which are shown
