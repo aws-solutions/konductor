@@ -93,12 +93,13 @@ Claude native files. Those exports are slice 14.
 | 7h2  | The real server reads child runs                                                   | Read a child run from `flow view`                                                                       | 7e7, 7f, 7g5, 7h                     |
 | 7h3  | The real server starts and resumes reuse runs                                      | Start a run of a workflow that uses another from `flow view`                                            | 7h2                                  |
 | 7h4  | The real server acts on child runs                                                 | Answer and stop a child run by its id from `flow view`                                                  | 7g6, 7h3                             |
-| 7i   | The Workflow stage and its picker                                                  | Add a Workflow stage in the canvas                                                                      | 7g, 7h                               |
-| 7i2  | The `with` rows                                                                    | Fill a `with` row in the canvas and read the YAML                                                       | 7i                                   |
-| 7i3  | Loop choices, the graph node and Open                                              | Draw a loop over a Workflow stage and open its used workflow                                            | 7i2                                  |
-| 7j   | The child-run link                                                                 | Follow a stage into its child run in the canvas                                                         | 7g, 7h4, 7i                          |
+| 7i   | The page reads reuse documents                                                     | Read a `uses` stage and its `used` entry in a unit test of the page                                     | 7g2                                  |
+| 7i2  | The Workflow stage and its picker                                                  | Add a Workflow stage in the canvas                                                                      | 7g, 7h, 7i                           |
+| 7i3  | The `with` rows                                                                    | Fill a `with` row in the canvas and read the YAML                                                       | 7i2                                   |
+| 7i4  | Loop choices, the graph node and Open                                              | Draw a loop over a Workflow stage and open its used workflow                                            | 7i3                                  |
+| 7j   | The child-run link                                                                 | Follow a stage into its child run in the canvas                                                         | 7g, 7h4, 7i2                          |
 | 7j2  | What a `uses` stage says when it ends                                              | Read why a `uses` stage stopped the run                                                                 | 7j                                   |
-| 7k   | The release build                                                                  | Run one workflow from a stage of another                                                                | 7e7, 7i3, 7j2                        |
+| 7k   | The release build                                                                  | Run one workflow from a stage of another                                                                | 7e7, 7i4, 7j2                        |
 | 7k2  | The release guides                                                                 | Read reuse in the user guide and the canvas guide                                                       | 7k                                   |
 | 8    | Layers and patches                                                                 | Change a shipped workflow without copying it                                                            | 7k                                   |
 | 9    | Canvas patch editing                                                               | Edit a shipped workflow in the canvas                                                                   | 8                                    |
@@ -191,12 +192,13 @@ flowchart LR
     s7e7 & s7f & s7g5 & s7h --> s7h2["7h2"]
     s7h2 --> s7h3["7h3"]
     s7g6 & s7h3 --> s7h4["7h4"]
-    s7g & s7h --> s7i["7i"]
-    s7i --> s7i2["7i2"]
+    s7g2 --> s7i["7i"]
+    s7g & s7h & s7i --> s7i2["7i2"]
     s7i2 --> s7i3["7i3"]
-    s7g & s7h4 & s7i --> s7j["7j"]
+    s7i3 --> s7i4["7i4"]
+    s7g & s7h4 & s7i2 --> s7j["7j"]
     s7j --> s7j2["7j2"]
-    s7e7 & s7i3 & s7j2 --> s7k["7k"]
+    s7e7 & s7i4 & s7j2 --> s7k["7k"]
     s7k --> s7k2["7k2"]
     s7k --> s8["8"]
     s8 --> s9["9"]
@@ -283,12 +285,13 @@ flowchart LR
 | 7h2  | 7e7, 7f, 7g5, 7h                     | The server serves real child runs, which `flow run` starts from 7e7, and the runs that resume reads, with the stub cases of 7g5.                               |
 | 7h3  | 7h2                                  | Starting and resuming read the child runs that 7h2 serves.                                                                                                     |
 | 7h4  | 7g6, 7h3                             | Actions by a child run's id need the server to read child runs and the stub cases of 7g6.                                                                      |
-| 7i   | 7g, 7h                               | The Designer reads the `used` view that the server gives.                                                                                                      |
-| 7i2  | 7i                                   | The rows read the stage that 7i adds and its `used` entry.                                                                                                     |
-| 7i3  | 7i2                                  | The loop choices and the node read the stage that 7i adds.                                                                                                     |
-| 7j   | 7g, 7h4, 7i                          | The run view reads a child run from the real server and draws the node that 7i adds.                                                                           |
+| 7i   | 7g2                                  | The parser reads the documents that the contract of 7g2 defines.                                                                                               |
+| 7i2  | 7g, 7h, 7i                           | The Designer reads the `used` view that the server gives.                                                                                                      |
+| 7i3  | 7i2                                   | The rows read the stage that 7i2 adds and its `used` entry.                                                                                                     |
+| 7i4  | 7i3                                  | The loop choices and the node read the stage that 7i2 adds.                                                                                                     |
+| 7j   | 7g, 7h4, 7i2                          | The run view reads a child run from the real server and draws the node that 7i2 adds.                                                                           |
 | 7j2  | 7j                                   | The sentences show on the stages that 7j links.                                                                                                                |
-| 7k   | 7e7, 7i3, 7j2                        | The constant moves once, when the engine and the canvas honor the keys (D13).                                                                                  |
+| 7k   | 7e7, 7i4, 7j2                        | The constant moves once, when the engine and the canvas honor the keys (D13).                                                                                  |
 | 7k2  | 7k                                   | The guides describe the build that 7k releases, and ship in the same release.                                                                                  |
 | 11a  | 2, 3a                                | The port uses params, outputs and checks.                                                                                                                  |
 | 14   | 2, 3a                                | An export states outputs and param defaults (slice 2) and renders the checks (3a).                                                                         |
@@ -1644,7 +1647,7 @@ the release-binary test asserts slice 4 until 5n.
 ## Slice 7: Reuse
 
 A stage can run another workflow as a child run. The rules are in the [spec](workflows-spec.md#reuse-slice-7). The
-slice has forty-two steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
+slice has forty-three steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
 and `with` report as the spec's [Keys](workflows-spec.md#keys) rule says until 7k raises the constant in the engine
 (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine key
 and the canvas control reach a user in the same release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
@@ -1707,13 +1710,14 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | 7h2  | server         | Reuse canvas: the contract list, the read side of child runs, served by the real server          | 3 / 80 / 120               |
 | 7h3  | server         | Reuse canvas: the contract list, `startRun` and `resumeRun`, real server                      | 2 / 60 / 160               |
 | 7h4  | server         | Reuse canvas: the contract list, actions by a child run's id, real server                     | 3 / 90 / 170               |
-| 7i   | canvas         | Reuse canvas: the Workflow stage and its picker                                               | 6 / 180 / 200              |
-| 7i2  | canvas         | Reuse canvas: the `with` rows                                                                 | 3 / 120 / 140              |
-| 7i3  | canvas         | Reuse canvas: the loop choices and the graph                                                  | 4 / 140 / 200              |
+| 7i   | canvas         | Reuse canvas: the page reads a `uses` view, the `used` map and `scope`                        | 3 / 90 / 120               |
+| 7i2  | canvas         | Reuse canvas: the Workflow stage and its picker                                               | 6 / 180 / 200              |
+| 7i3  | canvas         | Reuse canvas: the `with` rows                                                                 | 3 / 120 / 140              |
+| 7i4  | canvas         | Reuse canvas: the loop choices and the graph                                                  | 4 / 140 / 200              |
 | 7j   | canvas         | Reuse canvas: the Execution tab, the link                                                     | 7 / 150 / 220              |
 | 7j2  | canvas         | Reuse canvas: the Execution tab, the end sentences                                            | 3 / 60 / 180               |
-| 7k   | every layer    | The release: the build slice, the feature and the filters removed                                            | 9 / 60 / 40                |
-| 7k2  | docs           | The release: the user guide, the canvas guide and the READMEs                                                | 8 / 300 docs / 0           |
+| 7k   | every layer    | The release: the build slice, the feature and the filters removed                                            | 80 / 200 / 160             |
+| 7k2  | docs           | The release: the user guide, the canvas guide and the READMEs                                                | 20 / 150 docs / 0          |
 
 - **Why:** a review or a plan that many workflows need should be written once, with its own loops, gates and checks.
 - **YAML keys:** `stages[].uses` and `stages[].with`, and the loop keys, `outputs` and `done_when` on a `uses` stage.
@@ -1727,7 +1731,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `no_output` for a `uses` stage. `answerStage` answers 409 `gate_unverified` on a waiting `uses` stage, and it,
   `sendStageInput` and `stopRun` take a child run's id. A workflow document carries `scope`. `getRunWorkflow` of a child run serves its kept copy, with `changed`
   computed against its own hash. The contract takes three
-  minor versions: one that 7a1 opens and 7b completes, one that 7g opens and 7g2 completes, and one in 7g3.
+  minor versions, or more if a release falls between two steps of one version: one that 7a1 opens and 7b completes,
+  one that 7g opens and 7g2 completes, and one in 7g3.
 - **Not doing:** `extends` and layers (slice 8); `for_each` and conditions on a `uses` stage, an advisory failure that
   the parent reads as a value, and a budget for a tree (slice 12); a `uses` stage inside a parallel stage (slice 6
   decides, and until it does, `parallel` on a `uses` stage is refused as any other stage key); calling the adversarial review from `library/k-code-review-workflow`, whose Step 6 stays out until a later
@@ -1917,7 +1922,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   with the contract, with the
   `LOOP_TOO_LONG` row (the used workflow's worst case in the sum, the position at the `uses` value) and the
   `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses` and `with` cases, in the contract minor
-  version that 7a1 opens, with no release cut between them (the rows describe the engine, which is why 7b needs 7a7, and the stub reads them in 7b2 and 7b3); and the
+  version that 7a1 opens, with no release cut between them (if a release is cut in between, 7b opens the next minor
+  version instead) (the rows describe the engine, which is why 7b needs 7a7, and the stub reads them in 7b2 and 7b3); and the
   `STUB_BUILD=7` paragraph and the `preview-slice-7` line for the `WC_SERVER_BIN` suite in `workflow-canvas/README.md`.
   `workflow-canvas/stub-api/core/keys.test.ts` asserts the skip list `3b` at the stub's released build and `3b`, 6 at
   `STUB_BUILD` 7.
@@ -2161,7 +2167,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 ### 7g2: The contract for reuse documents
 
-- **Adds:** in the contract minor version that 7g opens, with no release cut between them: `scope` on a workflow
+- **Adds:** in the contract minor version that 7g opens, with no release cut between them (if a release is cut in between, 7g2
+  opens the next minor version instead): `scope` on a workflow
   document, the `used` map beside the view, the place of a text that `checkWorkflow` checks, the Trust passage and
   the `trusted` description. The `used` view is
   `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, with `params` leaving out `goal`.
@@ -2188,7 +2195,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 - **Adds:** in the stub, the `uses` entry that 7g puts in `STAGE_FIELDS`, which `stageFieldsOf` serves from here at
   `STUB_BUILD` 7, which `workflow-canvas/test-support/field-rules-contract.test.ts` and
-  `workflow-canvas/test-support/workflow-extras-contract.test.ts` read as a kind the page does not draw before 7i, the
+  `workflow-canvas/test-support/workflow-extras-contract.test.ts` read as a kind the page does not draw before 7i2, the
   place rule of `checkWorkflow` (the root's place, a project file for a root with no file), `scope` on a workflow
   document, and the `used` map on the workflow routes, kept out of the stub's check answer until 7g7.
 - **Needs:** 7g2.
@@ -2288,16 +2295,26 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `not_running`).
 - **Demo:** `curl` answers a gate of a child run by its id on a run served by `flow view`.
 
-### 7i: The Workflow stage and its picker
+### 7i: The page reads reuse documents
+
+- **Adds:** in `workflow-canvas/src/api/parse.ts`, a `uses` branch of `parseView` that reads a stage with `kind` `uses`,
+  its `uses` and `with` and no `agent`, as the spec says a client reads `kind` first, and the parsing of the `used` map
+  and of `scope` on a workflow document.
+- **Needs:** 7g2.
+- **Tests:** `workflow-canvas/src/api/parse.test.ts` cases for a `uses` view with no `agent`, for its `with`, for a
+  `used` entry with each field and for a `null` one, and for `scope`.
+- **Demo:** a unit test reads a `uses` stage and its `used` entry from a document of the stub.
+
+### 7i2: The Workflow stage and its picker
 
 - **Adds:** the Workflow stage kind, the picker of reachable workflows, the clearing of keys on a kind change, and a
-  graph node for the stage that names its `uses` value, which 7i3 gives its mark, outcome and stage count. The
+  graph node for the stage that names its `uses` value, which 7i4 gives its mark, outcome and stage count. The
   Designer keeps every other byte of the file when it writes the keys and writes no key for a control the user leaves
   alone. The canvas cases that use `uses` as an unknown kind move to `run` (`DesignView.test.tsx`,
   `edit-reducer.test.ts` and `build-graph.test.ts`). `workflow-canvas/src/designer-view/ComponentsTray.test.tsx` gains
   the Workflow kind in the tray, and `workflow-canvas/test-support/field-rules-contract.test.ts` and
   `workflow-canvas/test-support/workflow-extras-contract.test.ts` read `uses` as a kind the page draws.
-- **Needs:** 7g, 7h.
+- **Needs:** 7g, 7h, 7i.
 - **Tests:** Playwright: add a Workflow stage, pick a workflow and read the saved file; pick a Library entry and read
   `uses: library/<name>` in the saved file; change the kind and see the keys clear, and answer no to the question and
   see the keys kept; a picker that leaves out the root itself for a project root, and project entries and the root
@@ -2306,22 +2323,22 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   screenshots of the Designer, light and dark, go in the pull request.
 - **Demo:** you can add a Workflow stage in the canvas and read the YAML it writes.
 
-### 7i2: The `with` rows
+### 7i3: The `with` rows
 
 - **Adds:** one `with` row for each param of the used workflow, read from the stage's `used` entry, the pass-through
   note, and the outcome, `<n> stages` and param rows of the picked workflow.
-- **Needs:** 7i.
+- **Needs:** 7i2.
 - **Tests:** Playwright: fill and clear a `with` row and read the saved file; the pass-through note; the outcome,
   `<n> stages` and param rows of the picked workflow; no row for `goal`; a required child param with no source, whose
   row shows while the file reports it. Real screenshots of the rows, light and dark, go in the pull request.
 - **Demo:** you can fill a `with` row in the canvas and read the YAML it writes.
 
-### 7i3: Loop choices, the graph node and Open
+### 7i4: Loop choices, the graph node and Open
 
 - **Adds:** the `on_fail` choices that skip a body with a Workflow stage that reaches a `human_input` stage, read from
   `asks_input`, `on_exhausted` with `halt` alone for one that reaches a `human_review` stage, read from `asks_review`,
   the mark, the outcome and the stage count on the graph node, and the Open action.
-- **Needs:** 7i2.
+- **Needs:** 7i3.
 - **Tests:** Playwright: an `on_fail` choice that skips a body holding a Workflow stage that reaches a `human_input`
   stage; `halt` alone for `on_exhausted` on a Workflow stage that reaches a `human_review` stage; the `<n> stages` of the
   node; a pick of a workflow with `asks_input` for a stage in a body and for a tail, which shows the line for
@@ -2339,7 +2356,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   canvas gives `CHILD_FAILED` and a repeat. They are copied and trusted as `e2e/real/gates.yml` is, behind a
   `flow check` probe in `workflow-canvas/scripts/e2e-real.sh`, with a `WC_REQUIRE_REUSE=1` guard in that script and in
   `.github/workflows/workflow-canvas-real-server.yml`, so a binary that does not take the file fails the job.
-- **Needs:** 7g, 7h4, 7i.
+- **Needs:** 7g, 7h4, 7i2.
 - **Tests:** Playwright against the real server and the stand-in `kiro-cli`: run `e2e/real/reuse.yml` and follow the
   link to the child run and back; a child that waits for an answer, whose waiting `uses` stage shows that the answer is asked at the child run
   and a link that opens it, answered in the child run; a halted child run,
@@ -2381,7 +2398,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   the stub's `library.ts` are re-checked. The `waits` text of a row keeps only the capabilities the build lacks, such as the
   conditions and per-item stages of slice 12. A row turns ready only when its text checks clean. No shipped text holds a `uses` stage in slice 7, so the
   Library table never checks one row against another; a shipped text that uses another waits for slice 11b.
-- **Needs:** 7e7, 7i3, 7j2.
+- **Needs:** 7e7, 7i4, 7j2.
 - **Checks:** the one-slice-per-key test passes. A run by hand on each real harness runs a used workflow.
 - **Demo:** you can run one workflow from a stage of another.
 
