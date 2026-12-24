@@ -1353,14 +1353,19 @@ stages:
   stage: the evidence rule of [Stage result](#stage-result) holds for the declared outputs, and the `done_when` checks of
   this file run after the child run passes. `flow show` prints `uses` and `with` as written and does not expand the
   used workflow.
-- **`with`.** `with` sets params of the used workflow. A value that is not a mapping, and an entry whose value is not a
-  string, are `WRONG_TYPE`. A key that breaks the param name pattern is `INVALID_NAME` at the key and reports no other code. Each key is a param name that the used workflow declares and that is not `goal`, or else
-  `INVALID_VALUE` at the key, so the child's goal is always this run's goal. A value is one line and holds at most 4096 characters and
-  no character of Unicode category Cc or Cf (a longer text is a file that the child reads), or else `INVALID_VALUE`, at the value. A value is read as
-  a template with the reference pattern and the escape of [Stage prompts](#stage-prompts), and is either text with no
-  reference or exactly one reference, `{run.<param>}` or `{<stage>.<output>}` of an earlier stage. A value with text
-  around a reference is `INVALID_VALUE` at the value, and an unknown reference, a later one and one to an output of this stage are `INVALID_VALUE` at the reference. A reference renders as the param's value or the output's path, never a file's content, so text that an agent
-  wrote cannot become a param.
+- **`with`.** `with` sets params of the used workflow. Its rules, in the order they are checked:
+  - Shape: a value that is not a mapping, and an entry whose value is not a string, are `WRONG_TYPE`.
+  - Key: a key that breaks the param name pattern is `INVALID_NAME` at the key and reports no other code. Otherwise each
+    key is a param name that the used workflow declares and that is not `goal`, or else `INVALID_VALUE` at the key, so
+    the child's goal is always this run's goal.
+  - Value: a value is one line and holds at most 4096 characters and no character of Unicode category Cc or Cf (a
+    longer text is a file that the child reads), or else `INVALID_VALUE` at the value.
+  - Reference: a value is read as a template with the reference pattern and the escape of
+    [Stage prompts](#stage-prompts), and is either text with no reference or exactly one reference, `{run.<param>}` or
+    `{<stage>.<output>}` of an earlier stage. A value with text around a reference is `INVALID_VALUE` at the value, and
+    an unknown reference, a later one and one to an output of this stage are `INVALID_VALUE` at the reference. A
+    reference renders as the param's value or the output's path, never a file's content, so text that an agent wrote
+    cannot become a param.
 - **The child's params.** A child's goal is the parent's goal. A child param gets its value in one of two ways, and a
   `with` entry wins over the other:
   - **A same-name param of the parent, with no `with` entry.** The parent's value passes, given or by its default. A
