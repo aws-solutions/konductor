@@ -166,7 +166,7 @@ function AgentTab({
     stage,
     chosen,
   );
-  if (isGate && !asking && stage.waiting === true) {
+  if (isGate && !asking && stage.waiting === true && !runFinished) {
     return (
       <div className="wf-stage-agent">
         <p className="wf-stage-note" data-testid="run-gate-not-answerable">
@@ -466,6 +466,14 @@ export function StagePanel({
   gate?: GatePanelPorts | undefined;
 }) {
   const keys = stagePanelView(workflow, stage.name, harness);
+  // A gate has no agent, harness, output or typed message: it is a gate when it waits, or the run or the file says so.
+  const gateStage =
+    stage.waiting === true ||
+    gateKindOf(stage) !== undefined ||
+    (ofThisRun &&
+      gateKindOf(
+        workflow.stages.find((declared) => declared.name === stage.name) ?? {},
+      ) !== undefined);
   const elapsedMs = stageElapsedMs(spans, stage.name, nowMs);
   return (
     <section className="wf-stage-panel" data-testid="run-stage-panel">
@@ -480,7 +488,7 @@ export function StagePanel({
         declared={ofThisRun ? stageDeclared(workflow, stage.name) : undefined}
         passes={ofThisRun ? stageLoopPasses(workflow, stage.name) : undefined}
       />
-      {keys !== undefined && keys.agent !== '' && (
+      {keys !== undefined && !gateStage && (
         <p className="wf-stage-agent-line">
           {keys.agent} &middot; {keys.harness}
         </p>
@@ -533,16 +541,7 @@ export function StagePanel({
                   gate={
                     gate && !runFinished ? { ports: gate, nowMs } : undefined
                   }
-                  isGate={
-                    stage.waiting === true ||
-                    gateKindOf(stage) !== undefined ||
-                    (ofThisRun &&
-                      gateKindOf(
-                        workflow.stages.find(
-                          (declared) => declared.name === stage.name,
-                        ) ?? {},
-                      ) !== undefined)
-                  }
+                  isGate={gateStage}
                 />
               ),
             },

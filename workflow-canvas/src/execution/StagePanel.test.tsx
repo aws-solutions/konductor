@@ -202,11 +202,50 @@ describe('StagePanel', () => {
     expect(tiles().join(' ')).toContain('Harness');
   });
 
+  // A gate that waits, by what the page can do with it: the form where it follows the run and has the answer call, a
+  // line that says it is not following where it does not, and nothing of the gate once the run has ended.
+  it.each([
+    ['followed, with the answer call', true, false, 'form'],
+    ['not followed or no answer call', false, false, 'line'],
+    ['followed, but the run has ended', true, true, 'nothing'],
+    ['not followed, and the run has ended', false, true, 'nothing'],
+  ] as const)('shows a waiting gate that is %s', (_, offered, ended, shows) => {
+    const gate: GatePanelPorts = {
+      answer: vi.fn(() => Promise.resolve()),
+      readRunState: vi.fn(),
+      scheduler: { wait: () => new Promise<void>(() => undefined) },
+      held: {},
+      hold: () => undefined,
+      onLeave: () => undefined,
+    };
+    renderPanel({
+      stage: stageOf({
+        waiting: true,
+        kind: 'human_review',
+        answerOpen: true,
+        instruction: 'Look at it.',
+        waitEndsAt: 100_000,
+      }),
+      runFinished: ended,
+      ...(offered ? { gate } : {}),
+    });
+
+    expect(screen.queryByTestId('run-gate-form') !== null).toBe(
+      shows === 'form',
+    );
+    expect(screen.queryByTestId('run-gate-not-answerable') !== null).toBe(
+      shows === 'line',
+    );
+    expect(screen.queryByTestId('run-harness-output')).toBeNull();
+  });
+
   it('shows no agent or harness line for a gate, which has no agent', () => {
     const gateView: WorkflowView = {
       ...HELLO_VIEW,
       stages: HELLO_VIEW.stages.map((stage) =>
-        stage.name === 'draft' ? { ...stage, agent: '' } : stage,
+        stage.name === 'draft'
+          ? { ...stage, agent: '', kind: 'human_review' }
+          : stage,
       ),
     };
 

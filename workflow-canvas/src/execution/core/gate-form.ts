@@ -68,11 +68,12 @@ export function shownGateText(text: string): string {
   );
 }
 
-/** Whether the form draws its controls: the server can take the answer, and the stage says which kind it is. */
+/** Whether the form draws its controls: the server can take the answer, and the stage says which kind it is (an input has a question). */
 export function gateTakesAnswer(gate: GateFields): boolean {
   return (
     gate.answerOpen === true &&
-    (gate.kind === 'human_review' || gate.kind === 'human_input')
+    (gate.kind === 'human_review' ||
+      (gate.kind === 'human_input' && hasQuestions(gate)))
   );
 }
 
@@ -92,6 +93,22 @@ export const GATE_TEXT_TOO_LONG = `Use at most ${GATE_TEXT_LONGEST} characters.`
 /** Whether a text is over the longest the server takes, counted in code points as it counts them. */
 export function tooLong(text: string): boolean {
   return [...text].length > GATE_TEXT_LONGEST;
+}
+
+export const GATE_TEXT_REFUSED =
+  'Remove the characters the server refuses: control characters other than tab and line feed, and invisible format characters.';
+
+// A surrogate that has no partner, which the server refuses too.
+const LONE_SURROGATE =
+  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+/** What is wrong with a text before it is sent, in the server's own rules: too long, or holding a refused character. */
+export function textProblem(text: string): string | undefined {
+  if (tooLong(text)) return GATE_TEXT_TOO_LONG;
+  if (shownGateText(text) !== text || LONE_SURROGATE.test(text)) {
+    return GATE_TEXT_REFUSED;
+  }
+  return undefined;
 }
 
 /** Whether the input has a question to answer. An empty text is an answer, so no text is asked for. */

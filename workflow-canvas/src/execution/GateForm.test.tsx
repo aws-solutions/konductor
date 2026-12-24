@@ -502,10 +502,12 @@ describe('GateForm, an input', () => {
 
     typed('limit', 'x'.repeat(2049));
 
-    expect(screen.getByText('Use at most 2048 characters.')).toBeTruthy();
     expect(
-      (screen.getByTestId('run-gate-send') as HTMLButtonElement).disabled,
-    ).toBe(true);
+      screen.getAllByText('Use at most 2048 characters.').length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getByTestId('run-gate-send').getAttribute('aria-disabled'),
+    ).toBe('true');
   });
 
   it('shows one field for each question with its path, and sends an empty text as an answer', async () => {
@@ -607,10 +609,12 @@ describe('GateForm, a stage the events gave with no fields', () => {
 
     typed('Note', long);
 
-    expect(screen.getByText('Use at most 2048 characters.')).toBeTruthy();
     expect(
-      (screen.getByTestId('run-gate-approve') as HTMLButtonElement).disabled,
-    ).toBe(true);
+      screen.getAllByText('Use at most 2048 characters.').length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getByTestId('run-gate-approve').getAttribute('aria-disabled'),
+    ).toBe('true');
     typed('Note', '\u{1F600}'.repeat(2048));
     fireEvent.click(screen.getByTestId('run-gate-approve'));
     await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));

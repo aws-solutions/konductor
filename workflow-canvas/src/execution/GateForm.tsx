@@ -5,18 +5,16 @@ import Textarea from '@cloudscape-design/components/textarea';
 import { useLayoutEffect, useRef, useState } from 'react';
 import {
   answerOf,
-  hasQuestions,
   GATE_NOT_OPEN,
   GATE_SENDING,
   GATE_SENT,
-  GATE_TEXT_TOO_LONG,
   gateTakesAnswer,
   NOTHING_HELD,
   gateTimeLeft,
   inputAnswer,
   reviewAnswer,
   shownGateText,
-  tooLong,
+  textProblem,
   type GateSendState,
 } from './core/gate-form';
 import type { FollowedStage } from './core/run-follow';
@@ -81,6 +79,11 @@ export function GateForm({
   }, []);
   const sending = send.kind === 'sending';
   const sent = send.kind === 'sent';
+  // A button that is off keeps the keyboard and says why: the answer is taken, or a text is too long.
+  const off = (taken: boolean, problem: string | undefined) =>
+    taken || problem !== undefined
+      ? { disabled: true, disabledReason: taken ? GATE_SENT : problem }
+      : {};
   return (
     <section
       ref={root}
@@ -114,7 +117,7 @@ export function GateForm({
                 <FormField
                   label="Note"
                   description={`Written to ${gate.notePath}`}
-                  errorText={tooLong(note) ? GATE_TEXT_TOO_LONG : undefined}
+                  errorText={textProblem(note)}
                 >
                   <Textarea
                     value={note}
@@ -131,7 +134,7 @@ export function GateForm({
                   variant="primary"
                   data-testid="run-gate-approve"
                   loading={sending && pressed === 'approve'}
-                  disabled={tooLong(note)}
+                  {...off(sent, textProblem(note))}
                   onClick={() => {
                     setPressed('approve');
                     submit(reviewAnswer(gate, 'approve', note));
@@ -142,7 +145,7 @@ export function GateForm({
                 <Button
                   data-testid="run-gate-reject"
                   loading={sending && pressed === 'reject'}
-                  disabled={tooLong(note)}
+                  {...off(sent, textProblem(note))}
                   onClick={() => {
                     setPressed('reject');
                     submit(reviewAnswer(gate, 'reject', note));
@@ -160,11 +163,7 @@ export function GateForm({
                   key={question.name}
                   label={question.name}
                   description={`Written to ${question.path}`}
-                  errorText={
-                    tooLong(answerOf(answers, question.name))
-                      ? GATE_TEXT_TOO_LONG
-                      : undefined
-                  }
+                  errorText={textProblem(answerOf(answers, question.name))}
                 >
                   <Textarea
                     value={answerOf(answers, question.name)}
@@ -183,12 +182,14 @@ export function GateForm({
                   variant="primary"
                   data-testid="run-gate-send"
                   loading={sending && pressed === 'send'}
-                  disabled={
-                    !hasQuestions(gate) ||
-                    (gate.questions ?? []).some((question) =>
-                      tooLong(answerOf(answers, question.name)),
-                    )
-                  }
+                  {...off(
+                    sent,
+                    (gate.questions ?? [])
+                      .map((question) =>
+                        textProblem(answerOf(answers, question.name)),
+                      )
+                      .find((problem) => problem !== undefined),
+                  )}
                   onClick={() => {
                     setPressed('send');
                     submit(inputAnswer(gate, answers));
