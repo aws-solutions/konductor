@@ -1679,8 +1679,11 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Adds:** the `preview-slice-7` feature and its skipped-slice list; the keys `stages[].with` and `stages[].with.<name>`
   in the key table and in `keys::find` (tag 7, a sub-key takes its parent's tag, as `outputs.<name>` does); the rules
   that read one file: the stage kind, the keys a `uses` stage takes, `with` shapes, values and references, and the loop
-  rules for the kind (a `uses` stage as a tail and in a body), in the core types and in `flow check` and `flow show`
-  output (`flow show` prints `uses` and `with` and does not expand the used workflow). `stage_prompt` lists a `uses`
+  rules for the kind (a `uses` stage as a tail and in a body, and a `uses` stage whose target the check does not read counting 1
+  for each pass in the worst case, as a stage with a `USES_` code does), in the core types and in `flow check` and `flow show`
+  output (`flow show` prints `uses` and `with` and does not expand the used workflow), and the view of a `uses` stage
+  in `workflow-engine/core/src/view.rs`: `kind` `uses`, `uses` and `with` as written, and no `agent`, a preview-only
+  shape outside the contract until 7g. `stage_prompt` lists a `uses`
   stage as `name (uses <target>)`, with golden cases for it in `<earlier>` and `<later>`. `flow run` of a file with a
   `uses` stage exits 64 with the message "this build does not run used workflows here" until 7e6 lifts it, and as a
   guard for every other caller the runner blocks a `uses` stage it reaches with `SESSION_FAILED` and that message
@@ -1703,11 +1706,13 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
     zero-width space, a lone reference (clean), a reference with text around it, an unknown reference, a reference to a
     later stage's output and one to this stage's own output (`INVALID_VALUE`), a key that breaks the param name pattern
     (`INVALID_NAME` at the key), and a `\{` escape (clean);
-  - loops: the three loop keys on a `uses` stage, and a `uses` stage as a tail and in a body (clean), and a loop key or a
+  - loops: the three loop keys on a `uses` stage, and a `uses` stage as a tail and in a body (clean), a `uses` stage
+    in a body of 3 passes that counts 3 in the worst case, and a loop key or a
     body stage that is none of agent, `human_review` and `uses` (`INVALID_VALUE`);
   - `stage_prompt` golden cases: a `uses` stage listed as `name (uses <target>)` in `<earlier>` and in `<later>`, with
     the target as written;
   - `flow show` of a file with a `uses` stage prints `uses` and `with` and no expansion;
+  - the view of a `uses` stage, with `kind` `uses`, `uses` and `with` and no `agent`;
   - the exit 64 of `flow run` of a `uses` file, with that message, and a runner below `flow run` that blocks the
     `uses` stage with `SESSION_FAILED` and that message.
 - **Demo:** in a build with `preview-slice-7`, `flow check` says ok on a file with a `uses` stage whose target it does
@@ -1771,7 +1776,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 ### 7a5: The worst case and the reach of gates
 
 - **Adds:** the worst case that counts used workflows, and the `human_input` and `human_review` reach; and the `used`
-  view in `workflow-engine/core/src/view.rs`, built from the reach, which no route serves until 7h.
+  view in `workflow-engine/core/src/view.rs`, built from the reach. Until 7h no route serves it, and the view that
+  `flow check` and the corpus `.json` files hold leaves it out.
 - **Needs:** 7a3.
 - **Tests:** unit, each with its position:
   - worst case: a `uses` stage outside a body, in a body of 3 passes and as a tail, a used workflow that has a loop, a
@@ -1788,13 +1794,14 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 ### 7b: The stub validator
 
 - **Adds:** the rules of 7a and 7a2 in `workflow-canvas/stub-api/core`, with `uses` in `Stage.kind` of
-  `workflow-canvas/stub-api/core/model.ts` as a kind of its own so the validator reads a `uses` stage, both `uses` cases of
+  `workflow-canvas/stub-api/core/model.ts` as a kind of its own so the validator reads a `uses` stage, the view of a `uses` stage as 7a gives it, both `uses` cases of
   `workflow-canvas/stub-api/core/validator.test.ts` changed as in 7a (the kind table row drops `uses`, and the
   `STAGE_KIND_AMBIGUOUS` case moves to `run`), the `with` and `with.<name>` rows in `stub-api/core/keys.ts` and, for the drift test, in the key table of
   `workflow-canvas/api/openapi.yaml` (the slice 7 row of its reserved-keys table stays the stage kind `stages[].uses`
   until 7g moves it, so the drift test counts each key once), and the four diagnostic codes, with the `LOOP_TOO_LONG` row (the used workflow's worst case in the
   sum, the position at the `uses` value) and the `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses`
-  and `with` cases, under one contract minor version, and the skipped list of the stub (`3b`, and 6 when slice 6 has not shipped) when
+  and `with` cases, under one contract minor version (the rows of the rules of 7a3 and 7a5 describe the engine, which
+  is why 7b needs 7a5, and the stub reads them in 7b2), and the skipped list of the stub (`3b`, and 6 when slice 6 has not shipped) when
   `STUB_BUILD` is 7, and the `STUB_BUILD=7` paragraph and the `preview-slice-7` line for the `WC_SERVER_BIN` suite in
   `workflow-canvas/README.md`. It adds a resolver from the place of the checked file and farther (a user root skips the project store),
   over the project store, then the user store, then the Library. The corpus
@@ -1808,7 +1815,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 ### 7b2: The stub reads the used workflow
 
 - **Adds:** the rules of 7a3 and 7a5 in `workflow-canvas/stub-api/core`: the `with` keys, the params of the child, the
-  worst case that counts used workflows, and the `human_input` and `human_review` reach.
+  worst case that counts used workflows, and the `human_input` and `human_review` reach, and not the `used` view,
+  which 7g2 adds.
 - **Needs:** 7b.
 - **Tests:** the stub validator suite, with a case for each rule; the cases of `corpus-uses` that 7b skips, with their
   skips removed, against both loaders.
@@ -1999,7 +2007,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `STUB_BUILD` 7, which `workflow-canvas/test-support/field-rules-contract.test.ts` and
   `workflow-canvas/test-support/workflow-extras-contract.test.ts`
   read as a kind the page does not draw before 7i, the place rule of `checkWorkflow` (the root's place, the project-first lookup for another
-  `name`, a project file for a root with no file), `scope` on a workflow document, the `used` view,
+  `name`, a project file for a root with no file), `scope` on a workflow document, the `used` view on the workflow
+  routes, kept out of the stub's check view until 7h,
   `parent` and `child_run` on fixture runs read through `getRun` and `getRunEvents`, a `listRuns` that leaves out child
   runs, the 404 `no_output` of a `uses` stage, and `getRunWorkflow` of a fixture child run (its kept copy, `changed`
   against its own hash, by its `scope` and name).
@@ -2027,7 +2036,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Adds:** `scope` on a workflow document, the lift of 7a4's refusal on the workflow routes, the `used` view that 7a5
   builds, the `uses` entry of `stage_fields` served from `workflow-engine/core/src/view.rs` at build 7, with
   `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs` keeping the `uses` kind of the contract
-  example under `preview-slice-7`, and the place of `checkWorkflow`.
+  example under `preview-slice-7`, and the place of `checkWorkflow`. It puts `used` into the check view, and with
+  it into the stub's check view and the clean `.json` files of `corpus-uses`, which both loaders compare.
 - **Needs:** 7a4, 7g2.
 - **Tests:** the `uses` entry of `stage_fields` served by the stub and the real server and equal to the contract
   example at build 7, and absent at the released build (5, or 6 if slice 6 ships first); the workflow-route cases of
