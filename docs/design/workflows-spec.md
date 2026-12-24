@@ -419,7 +419,7 @@ What a native export needs is in [the exports note](workflows-exports.md#harness
 
 These are fixed in the first release. A per-run override can be added later without changing a released key (D20).
 
-- **Time.** A gate's wait is timed by the owner on a monotonic clock ([Human gates](#what-a-gate-does)). A stage may run for 30 minutes of wall-clock time, and a check for 10 minutes. The launcher starts the
+- **Time.** A gate's wait is timed by the owner on a monotonic clock ([Human gates](#what-a-gate-does)). A stage may run for 30 minutes of wall-clock time (a `uses` stage has none of its own, [Reuse](#what-a-used-workflow-does)), and a check for 10 minutes. The launcher starts the
   session program of a Kiro or Claude harness under `timeout -k 10 <limit in seconds>` (GNU `timeout`, or `gtimeout`
   where it exists, found in an absolute folder of `PATH`), so the kill grace is 10 seconds (`KILL_GRACE_MS`). The launcher starts each session, and each `run` check, with
   `KONDUCTOR_SESSION_MARKER=<token>` in its environment, a 128-bit random token written as 32 lower-case hex digits that
@@ -748,7 +748,7 @@ change between the scan and the start of the harness is not seen (D68).
 of a repo, a script from a checkout the user does not trust) can grant trust that way, and can edit `trust.json`, which
 has only its file mode (D68).
 `flow trust --revoke <name>` removes the record. `flow trust <name>` on a user or shipped workflow that has no `run`
-check and reaches none through `uses`, in a repo without tool configuration files, prints that no trust is needed, exits 0 and writes no record.
+check or `typed_input` stage and reaches none through `uses`, in a repo without tool configuration files, prints that no trust is needed, exits 0 and writes no record.
 
 **Canvas.** No call of the canvas contract grants trust or moves a record. A person can confirm in the terminal of
 `flow view` (D135), which asks when a Run needs it and has a terminal, and the page cannot answer that question. One
@@ -1366,8 +1366,8 @@ stages:
   parent param that is `required` or has a default is `INVALID_VALUE` at the `uses` value, and the message names it.
 - **Where a name resolves.** A bare name resolves as in [Where workflows live](#where-workflows-live), from the place of
   the file that holds the stage and then farther from the project. A project file reaches project, user and shipped
-  workflows. A user file reaches user and shipped workflows. A file given to `flow check` or `flow show` by path
-  resolves as a file of the place whose folder holds it, and as a project file otherwise. A shipped workflow reaches shipped workflows only, and writes each `uses` value as `library/<name>`: a bare name there
+  workflows. A user file reaches user and shipped workflows. A file found from the working folder outside a project
+  resolves as a project file. A shipped workflow reaches shipped workflows only, and writes each `uses` value as `library/<name>`: a bare name there
   is `USES_TARGET_MISSING`, so a copy of it never binds a file of a repository. `library/<name>` is always the shipped
   one. So a workflow outside a repository never runs a file of the repository, which has no trust of its own (D145).
 - **Which file a name finds.** A nearer file that the file rules treat as not there is passed over, as in D104:
@@ -1389,7 +1389,7 @@ stages:
 - **Cycles and depth.** A `uses` stage whose used workflow reaches, through `uses`, a workflow already on the chain from
   the file that is checked (that file and the used workflow included) is `USES_CYCLE`, at its `uses` value, and reports no other `USES_` code. The
   used workflow is not checked further, and the stage counts 1 in the worst case. A workflow is told apart by its place
-  and name. A chain of `uses` has at most 3 levels below the workflow that is run, so a stage whose used workflow
+  and name. A chain of `uses` has at most 3 levels below the checked file, so a stage whose used workflow
   already has a chain of 3 below it is `USES_TOO_DEEP`, at its `uses` value. A level counts only a target that resolves.
 - **A run has a worst case, with its children.** The worst case of [Loops](#load-rules) counts a `uses` stage as the worst
   case of its used workflow: that file's own sum, its own `uses` stages included. Inside a body it is multiplied by the
@@ -1438,7 +1438,8 @@ A repeat of a `uses` stage starts another child run from its first stage, and th
   reaches, with the params each child run would get, so no session is spent on a run that a later child would refuse.
 - **A child run that cannot be made.** If its folder, `workflow.yml` or `params.json` cannot be written, the `uses` stage
   is `blocked` with `SESSION_FAILED` and no child stage starts.
-- **Time.** The 30 minute stage limit applies to each session of the child run. The checks of a run and of all its child
+- **Time.** The 30 minute stage limit applies to each session of the child run. A `uses` stage has no time limit of its
+  own: its child run is bounded by the limits of its sessions and checks. The checks of a run and of all its child
   runs share the one hour of [Limits](#limits), counted from the start of the run at the top and not counting the time a
   gate waits.
 - **Console and scripts.** The terminal shows a child's stage as `<stage>/<child stage>`, and each deeper level adds
@@ -1574,7 +1575,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
 | `USES_TARGET_MISSING` | diagnostic   | `uses` names no workflow that its file may reach, or a planned Library row |
 | `USES_TARGET_INVALID` | diagnostic   | The used workflow has an error diagnostic                                       |
 | `USES_CYCLE`          | diagnostic   | A chain of `uses` from the checked file returns to a workflow on it      |
-| `USES_TOO_DEEP`       | diagnostic   | A chain of `uses` has more than 3 levels below the workflow that is run |
+| `USES_TOO_DEEP`       | diagnostic   | A chain of `uses` has more than 3 levels below the checked file |
 | `CHILD_FAILED`        | stage reason | The child run halted, no blocked stage of it has a reason that halts at once, and the first has a reason that a loop repeats, or `LOOP_EXHAUSTED` |
 
 Reuse adds no exit code. A halted run, a child run's failure included, exits 1.
@@ -1601,7 +1602,7 @@ prompt keys, a missing `prompt_file` and an unknown `done_when` id use `INVALID_
 | `USES_TARGET_MISSING`         | error    | `uses` names no workflow that its file may reach, or a planned Library row                              |
 | `USES_TARGET_INVALID`         | error    | The used workflow has an error diagnostic                                                                      |
 | `USES_CYCLE`                  | error    | A chain of `uses` from the checked file returns to a workflow on it                                     |
-| `USES_TOO_DEEP`               | error    | A chain of `uses` has more than 3 levels below the workflow that is run                                |
+| `USES_TOO_DEEP`               | error    | A chain of `uses` has more than 3 levels below the checked file                                |
 
 Every first-release code is an error and stops the command with exit 65. A later slice may add warnings, which are shown
 and do not stop the command, and infos, which need no action. `REJECTED` and `NEEDS_PERSON` are stage reasons, listed under [Gate codes](#gate-codes). `LOOP_EXHAUSTED` is a stage reason, listed with the loop
@@ -1612,7 +1613,7 @@ diagnostics under [Loop codes](#loop-codes). `CHILD_FAILED` is a stage reason, l
 
 All commands are under `konductor flow`. A command marked as needing [trust](#trust) runs a project workflow only once
 it is trusted: on a terminal it asks, and without one it exits 77. User and shipped workflows need no trust, unless the
-repo carries tool configuration files or the workflow, or a workflow it reaches through `uses`, has a `run` check. These are
+repo carries tool configuration files or the workflow, or a workflow it reaches through `uses`, has a `run` check or a `typed_input` stage. These are
 the first-release rules until the runner's design decides ([deferred](#deferred-to-a-later-slice)).
 
 | Command                                                                                                        | Purpose                                                      | Needs trust |
