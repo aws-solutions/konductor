@@ -6,6 +6,7 @@ import Select from '@cloudscape-design/components/select';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import { useEffect, useState } from 'react';
 import type { DraftLoop } from '../designer/core';
+import { DEFAULT_PASSES } from '../graph/model';
 
 /** The loop of the picked stage, as the Properties tab shows it. */
 export interface LayoutLoop {
@@ -17,10 +18,9 @@ export interface LayoutLoop {
   readonly disabledReason?: string;
 }
 
-/** The fewest and the most passes a loop may have, and the default. */
+/** The fewest and the most passes a loop may have. */
 const MIN_PASSES = 2;
 const MAX_PASSES = 20;
-const DEFAULT_PASSES = 3;
 
 const NONE = '';
 /** The option of an `on_fail` that names no stage before this one. */
@@ -93,7 +93,21 @@ export function LoopPanel({
           onChange={({ detail }) => {
             const entry = detail.selectedOption.value ?? NONE;
             if (entry === WRITTEN) return;
-            onChange(entry === NONE ? undefined : { ...loop, entry });
+            if (entry === NONE) {
+              onChange(undefined);
+              return;
+            }
+            // A real pick drops the written name of an `on_fail` that named
+            // no stage before this one.
+            onChange({
+              entry,
+              ...(loop?.maxIterations === undefined
+                ? {}
+                : { maxIterations: loop.maxIterations }),
+              ...(loop?.onExhausted === undefined
+                ? {}
+                : { onExhausted: loop.onExhausted }),
+            });
           }}
         />
       </FormField>
