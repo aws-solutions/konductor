@@ -915,3 +915,35 @@ fn the_gate_is_checked_after_the_stage_waits_and_before_the_shape_of_the_body() 
     assert_eq!(code_of(&neither), (400, "bad_request".to_string()));
     stop(&f, &run_id);
 }
+
+#[test]
+fn the_log_of_a_gate_that_waited_needs_no_workflow_because_the_state_keeps_when_its_wait_ends() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = start_at_gate(&f, REVIEW);
+    let rejected = answer(&f, &run_id, "approve", "{\"decision\":\"reject\"}");
+    assert_eq!(rejected.status, 200, "{}", rejected.body);
+    wait_for_status(&f, &run_id, "halted");
+    // The log of the ended run is lost, as a crash between the state and the log leaves it, and so is every workflow
+    // that could name the gate: the kept copy is gone, and so is the saved file.
+    let folder = f.project.path().join(".konductor/runs").join(&run_id);
+    fs::remove_file(folder.join("events.jsonl")).unwrap();
+    fs::remove_file(kept_copy(&f, &run_id)).unwrap();
+    fs::remove_file(saved_file(&f)).unwrap();
+    let events = call(&f, "GET", &format!("/api/runs/{run_id}/events"), None).json();
+    let of_gate: Vec<Json> = events
+        .get("events")
+        .and_then(Json::as_array)
+        .unwrap()
+        .iter()
+        .filter(|event| text_of(event, "stage").as_deref() == Some("approve"))
+        .cloned()
+        .collect();
+    // The `waiting` event comes back, with the end of the wait that the state kept, and the gate logs no `running`.
+    let statuses: Vec<_> = of_gate
+        .iter()
+        .map(|event| text_of(event, "status").unwrap_or_default())
+        .collect();
+    assert_eq!(statuses, ["waiting", "blocked"], "{of_gate:?}");
+    assert!(text_of(&of_gate[0], "wait_ends_at").is_some_and(|at| at.ends_with('Z')));
+}
