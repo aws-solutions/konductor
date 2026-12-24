@@ -1768,8 +1768,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   place and returns the place found, the bytes, the files it skipped and the
   found workflow's `WorkflowSource` for its prompt files, built in the adapters on a sibling of `Lookup::find_in` that
   starts at a place and goes farther; and the codes `USES_TARGET_MISSING`, `USES_TARGET_INVALID`, `USES_CYCLE` and
-  `USES_TOO_DEEP`, one `USES_` code for a stage. A bare `uses` value in a shipped workflow is `USES_TARGET_MISSING`. The
-  corpus is `workflow-canvas/api/corpus-uses/`: a case is one `.yml` and one `.json`, and a case that needs several
+  `USES_TOO_DEEP`, one `USES_` code for a stage. A bare `uses` value in a shipped workflow is `USES_TARGET_MISSING`. 7a2
+  adds the corpus `workflow-canvas/api/corpus-uses/`: a case is one `.yml` and one `.json`, and a case that needs several
   files is a folder `<case>/` with the checked file `root.yml`, checked as a project file, the subfolders `project/`, `user/` and `library/` for
   the files of each place, and its `.json` inside the folder. `workflow-engine/adapters/tests/corpus.rs` reads
   `corpus-uses/` too, a folder case through a resolver over its place folders, and its every-code test counts the folder.
@@ -1780,9 +1780,10 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   The resolver is optional: a caller of `check_text` that passes none gets the check of 7a1, which does not read the
   target, so a `uses` file that checks clean in 7a1 stays clean there. Each caller passes it in one step: `flow check`
   and `flow show` and the shipped-store probes of `workflow-engine/adapters/src/shipped.rs` here; `flow run` and
-  `flow trust` (`cli/konductor-rs/src/cli/flow.rs`) in 7d; `flow verify` (`flow/verify.rs`) in 7f; the workflow
-  routes (`canvas/api.rs` check and save, `canvas/local.rs`, `canvas/new_file.rs`, `canvas/library.rs`) and the root
-  of `flow view` (`flow/view.rs`) in 7h; `startRun` and `resumeRun` (`canvas/api.rs`) in 7h3.
+  `flow trust` (`cli/konductor-rs/src/cli/flow.rs`) in 7d; `flow verify` (`cli/konductor-rs/src/cli/flow/verify.rs`) in 7f; the
+  workflow routes (in `workflow-engine/adapters/src/canvas/`: `api.rs` check and save, `local.rs`, `new_file.rs` and
+  `library.rs`) and the root of `flow view` (`cli/konductor-rs/src/cli/flow/view.rs`) in 7h; `startRun` and `resumeRun`
+  (`workflow-engine/adapters/src/canvas/api.rs`) in 7h3.
 - **Needs:** 7a1.
 - **Tests:** unit, one for each rule and code of the spec, each with its position:
   - a workflow reached twice is read and checked once;
