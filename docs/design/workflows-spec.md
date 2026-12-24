@@ -1571,7 +1571,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   parent run is resumed.
 - The canvas API contract takes three minor versions: the first for the `with` key rows and the four codes, the second
   for the workflow documents (the move of `stages[].uses` from the reserved-keys table to the key table, the stage
-  kind, `stage_fields`, `scope` and the `used` map), and the third for runs (`parent`, `child_run`, `CHILD_FAILED`,
+  kind, `stage_fields`, `scope`, the `used` map and the place of a text that `checkWorkflow` checks), and the third for runs (`parent`, `child_run`, `CHILD_FAILED`,
   the `cannot_resume` reason, `no_output` and the run and action passages). It carries:
   - in the second version, the properties `Stage.uses` and `Stage.with` (a map of param name to one-line string of at
     most 4096 characters), the stage kind `uses` in `StageKind`, a `kind: uses` branch of `Stage` that requires `uses`

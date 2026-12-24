@@ -2053,7 +2053,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 - **Adds:** the next contract minor version with the workflow-document passages listed in the spec's Reuse canvas
   section: the move of `stages[].uses` from the reserved-keys table to a key-table row of slice 7, with reserved row 7
-  dropped, `scope` on a workflow document, the `used` map beside the view, the `Stage` properties `uses` and `with`
+  dropped, `scope` on a workflow document, the `used` map beside the view, the place of a text that `checkWorkflow`
+  checks, the `Stage` properties `uses` and `with`
   with the `kind: uses` branch of `Stage` and its amended description, the `StageFields` description of which kinds a
   server sends, the Trust passage and the `trusted` description, and the stage kind `uses` and its
   `stage_fields` entry, in the schema and in the `getWorkflow` example. The `used` view is
