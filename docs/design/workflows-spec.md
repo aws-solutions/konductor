@@ -1390,7 +1390,7 @@ stages:
   the file that is checked (that file and the used workflow included) is `USES_CYCLE`, at its `uses` value, and reports no other `USES_` code. The
   used workflow is not checked further, and the stage counts 1 in the worst case. A workflow is told apart by its place
   and name. A chain of `uses` has at most 3 levels below the checked file, so a stage whose used workflow
-  already has a chain of 3 below it is `USES_TOO_DEEP`, at its `uses` value. A level counts only a target that resolves.
+  already has a chain of 3 or more levels below it is `USES_TOO_DEEP`, at its `uses` value. A level counts only a target that resolves.
 - **A run has a worst case, with its children.** The worst case of [Loops](#load-rules) counts a `uses` stage as the worst
   case of its used workflow: that file's own sum, its own `uses` stages included. Inside a body it is multiplied by the
   `max_iterations` of the loop, as an agent stage is. A total over 100
@@ -1438,6 +1438,9 @@ A repeat of a `uses` stage starts another child run from its first stage, and th
   reaches, with the params each child run would get, so no session is spent on a run that a later child would refuse.
 - **A child run that cannot be made.** If its folder, `workflow.yml` or `params.json` cannot be written, the `uses` stage
   is `blocked` with `SESSION_FAILED` and the `detail` `Child <name> could not be started.`, and no child stage starts.
+  If the reserve fails, the stage is blocked with no `running` write and keeps its earlier `child_run`. If a later write
+  fails, the runner discards the folder and the stage keeps the id. A client that gets 404 for a `child_run` shows the
+  `detail` and no link.
 - **Time.** The 30 minute stage limit applies to each session of the child run. A `uses` stage has no time limit of its
   own: its child run is bounded by the limits of its sessions and checks. The checks of a run and of all its child
   runs share the one hour of [Limits](#limits), counted from the start of the run at the top and not counting the time a
