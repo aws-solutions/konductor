@@ -1997,7 +1997,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 ### 7g: The contract
 
 - **Adds:** the next contract minor version with the passages listed in the spec's Reuse canvas section, except the `with`
-  key rows and the four diagnostics that 7b changed: the move of `stages[].uses` from the reserved-keys table to a
+  key rows, the four diagnostics and the `LOOP_TOO_LONG`, `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows that 7b changed: the move of `stages[].uses` from the reserved-keys table to a
   key-table row of slice 7, with reserved row 7 dropped, `scope` on a workflow document, the `used` view,
   the stage kind `uses` and its `stage_fields` entry, in the schema and in the `getWorkflow` example, `parent`, `child_run`, `CHILD_FAILED`, the `child_run` reason of
   `cannot_resume`, and the 404 `no_output` of a `uses` stage. The `used` view is
