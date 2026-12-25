@@ -1692,7 +1692,8 @@ the `flow` commands), the server (`workflow-engine/adapters/src/canvas/`), the s
 names, inside its one rule group (size rule 3), with the tests that name it. It is one pull
 request a reviewer can read in one sitting. Lines in other layers are allowed when they only wire, serve, skip or
 test that step's own behavior: each is in a file that its Adds names, and none adds a branch or a rule of that
-layer, other than a guard that refuses the step's behavior until that layer's own step lands. Examples of such lines, not a list of them: a moved
+layer (a condition that only chooses whether to serve the step's own entry, a build check or a presence check, is
+serving, not a branch), other than a guard that refuses the step's behavior until that layer's own step lands. Examples of such lines, not a list of them: a moved
 test case that the step would break, a guard that keeps another layer refusing the behavior until its own step lands,
 the doc lines of the step's behavior, the contract rows, examples and version of the step's keys and codes, the stub
 constants and setting a test compares, a served entry and the test filters in front of it, the CI lines that build with
@@ -1787,7 +1788,7 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
 
 - Until 7k the shipped-store probes pass none. From 7k they pass the resolver of 7a2 from the shipped place, which
   finds nothing to read, because no shipped text holds a `uses` stage in slice 7.
-- Each caller resolves from the place of the text it checks, in the engine and the stub: the shipped place for the
+- Each caller that passes one resolves from the place of the text it checks, in the engine and the stub: the shipped place for the
   Library get route and the shipped-store probes, the destination for Library copy and `createWorkflow`, and the
   root's place (the place rule of `checkWorkflow`) for the rest. `startRun` and `resumeRun` go through the stub's
   `check`, so 7g4 wires them; their refusals are in Run guards.
@@ -1813,8 +1814,9 @@ stage when the route is asked. `Stub reaches it` is the first step at which the 
 asked the route for a `uses` run: it reads a `uses` file from 7b2 and holds child runs from 7g5. The stub serves a
 route before the real server, because its steps come first, and it refuses the route from the step that reaches it
 until the step that serves it, so the stub answers a route for a `uses` run only from the step at which it can run
-one. A child run's id is never resumed: its row lifts to 409 `cannot_resume` with reason `child_run`, and
-the engine refuses it from 7f, which 7e9 needs, so no user can start a child run before that refusal exists. `getRun` of a child run
+one. A child run's id is never resumed. The engine refuses a resume of a child run's id from 7f, which 7e9 needs, so no
+user can start a child run before that refusal exists. On the real server its rows below apply: 422 `not_available`
+from 7e9, then 409 `cannot_resume` with reason `child_run` from 7h3. `getRun` of a child run
 only reads it, and `listRuns` leaves child runs out.
 
 | Route                                | Server refuses | Server lifts | Stub reaches it | Stub refuses | Stub lifts |
@@ -2509,7 +2511,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Needs:** 7g2.
 - **Tests:** the stub suite, with one case for each: each place rule of `checkWorkflow`, `scope` on a project root, a
   user root and a root with no file, a `used` view with each field, its `params` in the order of the used workflow's file, and the views of `uses: a/b` and of a
-  stage with a `USES_` code. The cases for the real server are skipped against it, each skip naming 7h.
+  stage with a `USES_` code, as the [`used` map](workflows-spec.md#reuse-canvas) gives them. The cases for the real server are skipped against it, each skip naming 7h.
 - **Demo:** `curl` on the stub answers a workflow document with a `uses` stage, its `used` map and its `scope`.
 
 ### 7g5: The stub reads child runs
@@ -2577,7 +2579,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Tests:** the test files that Adds names (`harness.ts`, `openapi.test.ts`, `real-server-skips.ts`, `validate.test.ts`, `workflow.rs` and `workflow.test.ts`); the `uses` entry of `stage_fields` served by the stub and the real server and equal to the contract
   example at build 7, and absent at the released build (5, or 6 if slice 6 ships first); the workflow-route cases of
   7g4 against the real server, with their skips removed; the `used` views of `uses: a/b` and of a stage
-  with `USES_TARGET_INVALID`, and one with each field for a used workflow that holds a gate at depth 3 (`asks_input` and `asks_review` true,
+  with `USES_TARGET_INVALID`, as the [`used` map](workflows-spec.md#reuse-canvas) gives them, and one with each field for a used workflow that holds a gate at depth 3 (`asks_input` and `asks_review` true,
   `params` without `goal`); `scope` on a project root, a user root and a root with no file; `checkWorkflow` of an unsaved text, where a
   user-place root reaches user and shipped workflows and not a project one, a root with no file, checked as a project
   file, and a `name` that is not the root, which answers 403 `read_only_workflow` and checks nothing; `checkWorkflow` in a session with no project, where a `uses` value that names only a
