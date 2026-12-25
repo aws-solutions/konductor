@@ -353,7 +353,7 @@ it. A key belongs to a lettered step when the slice's keys arrive in more than o
 
 A step that is cut again takes a number after its letter, so 1f is 1f-1, 1f-2 and 1f-3. In slice 7 a step split from
 another takes the next number above the highest its own letter has given, so no number is given twice and the ids of
-open pull requests stay stable, and a letter with no numbered step gives 2 first, as 7b2 follows 7b: a split from a 7a
+open pull requests stay stable, and a letter that has no numbered step, as 7f, gives 2 first, as 7b2 follows 7b: a split from a 7a
 step is 7a14, and from a 7b step 7b5. The three 7a numbers between
 7a8 and 7a12 belong to no step and are not given again.
 
@@ -1842,23 +1842,28 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
 
 **Run guards.** This table is the one place that says which step refuses a route that answers for a `uses` file or
 starts, continues or stops a `uses` run, and which step lifts the refusal, on the real server and in the stub; the
-steps name it and do not restate it. `Stub in full` and `Server in full` are the first steps at which each answers the
-route with every field the contract gives it on each answer it does not refuse; for a route that side refuses, it is
-the lift step. A refusal lifts no earlier than that step; `none` means the route is
-not refused. The served-fields rule: the contract adds a field first and each side serves it from its own step, and
-in between the contract
-tests compare only the served fields, through the `servedFields` filter that 7g adds and the filter it adds to `contract_stage_fields`
-for `stage_fields` and through examples that gain a field only at the step that serves it on both sides (7h for the `used`
-map), as in slice 5; a route that no step refuses answers without the field until its in-full step. A
-refusal is 422 `not_available` with the message of 7a. A `uses` run is a run whose kept workflow copy holds a `uses`
-stage. `Stub reaches it` is the first step at which the stub can be
-asked the route for a `uses` file or a `uses` run: it reads a `uses` file from 7b2 and holds child runs from 7g5. The stub serves a
-route before the real server, because its steps come first, and it refuses the route from the step that reaches it
-until the step that serves it, so the stub answers a route for a `uses` run only from the step at which it can run
-one. `getWorkflow` is the exception: no step refuses it. A child run's id is never resumed. The engine refuses a resume of a child run's id from 7f, which 7e9 needs, so no
-user can start a child run before that refusal exists. Its row below means, on both servers: 422 `not_available`
-until the lift, then 409 `cannot_resume` with reason `child_run`, from 7h3 on the real server and 7g6 in the stub. `getRun` of a child run
-only reads it, and `listRuns` leaves child runs out from 7g5 in the stub and 7h2 on the real server.
+steps name it and do not restate it.
+
+- **The columns.** A refusal is 422 `not_available` with the message of 7a. A `uses` run is a run whose kept workflow
+  copy holds a `uses` stage. `Stub reaches it` is the first step at which the stub can be asked the route for a `uses`
+  file or a `uses` run: it reads a `uses` file from 7b2 and holds child runs from 7g5. `Stub in full` and `Server in
+  full` are the first steps at which each answers the route with every field the contract gives it on each answer it
+  does not refuse; for a route that side refuses, it is the lift step. `none` means the route is not refused.
+- **The served-fields rule.** The served-fields rule: the contract adds a field first and each side serves it from its
+  own step, and in between the contract tests compare only the served fields, through the `servedFields` filter that
+  7g adds and the filter it adds to `contract_stage_fields` for `stage_fields` and through examples that gain a field
+  only at the step that serves it on both sides (7h for the `used` map), as in slice 5; a route that no step refuses
+  answers without the field until its in-full step.
+- **The stub first.** The stub serves a route before the real server, because its steps come first, and it refuses
+  the route from the step that reaches it until the step that serves it, so the stub answers a route for a `uses` run
+  only from the step at which it can run one. `getWorkflow` is the exception: no step refuses it.
+- **A child run's id.** A child run's id is never resumed. The engine refuses a resume of a child run's id in
+  `flow resume` from 7f, which 7e9 needs, so no user can start a child run before that refusal exists. The route
+  `resumeRun` by a child run's id is refused from 7e9 on the real server and from 7g5 in the stub, as its row says,
+  with 422 `not_available` until the lift, then 409 `cannot_resume` with reason `child_run`, from 7h3 on the real
+  server and 7g6 in the stub.
+- **Reads.** `getRun` of a child run only reads it, and `listRuns` leaves child runs out from 7g5 in the stub and 7h2
+  on the real server.
 
 | Route                                | Server refuses | Server lifts          | Stub reaches it | Stub refuses | Stub lifts            | Stub in full | Server in full |
 | ------------------------------------ | -------------- | --------------------- | --------------- | ------------ | --------------------- | ------------ | -------------- |
@@ -2155,7 +2160,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   `cli/konductor-rs/tests/fixtures/reuse/.konductor/workflows/`, with `ship-feature.yml` and `review-code.yml` as the
   spec writes them: the fixture of every later demo and test that names `ship-feature` or `review-code`.
 - **Needs:** 7a2.
-- **Tests:** the test files that Adds names (`codes.rs` and `corpus.rs`); its unit-only rows of [Corpus cases](#slice-7-reuse), through `flow check`, except the reads-nothing row, which runs in
+- **Tests:** the test files that Adds names (`codes.rs` and `corpus.rs`); its unit-only rows of [Corpus cases](#slice-7-reuse), through `flow check`, except the bare `uses` value in a shipped workflow, which runs on the resolver of 7a2 over a test-only shipped
+  store, and the reads-nothing row, which runs in
   the core crate, and the reached-twice row, which runs on a resolver that counts reads; a unit test of the message of
   `USES_TARGET_INVALID`, which names the used workflow, the code of its first error by position and the line, and
   no value from it; `flow check ship-feature` on the fixture, which passes; and the corpus suite, with the cases that
