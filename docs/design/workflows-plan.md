@@ -2384,7 +2384,9 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `workflow-canvas/test-support/workflow-extras-contract.test.ts` read `uses` as a kind the page draws.
 - **Needs:** 7g, 7h, 7i.
 - **Tests:** Playwright: a Workflow stage with the outputs, `done_when` and loop controls of an Agent stage; a change from Agent to
-  Workflow that keeps `outputs`, `done_when` and the loop keys, and one to a gate kind that clears them; add a Workflow stage, pick a workflow and read the saved file; pick a Library entry and read
+  Workflow that keeps `outputs`, `done_when` and the loop keys; a change from Workflow to Human review that clears
+  `outputs` and `done_when` and keeps `on_fail` and `max_iterations`, and one to Human input that clears the loop keys
+  too; add a Workflow stage, pick a workflow and read the saved file; pick a Library entry and read
   `uses: library/<name>` in the saved file; change the kind and see the keys clear, and answer no to the question and
   see the keys kept; a picker that leaves out the root itself for a project root, and project entries and the root
   itself for a root in the user place, a user workflow that a project file of the same name hides, which it does not
