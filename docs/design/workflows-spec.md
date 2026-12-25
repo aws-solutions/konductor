@@ -1416,7 +1416,7 @@ stages:
   body). So does a stage whose `uses` value is not a valid name (`WRONG_TYPE` or `INVALID_NAME`), or whose target the
   check does not read because it has no way to read other files. The `with` key
   rule (a param of the used workflow, not `goal`), the param rule above and the `human_input` and `human_review` reach
-  rules are not checked for it. The shape, key-pattern, value and reference rules of `with` are checked.
+  rules are not checked for any of these stages. The shape, key-pattern, value and reference rules of `with` are checked.
 - **Cycles and depth.** A workflow is told apart by its place and name. A level is one `uses` step to a target that
   resolves, and the chain is the path of `uses` from the checked file to the workflow being read. A `uses` stage is
   `USES_CYCLE`, at its `uses` value, when a path of `uses` from it, at any depth, reaches a workflow that is already on
