@@ -2100,7 +2100,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** the keys `stages[].with` and `stages[].with.<name>` in the key table and in `keys::find` (tag 7, a sub-key
   takes its parent's tag, as `outputs.<name>` does); the rules for `with` shapes, values and references, and the loop
   rules for the kind (a `uses` stage as a tail and in a body, and a `uses` stage whose target the check does not read,
-  or whose `uses` value is not a valid name, counting 1 for each pass in the worst case, as a stage with a `USES_` code does), in the core types and in `flow check`
+  or whose `uses` value is not a valid name, counting 1 for each pass in the worst case, as the spec's One `USES_` code bullet says), in the core types and in `flow check`
   and `flow show` output; and `with` as written in the view of a `uses` stage and in `flow show`.
   `workflow-engine/core/tests/keys.rs` gets the `with` and `with.<name>` rows, and `with_effective_key` (or
   `NO_EFFECT_ON_ITS_OWN`) gains `stages[].with` and `stages[].with.<name>`. So that the engine, the contract and the
@@ -3150,8 +3150,8 @@ Each stub gives Adds, Needs and Demo. A full section is written when the slice i
 
 A step is done when all of these hold:
 
-- At the release step of a slice, such as 4f, 5n or 7k, the build slice constant moves; at every step the one-slice-per-key test
-  passes.
+- At the release step of a slice, such as 4f, 5n or 7k, the build slice constant moves, or, when it is already past
+  that slice (slice 6 after 7k), the slice leaves the skip list; at every step the one-slice-per-key test passes.
 - Tests pass: unit, functional with the fake harness and, for canvas changes, Playwright.
 - The canvas shows nothing the engine does not honor.
 - The demo works with the fake harness, and once by hand on each real harness the step adds.
