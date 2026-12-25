@@ -279,7 +279,11 @@ fn every_uses_case_gives_its_expected_result() {
         .filter(|p| p.extension().is_some_and(|e| e == "yml"))
         .collect();
     cases.sort();
-    assert!(cases.len() >= 6, "the reuse corpus has {} cases", cases.len());
+    assert!(
+        cases.len() >= 6,
+        "the reuse corpus has {} cases",
+        cases.len()
+    );
     let mut wrong = Vec::new();
     for path in cases {
         let name = path.file_stem().unwrap().to_str().unwrap().to_string();

@@ -222,7 +222,10 @@ fn the_trust_summary_lists_no_agent_for_a_uses_stage() {
         show_agents: true,
     });
     assert_eq!(*catalog.0.borrow(), ["k-developer"]);
-    assert!(text.contains("Agents the stages run as:\n  k-developer\n"), "{text}");
+    assert!(
+        text.contains("Agents the stages run as:\n  k-developer\n"),
+        "{text}"
+    );
     assert!(!text.contains("\n  \n"), "{text}");
 }
 
