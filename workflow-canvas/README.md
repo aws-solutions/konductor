@@ -575,7 +575,9 @@ It is a `hello` workflow with an `accept` check, a `goal` param, a
 saved change lasts until the stub stops. `GET /api/agents` lists the same
 eight agents that the Design view offers. The stub reads no files, so for a
 `prompt_file` it checks only the path rules: it accepts a path to a file that
-does not exist. A run is faked and calls no agent: its stages run for 3 seconds
+does not exist. It renders no stage prompt either, so it does not refuse a
+rendered prompt over 102400 bytes, or over 94208 in a loop body, with the 422
+`bad_params` of the real server. A run is faked and calls no agent: its stages run for 3 seconds
 each, one after the other, each prints two scripted console lines, and all of
 them pass. `GET /api/runs` lists the runs it played since it started. It runs
 one run at a time and
@@ -861,9 +863,9 @@ Every diagnostic code has a case. There is no case with a valid `prompt_file`, b
 files. To add one, write the `.yml`, run `UPDATE_CORPUS=1 cargo test -p workflow-adapters --test corpus` in
 `workflow-engine/`, and check that the stub agrees. For a listed divergence, write the stub's answer to `<case>.json`.
 
-`scripts/e2e-real.sh <path to konductor>` runs both Playwright projects against the real server, with no case left
-out. The script keeps a list of the cases that it leaves out, and the list is empty. It makes a
-temporary project with the sample workflow, a `review.md` prompt file and Kiro agent files, puts a stand-in `kiro-cli`
+`scripts/e2e-real.sh <path to konductor>` runs both Playwright projects against the real server. The script keeps a list of the
+cases that it leaves out, and the list is empty. The gate cases are switched on separately, as the paragraph below says. It makes a
+temporary project with the sample workflow, the gates workflow `e2e/real/gates.yml`, a `review.md` prompt file and Kiro agent files, puts a stand-in `kiro-cli`
 first on the `PATH` (it waits two seconds and reports success, so a stage shows `Running`), trusts the workflow, starts
 `flow view hello --harness kiro-cli`, and runs Playwright with `WC_API_TARGET` and `WC_LAUNCH_CODE` set from the
 printed address, inside the 60 seconds that the code lasts, and with `WC_SCRATCH_PROJECT=1`. The e2e tests read the
@@ -876,7 +878,8 @@ a review is rejected and the run repeats its draft and asks again on pass 2, an 
 file is read from the project, and a run is stopped while it waits. They run the workflow `e2e/real/gates.yml`, which
 the script copies to the temporary project and trusts, and they read the files of the gates from the folder that
 `WC_REAL_PROJECT` names. The script turns them on with `WC_REAL_GATES=1` only when `flow check gates` takes the file,
-which every build of this version does. Against the stub, or a binary of an older version, they are left out of the list, not failed.
+which every build of this version does. Against the stub, or a binary that does not read the gate keys, they are left out of the list, not failed.
+`WC_REQUIRE_GATES=1` makes a server that does not take the workflow an error instead: the script exits 1 and prints what `flow check gates` said. The real-server workflow sets it.
 The stand-in `kiro-cli` is the same one: the agent stages of `gates` wait two seconds and report success, and the gates
 wait for the page, which is what the cases check.
 
@@ -1276,7 +1279,7 @@ the box's own undo takes back the keystrokes.
 - **Outputs** edits each `stages[].outputs` declaration as a name and path row. Add and remove change only that stage's output mapping. Output names are checked against the contract before the writer runs. The writer changes scalar ranges in place, supports block and flow mappings, and refuses structural edits that could move a comment, anchor, alias, tag or duplicate key.
 - **Checks** opens from the intent card and edits `intent.accept` file and run checks. Run arguments use one line each; a blank line is a row error and holds Save back, since it would otherwise pass an empty argument the check really runs with, and an argument meant to be empty goes in through the YAML tab, which writes the whole file. A stage's **done_when** picker lists the declared check ids. Both writers change only their source ranges and refuse comments or YAML metadata they cannot keep safely. Each write is read back, and one whose values do not parse back as the ones typed is refused with the same kind of reason.
 - **Data links** draw each valid `{stage.output}` reference as a green edge whose output name rides it as a small pill. Dragging between stage data ports or choosing **Link output to...** appends a `Read {stage.output}.` line to a later editable prompt. A source with no output first asks for a valid output name and path, with the keyboard on the name and each error shown once its field is typed in; a source with several asks which output to use. Cancel changes nothing. A link to the same or an earlier stage, a `prompt_file`, or a prompt whose bytes cannot be preserved shows its reason. Delete, Backspace or the selected edge's menu removes only a line created by the link action. An authored reference stays in the prompt and opens that stage for editing.
-- **on_fail**, **max_iterations** and **on_exhausted** set the loop the picked stage ends: a picker of this stage and the stages before it, or None, a number field from 2 to 20 with 3 as a placeholder, and a `halt` or `continue` choice. The last two are off while `on_fail` is None, and None takes all three keys out. A save writes only the keys a person sets and keeps every other byte. The drawing has a dashed back edge from each tail to its entry, labelled with its passes. A move that would put an entry after its tail is refused.
+- **on_fail**, **max_iterations** and **on_exhausted** set the loop the picked stage ends: a picker of this stage and the stages before it, or None, a number field from 2 to 20 with 3 as a placeholder, and a `halt` or `continue` choice. The last two are off while `on_fail` is None, and None takes all three keys out. A save writes only the keys a person sets and keeps every other byte. The drawing has a dashed back edge from each tail to its entry, labelled with its passes. A move that would put an entry after its tail is refused. Deleting the entry keeps the tail's keys, with `on_fail` naming the deleted stage, so the check reports `LOOP_TARGET_INVALID` until the loop is fixed.
 - **Move up** and **Move down** put the picked stage one place earlier or
   later in the run order, and say which step it went to. They are the keyboard
   path to the grip of a card, which drags to the same places. The stages run in the order they are listed, so a move

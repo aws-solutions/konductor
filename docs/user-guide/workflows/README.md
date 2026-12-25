@@ -33,7 +33,7 @@ once in a file, and Konductor runs them the same way each time.
 | --- | --- |
 | **Recipe** | A YAML file that lists stages. The command line and the file paths call it a workflow. |
 | **Stage** | One step of a recipe. Each stage hands its prompt to one Konductor agent, in a fresh session. |
-| **Run** | One start of a recipe, from its first stage to its end. Stages run one after the other. A blocked stage halts the run, unless a loop sends the run back. |
+| **Run** | One start of a recipe, from its first stage, or the stage a resume starts at, to its end. Stages run one after the other. A blocked stage halts the run, unless a loop sends the run back. |
 | **Goal** and **params** | What you give a run when you start it. The goal says what the run should achieve. Params are the other values the recipe asks for. |
 | **Trust** | Your approval of a recipe before it runs. Konductor asks again when the recipe text changes. |
 | **Library** | The recipes that ship inside `konductor`. You name one as `library/<name>`. |
@@ -193,12 +193,15 @@ to cover, has an agent write about it, and asks you to approve the result:
       note: REVIEW-NOTES.md
     on_fail: write
     max_iterations: 3
+    on_exhausted: halt
 ```
+
+The stages above are the first and the last of the file.
 
 - A stage with `human_input` must declare `outputs`. Each answer is written to its file, and a later stage can read it.
   A `human_review` stage may declare one output, which holds your note.
 - Reject blocks a `human_review` stage with `REJECTED`, which halts the run. Add `on_fail` and the run goes back to the
-  stage it names, up to `max_iterations` passes, and asks again on each pass. `human_input` takes no loop keys.
+  stage it names, up to `max_iterations` passes, and asks again on each pass. `human_input` takes no loop keys and cannot sit inside a loop.
 - A gate takes only `name`, its kind key, `outcome`, `outputs` and, for `human_review`, the loop keys. A review's `on_exhausted` must be `halt`. A gate has no
   prompt and no agent.
 - `flow run` asks at the terminal, one question at a time, on standard error. An answer is one line of at most 2048

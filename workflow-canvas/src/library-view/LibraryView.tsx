@@ -203,7 +203,7 @@ function LibraryPreview({
       harness={workflow.harness}
       validate={validate}
       scheduler={scheduler}
-      stageFields={{ agent: document.stageFields.agent }}
+      stageFields={{ ...document.stageFields }}
       agents={agents}
       readOnlyNote={copyNoteOf(copyAction)}
     />

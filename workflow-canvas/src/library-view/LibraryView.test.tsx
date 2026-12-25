@@ -32,7 +32,7 @@ const PLANNED = {
   title: 'Design document creation',
   summary: 'Create a design document.',
   status: 'planned' as const,
-  waits: 'The workflow needs human gates.',
+  waits: 'The recipe needs multi-turn human input.',
 };
 const LIBRARY_DOCUMENT = {
   ...HELLO_DOCUMENT,
@@ -410,6 +410,62 @@ describe('LibraryView', () => {
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: `Open ${READY.title}` }),
     );
+  });
+
+  it('shows a gate of a ready entry with the rules the server gives its kind', async () => {
+    const text = `${HELLO_DOCUMENT.text}  - name: approve\n    human_review: Look at the draft.\n`;
+    const view = HELLO_DOCUMENT.view!;
+    const gated = {
+      ...LIBRARY_DOCUMENT,
+      text,
+      view: {
+        ...view,
+        stages: [
+          ...view.stages,
+          {
+            name: 'approve',
+            kind: 'human_review',
+            agent: '',
+            human_review: 'Look at the draft.',
+            range: { line: 9, end_line: 10 },
+          },
+        ],
+      },
+      stageFields: {
+        ...HELLO_DOCUMENT.stageFields,
+        human_review: [
+          { key: 'name', type: 'name' as const, required: true },
+          { key: 'human_review', type: 'text' as const, required: true },
+        ],
+      },
+    };
+    subject({
+      getLibrary: vi.fn(() => Promise.resolve(gated)),
+      validate: vi.fn(() =>
+        Promise.resolve({
+          errors: 0,
+          warnings: 0,
+          infos: 0,
+          view: gated.view,
+          diagnostics: [],
+        }),
+      ),
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: `Open ${READY.title}` }),
+    );
+    fireEvent.click(
+      (await screen.findByTestId('node-stage-approve')).parentElement!,
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Properties' }));
+    const properties = screen.getByRole('tabpanel', { name: 'Properties' });
+    expect(
+      (
+        within(properties).getByRole('textbox', {
+          name: 'human_review',
+        }) as HTMLTextAreaElement
+      ).value,
+    ).toBe('Look at the draft.');
   });
 
   it('validates the copy name, copies, and opens the editable result', async () => {

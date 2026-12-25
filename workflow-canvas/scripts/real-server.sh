@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # shellcheck shell=bash
 #
-# The setup that scripts/e2e-real.sh and scripts/dev-real.sh share: a temporary project with the sample workflow, and
+# The setup that scripts/e2e-real.sh and scripts/dev-real.sh share: a temporary project with the sample workflow and the gates workflow, and
 # the real server, `konductor flow view`, started on it with a stand-in `kiro-cli` first on the PATH, as
 # cli/konductor-rs/tests/flow_kiro_e2e.rs does. The stand-in waits two seconds and reports success, so a run shows a
 # stage that is `Running`. The harness is `kiro-cli`, which is what the stub reports too.
@@ -49,7 +49,7 @@ SCRIPT
   chmod +x "$work/fake-bin/kiro-cli"
   (cd "$work/project" && env HOME="$work/home" PATH="$work/fake-bin:$PATH" KONDUCTOR_CANVAS_DIR="$here/dist" \
     "$bin" flow trust hello --yes) >/dev/null
-  # The gates workflow of the end-to-end cases that run a person through a gate. A binary of an older version refuses the
+  # The gates workflow of the end-to-end cases that run a person through a gate. A binary that does not read the gate keys refuses the
   # file, so the workflow is trusted, and the cases are switched on, only when `flow check` takes it.
   cp "$here/e2e/real/gates.yml" "$work/project/.konductor/workflows/gates.yml"
   gates_ready=0
@@ -62,6 +62,19 @@ SCRIPT
     # The server refuses the file, so the Library of the project does not list a recipe that it will not open.
     rm -f "$work/project/.konductor/workflows/gates.yml"
   fi
+}
+
+# Says what to do when the gates workflow was not taken: the gate cases are left out, and a job that expects them
+# (WC_REQUIRE_GATES=1) fails here, with what `flow check` said, so a build that stopped reading the gate keys is an error and
+# not a silent gap. Returns 1 for that failure.
+require_gates() {
+  [ "$gates_ready" = 1 ] && return 0
+  if [ "${WC_REQUIRE_GATES:-}" = 1 ]; then
+    echo "scripts/e2e-real.sh: WC_REQUIRE_GATES is 1, but \`flow check gates\` did not take e2e/real/gates.yml" >&2
+    cat "$work/gates-check.log" >&2
+    return 1
+  fi
+  echo "scripts/e2e-real.sh: the gate cases are left out, because the server does not take e2e/real/gates.yml" >&2
 }
 
 # Starts `flow view` on the project and waits for the launch address it prints. The launch code works once and for

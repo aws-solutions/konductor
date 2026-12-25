@@ -20,8 +20,23 @@ import json
 # main commit once it merges.
 _SHOTS = (
     "https://raw.githubusercontent.com/aws-solutions/konductor/"
-    "e4f277a14cd1073542273a2af02ab765f0e99e4d/workflow-canvas/e2e/screenshots/"
+    "fba8584b5029dd7b20750bb846abf91cfa2290e6/workflow-canvas/e2e/screenshots/"
 )
+
+
+# The two pages sit between these markers in a bundle, so a later run swaps them in place. The edit that adds
+# them appends, and an append whose text changed would otherwise add a second copy of both pages.
+PAGES_BEGIN = "/* wf-pages-begin */\n"
+PAGES_END = "/* wf-pages-end */\n"
+
+
+def strip_pages(page):
+    """The bundle without the pages between the markers, so that the edit that adds them adds the current ones."""
+    start = page.find(PAGES_BEGIN)
+    if start < 0:
+        return page
+    end = page.index(PAGES_END, start) + len(PAGES_END)
+    return page[:start] + page[end:]
 
 
 def _img(name, alt):
@@ -51,7 +66,7 @@ _WORKFLOWS = _page(
         _sec("wf-words", "The words", "The words", h1="WORD", h2="WHAT IT IS", rows=[
             {"k": "Recipe", "v": "A YAML file that lists stages. The command line and the file paths call it a workflow."},
             {"k": "Stage", "v": "One step of a recipe. Each stage hands its prompt to one Konductor agent, in a fresh session."},
-            {"k": "Run", "v": "One start of a recipe, from its first stage to its end. Stages run one after the other. A blocked stage halts the run, unless a loop sends the run back."},
+            {"k": "Run", "v": "One start of a recipe, from its first stage, or the stage a resume starts at, to its end. Stages run one after the other. A blocked stage halts the run, unless a loop sends the run back."},
             {"k": "Goal and params", "v": "What you give a run when you start it. The goal says what the run should achieve. Params are the other values the recipe asks for."},
             {"k": "Trust", "v": "Your approval of a recipe before it runs. Konductor asks again when the recipe text changes."},
             {"k": "Library", "v": "The recipes that ship inside konductor. You name one as library/<name>."},
@@ -112,10 +127,11 @@ _WORKFLOWS = _page(
                  {"k": "human_review", "v": "A decision, approve or reject, and an optional note."},
                  {"k": "human_input", "v": "A typed answer for each file in its outputs, one question for each, in the order the file lists them. A stage takes up to 8."},
              ],
-             code="  - name: scope\n    human_input: Which part of the code should the README section cover?\n    outputs:\n      area: SCOPE.md\n  - name: approve\n    human_review: Read README.md. Approve it, or reject it and say what to fix.\n    outputs:\n      note: REVIEW-NOTES.md\n    on_fail: write\n    max_iterations: 3",
+             codeLang="YAML",
+             code="  - name: scope\n    human_input: Which part of the code should the README section cover?\n    outputs:\n      area: SCOPE.md\n  - name: approve\n    human_review: Read README.md. Approve it, or reject it and say what to fix.\n    outputs:\n      note: REVIEW-NOTES.md\n    on_fail: write\n    max_iterations: 3\n    on_exhausted: halt",
              bullets=["workflow-engine/examples/hello-gate.yml asks which part of the code to cover, has an agent write about it, and asks you to approve the result. The stages above are its first and last.",
                       "A stage with human_input must declare outputs. Each answer is written to its file, and a later stage can read it. A human_review stage may declare one output, which holds your note.",
-                      "Reject blocks a human_review stage with REJECTED, which halts the run. Add on_fail and the run goes back to the stage it names, up to max_iterations passes, and asks again on each pass. human_input takes no loop keys.",
+                      "Reject blocks a human_review stage with REJECTED, which halts the run. Add on_fail and the run goes back to the stage it names, up to max_iterations passes, and asks again on each pass. human_input takes no loop keys and cannot sit inside a loop.",
                       "A gate takes only name, its kind key, outcome, outputs and, for human_review, the loop keys. A review's on_exhausted must be halt. A gate has no prompt and no agent.",
                       "flow run asks at the terminal, one question at a time, on standard error. An answer is one line of at most 2048 characters. A run that flow view started takes its answers in the canvas, and there an answer can have several lines. With no terminal to ask at, flow run exits 64 and names the first gate.",
                       "A gate waits at most 60 minutes. After that its stage is blocked with TIMEOUT and the run halts. flow stop ends the wait at once, and ending input (Ctrl-D) at a question blocks the stage with NEEDS_PERSON.",
@@ -190,7 +206,7 @@ _CANVAS = _page(
                    _img("next-run-loop.png", "The passes of a loop in a run")]),
         _sec("cv-gate", "Add a gate", "Add a gate",
              paras=["In the components tray, drag Human review or Human input onto the drawing, or press Enter on one to add it at the end. To change the kind of a stage that is there, pick it and choose Agent, Human review or Human input in the side panel. The change asks first, and clears the keys that the new kind does not take. A gate has a box for the instruction the person reads, and a person mark on its card. A review has an optional note file. An input has a list of questions, each with a name and a file, up to 8.",
-                    "Human input is not offered for a stage that is in a loop or has one, because a repeat would ask the same questions again. Human gates on the Workflows page says what each kind does."],
+                    "Human input is turned off, with the reason, for a stage that is in a loop or has one, because a repeat would ask the same questions again. Human gates on the Workflows page says what each kind does."],
              imgs=[_img("next-design-gate-review.png", "A Human review stage in Design")]),
         _sec("cv-run", "Run a recipe", "Run a recipe",
              paras=["Press Run in the page header. A panel opens with a Goal box and a box for each param the recipe asks for. Defaults are filled in. Press Run in the panel to start."],
@@ -314,7 +330,11 @@ WORKFLOW_EDITS = [
     ("sec(): imgs",
      '    note: o.note || "", warn: o.warn || "" };\n}\nconst REF_PAGES = {\n',
      '    imgs: o.imgs || [], hasImgs: !!(o.imgs && o.imgs.length),\n'
-     '    note: o.note || "", warn: o.warn || "" };\n}\nconst REF_PAGES = {\n' + _WORKFLOWS + _CANVAS),
+     '    note: o.note || "", warn: o.warn || "" };\n}\nconst REF_PAGES = {\n'),
+    # shortcut: the pages are swapped through strip_pages, which sync-html-content.py runs before the edits.
+    ("workflow pages",
+     "const REF_PAGES = {\n",
+     "const REF_PAGES = {\n" + PAGES_BEGIN + _WORKFLOWS + _CANVAS + PAGES_END),
     ("ref page template: images",
      _REF_NOTE_IF,
      _IMG_BLOCK + _REF_NOTE_IF),
@@ -455,7 +475,7 @@ WORKFLOW_EDITS = [
      '        { k: "RFC 2119", v:'),
     ("glossary: Run",
      '        { k: "Runtime", v: "The program that executes',
-     '        { k: "Run", v: "One start of a recipe, from its first stage to its end. Its state is kept in .konductor/runs/<run-id>/." },\n'
+     '        { k: "Run", v: "One start of a recipe, from its first stage, or the stage a resume starts at, to its end. Its state is kept in .konductor/runs/<run-id>/." },\n'
      '        { k: "Runtime", v: "The program that executes'),
     ("glossary: Stage",
      '        { k: "STRIDE", v:',

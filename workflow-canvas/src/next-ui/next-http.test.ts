@@ -179,7 +179,7 @@ describe('createNextPorts, the library', () => {
     title: 'Design document creation',
     summary: 'Create a design document.',
     status: 'planned',
-    waits: 'The workflow needs human gates.',
+    waits: 'The recipe needs multi-turn human input.',
   };
 
   const detailDocument = {
@@ -1800,6 +1800,34 @@ describe('createNextPorts, the check of a text', () => {
     expect(checked.view?.stages[0]?.done_when).toEqual(['draft-exists']);
     expect(checked.view?.stages[0]?.surprise).toBe(7);
     expect(checked.view?.stages).toHaveLength(1);
+  });
+
+  it('reads a gate with its instruction, and one whose file has no instruction key, as parse.ts does', async () => {
+    const gate = {
+      name: 'approve',
+      kind: 'human_review',
+      agent: '',
+      range: { line: 9, end_line: 10 },
+    };
+    const view = {
+      ...answer.view,
+      stages: [
+        stage,
+        { ...gate, human_review: 'Look at it.' },
+        { ...gate, name: 'again' },
+      ],
+    };
+    const { fetchFn } = serverOf({ body: { view, diagnostics: [] } });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const checked = await ports.validate(
+      { text: '' },
+      new AbortController().signal,
+    );
+
+    expect(checked.view?.stages[1]?.human_review).toBe('Look at it.');
+    expect(checked.view?.stages[2]?.name).toBe('again');
+    expect(checked.view?.stages[2]).not.toHaveProperty('human_review');
   });
 
   it('reads an outcome of 300 characters outside the first plane', async () => {

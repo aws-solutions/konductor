@@ -293,6 +293,18 @@ describe('a gate that waits', () => {
     expect(run.stages['write']).not.toHaveProperty('wait_ends_at');
     expect(run.stages['approve']).toMatchObject({ status: 'waiting' });
   });
+
+  it('is not halted for a resume, and a resume reads it as the active run', async () => {
+    const halted = await waiting(stub());
+    await answer(stub(), halted, 'approve', { decision: 'reject' });
+    const runId = await waiting(stub());
+    const own = await stub().client.post(`/api/runs/${runId}/resume`, {});
+    expectError(own, 409, 'cannot_resume');
+    expect(own.body).toMatchObject({ reason: 'not_halted' });
+    const other = await stub().client.post(`/api/runs/${halted}/resume`, {});
+    expectError(other, 409, 'already_running');
+    expect(other.body).toMatchObject({ run_id: runId });
+  });
 });
 
 describe('the answer route', () => {
@@ -654,7 +666,7 @@ describe('a gate that a resume keeps', () => {
   });
 });
 
-describe('GET /api/workflow of a stub that reads slice 5', () => {
+describe('GET /api/workflow of the stub', () => {
   const stub = useStub(options(REVIEW));
 
   it('reports the keys of both gate kinds, which a build below slice 5 leaves out', async () => {

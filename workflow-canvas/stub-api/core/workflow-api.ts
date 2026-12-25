@@ -888,12 +888,25 @@ export class WorkflowApi {
           }),
     };
     if (blocks) {
+      const at = Math.min(blocks.stage, view.stages.length - 1);
+      if (view.stages[at]?.on_fail !== undefined) {
+        throw new Error('`blocks` may not name a loop tail; use `loopFails`.');
+      }
       return {
         block: { at: blocks.stage, reason: blocks.reason },
         checks,
         outputs,
         ...typedInput,
       };
+    }
+    // An output left unwritten on a tail repeats on the real server, as `blocks` would.
+    const tail = view.stages.find(
+      (stage) => stage.name === unwrittenOutput?.stage,
+    )?.on_fail;
+    if (tail !== undefined && declares(view, unwrittenOutput)) {
+      throw new Error(
+        '`unwrittenOutput` may not name a loop tail; use `loopFails`.',
+      );
     }
     return declares(view, unwrittenOutput)
       ? { unwritten: unwrittenOutput, checks, outputs, ...typedInput }

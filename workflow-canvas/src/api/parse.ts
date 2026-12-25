@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ApiError } from './api';
-import { isGate } from './types';
+import { isGate, withInstruction } from './types';
 import type {
   CheckResult,
   DiagnosticView,
@@ -131,7 +131,7 @@ function parseStage(value: unknown): StageView {
           ? ''
           : fail()
         : stringOf(stage.agent),
-    ...(instruction === undefined ? {} : { [kind]: instruction }),
+    ...(gate ? withInstruction(kind, instruction) : {}),
     ...(outcome === undefined ? {} : { outcome }),
     ...(prompt === undefined ? {} : { prompt }),
     ...(promptFile === undefined ? {} : { prompt_file: promptFile }),
