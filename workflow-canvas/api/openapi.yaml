@@ -3643,7 +3643,7 @@ paths:
         The checks come in this order: the body (400 `bad_request`, then 400
         `input_command`), the run (404 `not_found`, for a malformed id as
         well), the stage (404 `not_found`), the state of the run (409
-        `not_running`), the server that started the run (403
+        `not_running`, for a `waiting` run too), the server that started the run (403
         `not_this_server`), then the stage itself (409 `not_running`,
         `input_off`, `stage_ending` or `input_limit`).
       tags: [Run]

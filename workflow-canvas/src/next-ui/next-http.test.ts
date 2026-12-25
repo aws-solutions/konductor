@@ -1802,6 +1802,34 @@ describe('createNextPorts, the check of a text', () => {
     expect(checked.view?.stages).toHaveLength(1);
   });
 
+  it('reads a gate with its instruction, and one whose file has no instruction key, as parse.ts does', async () => {
+    const gate = {
+      name: 'approve',
+      kind: 'human_review',
+      agent: '',
+      range: { line: 9, end_line: 10 },
+    };
+    const view = {
+      ...answer.view,
+      stages: [
+        stage,
+        { ...gate, human_review: 'Look at it.' },
+        { ...gate, name: 'again' },
+      ],
+    };
+    const { fetchFn } = serverOf({ body: { view, diagnostics: [] } });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const checked = await ports.validate(
+      { text: '' },
+      new AbortController().signal,
+    );
+
+    expect(checked.view?.stages[1]?.human_review).toBe('Look at it.');
+    expect(checked.view?.stages[2]?.name).toBe('again');
+    expect(checked.view?.stages[2]).not.toHaveProperty('human_review');
+  });
+
   it('reads an outcome of 300 characters outside the first plane', async () => {
     // The contract counts characters, which are code points: these take two
     // units each in a JavaScript string, and the reply is within the limit.

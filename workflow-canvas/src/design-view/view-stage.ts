@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { withInstruction } from '../api/types';
 import type { DraftStage } from '../designer/core/draft';
 import type { CheckView, CheckViewStage } from '../designer-view/yaml-draft';
 import type { MarkedStage } from '../designer-view/YamlPane';
@@ -16,6 +17,11 @@ export const SAVABLE_KEYS: readonly string[] = [
   'human_review',
   'human_input',
 ];
+
+/** Why a gate whose file has no text under its key cannot take an instruction typed here. */
+export function bareInstructionNote(key: string): string {
+  return `The file has no text under \`${key}\`, so the editor cannot write one in place. Add it in the YAML.`;
+}
 
 /** The keys that the server works out, which are not keys of the file. */
 const DERIVED_KEYS: ReadonlySet<string> = new Set(['kind', 'range']);
@@ -170,7 +176,7 @@ export function fieldValuesOf(
     // The instruction of a gate is under the key that names its kind, as the draft holds it.
     ...(draft.kind === undefined
       ? {}
-      : { [draft.kind]: draft.instruction ?? '' }),
+      : withInstruction(draft.kind, draft.instruction)),
     ...(promptRead && draft.prompt !== '' ? { prompt: draft.prompt } : {}),
   };
 }

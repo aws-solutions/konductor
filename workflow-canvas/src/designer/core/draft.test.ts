@@ -457,6 +457,20 @@ describe('a gate in a draft', () => {
     expect(setNotePath(bare, 's1', '')).toBe(bare);
   });
 
+  it('leaves the note path of a review that lists a second output, which the check refuses, as it is', () => {
+    const two = draftOf([
+      {
+        name: 'approve',
+        agent: '',
+        kind: 'human_review',
+        human_review: 'x',
+        outputs: { note: 'NOTE.md', extra: 'EXTRA.md' },
+      },
+    ]);
+    expect(setNotePath(two, 's1', '')).toBe(two);
+    expect(setNotePath(two, 's1', 'OTHER.md')).toBe(two);
+  });
+
   it('writes a path typed again under the name the file had before the path was emptied', () => {
     const named = draftOf([
       {

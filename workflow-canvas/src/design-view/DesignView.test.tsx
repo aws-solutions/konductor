@@ -11,7 +11,9 @@ import type { StageFieldRule } from '../designer-view/field-rules';
 import type { CheckAnswer, ValidateRequest } from '../designer-view/yaml-draft';
 import { useEditor, type Editor } from '../designer/use-editor';
 import {
+  dataLinkStructureBlocker,
   MAX_STAGES,
+  openDocument,
   RAW_EDIT_REASON,
   READ_ONLY_REASON,
   textOf,
@@ -37,7 +39,9 @@ import {
 } from '../test-support/fixtures';
 import { BLANK_OUTCOME } from '../designer/core/outcome-text';
 import { NO_OUTCOME } from '../graph';
+import { DATA_IN_HINT } from '../canvas/port-hints';
 import { DesignView, type StageFieldsByKind } from './DesignView';
+import { bareInstructionNote } from './view-stage';
 import { FINDINGS_PER_PAGE, FINDINGS_SHOWN_MOST } from './findings';
 
 const settle = () => act(async () => {});
@@ -258,12 +262,12 @@ function stagesOf(text: string) {
     return [
       {
         name,
-        kind:
-          review !== undefined
-            ? 'human_review'
-            : input !== undefined
-              ? 'human_input'
-              : 'agent',
+        // A gate key with no value still names the kind, and gives no instruction.
+        kind: body.some((one) => /^ {4}human_review:/.test(one))
+          ? 'human_review'
+          : body.some((one) => /^ {4}human_input:/.test(one))
+            ? 'human_input'
+            : 'agent',
         agent: keyed('agent') ?? '',
         ...(review === undefined ? {} : { human_review: review }),
         ...(input === undefined ? {} : { human_input: input }),
@@ -3940,6 +3944,35 @@ describe('DesignView, gates in the file', () => {
     );
   });
 
+  it('shows the instruction of a gate whose file has none as read-only, with why', async () => {
+    const bare: WorkflowDocument = {
+      ...GATES,
+      text: GATES_TEXT.replace(
+        'human_review: Look at the draft.',
+        'human_review:',
+      ),
+      view: {
+        ...GATES.view!,
+        stages: GATES.view!.stages.map((stage) =>
+          stage.name === 'approve'
+            ? { ...stage, human_review: undefined }
+            : stage,
+        ),
+      },
+    };
+    drawn({ document: bare, stageFields: GATE_FIELDS });
+    await settle();
+    await pick('approve');
+
+    const properties = panelOf('Properties');
+    expect(
+      within(properties).queryByRole('textbox', { name: 'human_review' }),
+    ).toBeNull();
+    expect(properties.textContent).toContain(
+      bareInstructionNote('human_review'),
+    );
+  });
+
   it('shows a review its note path, and takes it out when it is emptied', async () => {
     const { scheduler, editorOf } = drawn({
       document: GATES,
@@ -4054,6 +4087,29 @@ describe('DesignView, gates in the file', () => {
 
     expect(instruction('human_review').value).toBe(markup);
     expect(document.querySelector('img[src="x"]')).toBeNull();
+  });
+
+  it('offers no data link into a gate, which has no prompt to read it', async () => {
+    drawn({ document: GATES, stageFields: GATE_FIELDS });
+    await settle();
+    expect(
+      card('approve').querySelector(`[title="${DATA_IN_HINT}"]`),
+    ).toBeNull();
+    expect(
+      card('draft').querySelector(`[title="${DATA_IN_HINT}"]`),
+    ).not.toBeNull();
+    await pick('draft');
+
+    expect(
+      within(panelOf('Properties')).queryByRole('button', {
+        name: /Link output to/,
+      }),
+    ).toBeNull();
+    const state = openDocument(GATES)!;
+    const [draft, approve] = state.draft.stages;
+    expect(dataLinkStructureBlocker(state, draft!.id, approve!.id, true)).toBe(
+      'A gate has no prompt, so it cannot take a data link.',
+    );
   });
 });
 
