@@ -85,8 +85,11 @@ test.afterAll(async ({ browser, playwright }) => {
   await stopLiveRuns(request);
   await request.dispose();
   const page = await browser.newPage();
-  await openRecipe(page, rootBefore, 'gates');
-  await page.close();
+  try {
+    await openRecipe(page, rootBefore, 'gates');
+  } finally {
+    await page.close();
+  }
 });
 
 test('approves a review with a note, writes the note, and goes on to the input', async ({
