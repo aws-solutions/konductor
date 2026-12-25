@@ -69,7 +69,7 @@ Claude native files. Those exports are slice 14.
 | 7a6  | The refusals on the real server                                                    | Read the 422 `not_available` of `startRun` on a file with a `uses` stage                                | 7a                                   |
 | 7a7  | The worst case                                                                     | Run `flow check` on a file whose used workflows make the worst case 101                                 | 7a5                                  |
 | 7a8  | The reach of gates                                                                 | Run `flow check` on a loop over a `uses` stage that reaches a `human_input` stage                       | 7a7                                  |
-| 7b   | The stub build and the rest of the first contract version                          | Read the `with` key rows and the four `USES_` codes in the contract                                     | 7a8                                  |
+| 7b   | The stub build and the rest of the first contract version                          | Read the four `USES_` codes and the amended diagnostic rows in the contract                             | 7a8                                  |
 | 7b2  | The stub validator                                                                 | See the stub and the engine agree on the one-file cases of 7a and 7a1                                   | 7b, 7a1, 7a6                         |
 | 7b4  | The stub resolver and its codes                                                    | See the stub and the engine agree on the folder cases of 7a3, 7a4 and 7a13                              | 7b2                                  |
 | 7b3  | The stub reads the used workflow                                                   | See the stub corpus test and the engine agree on the cases of 7a5, 7a7 and 7a8                          | 7b4                                  |
@@ -1683,7 +1683,7 @@ the release-binary test asserts slice 4 until 5n.
 ## Slice 7: Reuse
 
 A stage can run another workflow as a child run. The rules are in the [spec](workflows-spec.md#reuse-slice-7). The
-slice has forty-nine steps, each its own pull request. The steps before 7k leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
+slice has forty-nine steps, each its own pull request. The steps before 7k leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 once slice 6 has shipped), so `uses`
 and `with` report as the spec's [Keys](workflows-spec.md#keys) rule says until 7k raises the constant in the engine
 (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine key
 and the canvas control reach a user in the same tagged release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
@@ -1693,7 +1693,7 @@ only, and 7a leaves it so. If slice 6 ships while the steps before 7k are open, 
 of `preview-slice-7` and `STUB_BUILD` 7 and from the tests that assert them. The stub has no build setting: its build is the constant `BUILD_SLICE` in
 `workflow-canvas/stub-api/core/keys.ts`. 7b adds the setting `STUB_BUILD`, which the stub's test harness, `stub-api/main.ts` and `stub-api/web-servers.ts`
 read, for the stub demos, Playwright and the screenshots. Tests, demos and CI jobs of the steps before 7k
-build with the feature, and the release-binary test asserts the released slice (5, or 6 if slice 6 ships first) until 7k.
+build with the feature, and the release-binary test asserts the released slice (5, or 6 once slice 6 has shipped) until 7k.
 
 **Step size.** Each step changes the behavior of one layer: the engine (the core crate, the adapters crate outside `src/canvas/` and `tests/canvas/`, and
 the `flow` commands), the server (`workflow-engine/adapters/src/canvas/` and `workflow-engine/adapters/tests/canvas/`), the stub and the contract, the canvas page, or the docs. A CI file belongs to the layer whose build it runs, and a
@@ -1852,10 +1852,10 @@ for `stage_fields` and through examples that gain a field only at the step that 
 map), as in slice 5; a route that no step refuses answers without the field until its in-full step. A
 refusal is 422 `not_available` with the message of 7a. A `uses` run is a run whose workflow file holds a `uses`
 stage when the route is asked. `Stub reaches it` is the first step at which the stub can be
-asked the route for a `uses` run: it reads a `uses` file from 7b2 and holds child runs from 7g5. The stub serves a
+asked the route for a `uses` file or a `uses` run: it reads a `uses` file from 7b2 and holds child runs from 7g5. The stub serves a
 route before the real server, because its steps come first, and it refuses the route from the step that reaches it
-until the step that serves it, except `getWorkflow`, which no step refuses, so the stub answers a route for a `uses` run only from the step at which it can run
-one. A child run's id is never resumed. The engine refuses a resume of a child run's id from 7f, which 7e9 needs, so no
+until the step that serves it, so the stub answers a route for a `uses` run only from the step at which it can run
+one. `getWorkflow` is the exception: no step refuses it. A child run's id is never resumed. The engine refuses a resume of a child run's id from 7f, which 7e9 needs, so no
 user can start a child run before that refusal exists. Its row below means, on both servers: 422 `not_available`
 until the lift, then 409 `cannot_resume` with reason `child_run`, from 7h3 on the real server and 7g6 in the stub. `getRun` of a child run
 only reads it, and `listRuns` leaves child runs out from 7g5 in the stub and 7h2 on the real server.
@@ -1977,7 +1977,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 | Step | Layer          | Rule group                                                                                    | Size: files / code / tests / mechanical |
 | ---- | -------------- | --------------------------------------------------------------------------------------------- | -------------------------- |
-| 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal                                                                      | 55 / 200 / 600 / 24        |
+| 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the preview build, the prompt listing, `flow show`, the view, the `flow run` refusal and the runner guard                              | 55 / 200 / 600 / 24        |
 | 7a12 | engine         | Reuse keys, one file: the ambiguity check of a `uses` stage, its share of the trust hash (no agent, no file), and its trust summary and question                                                      | 4 / 50 / 100 / 0           |
 | 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 62 / 150 / 700 / 24        |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 35 / 200 / 200 / 70        |
@@ -1994,7 +1994,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7b3  | stub           | The rules of 7a5, 7a7 and 7a8, in the stub                                                       | 3 / 100 / 100 / 0          |
 | 7c   | engine         | State of a child run: the state of a run and of a `uses` stage, `child_run` on events         | 25 / 100 / 100 / 70        |
 | 7c2  | engine         | State of a child run: the lock, the folders kept                                              | 4 / 100 / 100 / 0          |
-| 7d   | engine         | Resume, verify and trust with reuse: the trust hash                                           | 4 / 100 / 200 / 0          |
+| 7d   | engine         | Resume, verify and trust with reuse: the reach and the trust hash                             | 4 / 100 / 200 / 0          |
 | 7d2  | engine         | Resume, verify and trust with reuse: the summary and confirmation                             | 4 / 150 / 250 / 0          |
 | 7d3  | engine         | What a used workflow does: refusals at the start                                              | 3 / 100 / 100 / 0          |
 | 7e   | engine         | What a used workflow does: starting a child run                                               | 5 / 200 / 200 / 0          |
@@ -2017,12 +2017,12 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7h   | server         | Reuse canvas: the contract list, the workflow routes and the `trusted` flag, served by the real server | 13 / 100 / 200 / 0         |
 | 7h2  | server         | Reuse canvas: the contract list, the read side of child runs, served by the real server          | 3 / 100 / 100 / 0          |
 | 7h3  | server         | Reuse canvas: the contract list, `startRun` and `resumeRun`, real server                      | 2 / 50 / 150 / 0           |
-| 7h4  | server         | Reuse canvas: the contract list, actions by a child run's id, real server                     | 3 / 100 / 150 / 0          |
+| 7h4  | server         | Reuse canvas: the contract list, actions by a child run's id and the server that started a child run, real server | 3 / 100 / 150 / 0          |
 | 7i   | canvas         | Reuse canvas: the page reads a `uses` view, the `used` map and `scope`                        | 3 / 150 / 150 / 0          |
 | 7i2  | canvas         | Reuse canvas: the Workflow stage, its picker, the kind change and the graph node              | 6 / 200 / 200 / 0          |
 | 7i3  | canvas         | Reuse canvas: the `with` rows and the picker's details of the picked workflow                 | 3 / 100 / 150 / 0          |
-| 7i4  | canvas         | Reuse canvas: the loop choices and the graph                                                  | 4 / 150 / 200 / 0          |
-| 7j   | canvas         | Reuse canvas: the Execution tab, the link                                                     | 8 / 200 / 250 / 0          |
+| 7i4  | canvas         | Reuse canvas: the loop choices, the graph node and Open                                       | 4 / 150 / 200 / 0          |
+| 7j   | canvas         | Reuse canvas: the Execution tab, the link, the parent line, the waiting text and no Resume    | 8 / 200 / 250 / 0          |
 | 7j2  | canvas         | Reuse canvas: the Execution tab, the end sentences                                            | 3 / 50 / 200 / 0           |
 | 7k   | every layer    | The release: the build slice, the resolver at every Rust caller, the feature and the filters removed, the contract patch, the Library rows and the CHANGELOG line | 80 / 200 / 200 / 75        |
 | 7k2  | docs           | The release: the user guide with its example pair, fake script and run test, `docs/guides/your-first-workflow.md`, the canvas guide and `cli/README.md` | 21 / 150 / 50 / 0          |
@@ -2228,11 +2228,11 @@ The rule-group table gives the rule group of each step, in the subsections of
   in 7b2, 7b4 and 7b3. `workflow-canvas/README.md` gets the `STUB_BUILD=7` paragraph and the `preview-slice-7` line for
   the `WC_SERVER_BIN` suite.
   `workflow-canvas/stub-api/core/keys.test.ts` asserts the skip list `3b` at the stub's released build and `3b`, 6 at
-  `STUB_BUILD` 7, or `3b` alone at 7 if slice 6 ships first.
+  `STUB_BUILD` 7, or `3b` alone at 7 once slice 6 has shipped.
 - **Needs:** 7a8.
 - **Tests:** the drift test, `npm run api:lint` with a schema case for the amended `LOOP_TOO_LONG` row, the
   `openapi.test.ts` cases for the version paragraph and for each key listed once, and `keys.test.ts`.
-- **Demo:** the contract lists the `with` key rows and the four `USES_` codes, and the stub at `STUB_BUILD` 7 skips `3b`, and 6 when slice 6 has not shipped.
+- **Demo:** the contract lists the four `USES_` codes and the amended diagnostic rows, and the stub at `STUB_BUILD` 7 skips `3b`, and 6 when slice 6 has not shipped.
 
 ### 7b2: The stub validator
 
@@ -2633,7 +2633,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Needs:** 7a6, 7d, 7g4, 7g7.
 - **Tests:** the test files that Adds names (`harness.ts`, `openapi.test.ts`, `real-server-skips.ts`, `validate.test.ts`, `workflow.rs` and `workflow.test.ts`); the lifts of
   [Run guards](#slice-7-reuse) that name 7h; the `uses` entry of `stage_fields` served by the stub and the real server and equal to the contract
-  example at build 7, and absent at the released build (5, or 6 if slice 6 ships first); the workflow-route cases of
+  example at build 7, and absent at the released build (5, or 6 once slice 6 has shipped); the workflow-route cases of
   7g4 and 7g7 against the real server, with their skips removed; the `used` entries of `uses: a/b` and of a stage
   with `USES_TARGET_INVALID`, as the [`used` map](workflows-spec.md#reuse-canvas) gives them, and one with each field for a used workflow that holds a gate at depth 3 (`asks_input` and `asks_review` true,
   `params` without `goal`); `scope` on a project root, a user root and a root with no file; `checkWorkflow` of an unsaved text, where a
@@ -3150,7 +3150,8 @@ Each stub gives Adds, Needs and Demo. A full section is written when the slice i
 
 A step is done when all of these hold:
 
-- The subset table is raised: the build slice constant moves, and the one-slice-per-key test passes.
+- At a slice's release step (4f, 5n, 7k) the build slice constant moves; at every step the one-slice-per-key test
+  passes.
 - Tests pass: unit, functional with the fake harness and, for canvas changes, Playwright.
 - The canvas shows nothing the engine does not honor.
 - The demo works with the fake harness, and once by hand on each real harness the step adds.
