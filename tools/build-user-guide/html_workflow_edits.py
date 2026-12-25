@@ -20,7 +20,7 @@ import json
 # main commit once it merges.
 _SHOTS = (
     "https://raw.githubusercontent.com/aws-solutions/konductor/"
-    "049ba131fc38363a75bb4a0915a916c08ffefa2a/workflow-canvas/e2e/screenshots/"
+    "930531cfa8b9c7c4870d1dd4ad3aee389c5e22fa/workflow-canvas/e2e/screenshots/"
 )
 
 
