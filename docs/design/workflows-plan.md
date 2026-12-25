@@ -1702,21 +1702,23 @@ these exceptions is split (size rule 6).
 
 1. **Lines.** A size counts changed lines, added plus removed. A changed mechanical line counts once, not as an add and
    a remove.
-2. **Columns.** The table below gives, for each step, the files touched and three counts of lines. Code is every
-   changed line that is not a test line or a mechanical line, CI, Cargo, CHANGELOG and doc lines included. Tests are the
+2. **Columns.** The rule-group table below gives, for each step, the files touched and three counts of lines. A line is not
+   code when it is a test line or a mechanical line; code is every other changed line, CI, Cargo, CHANGELOG and doc
+   lines included. Tests are the
    lines of test files (under `tests/`, `*.test.ts` and `*.test.tsx`, `test-support/` and `e2e/`), of a test module in
    a source file, and of fixtures, golden files and corpus cases. Mechanical lines are one-line additions or changes
    that a changed type or signature forces in files the step does not otherwise change, in code or test files alike,
    such as a field set to its default in each struct literal or an argument passed at each call of a function. A
    mechanical line is not also counted as a test line.
-3. **Rule group.** A step's rule group is the text before the colon in its row of the table, or the whole cell when it
+3. **Rule group.** A step's rule group is the text before the colon in its row of the rule-group table, or the whole cell when it
    has no colon. A stub step that holds the rules of named engine steps holds each of their rule groups, so it holds one only
    when those steps share one. A step holds
    one rule group.
 4. **Limits.** A step has at most 400 lines of code, and at most 1000 lines of code, tests and mechanical lines
    together.
 5. **Corpus steps.** The corpus cases of a rule go in the step of the rule, or in the first step after it that makes
-   them checkable. A step that takes the cases of an earlier step counts them in its own sizes. When the cases would
+   them checkable. A step that adds the cases of an earlier step's rules counts them in its own sizes; a step
+   that runs cases another step added counts only its reader and skip lines. When the cases would
    put the step over a limit of rule 4, all of them go into a corpus step of their own, except a case that a test of
    the step needs, such as the every-code test's case for a code the step adds, which stays in the step. The corpus
    step comes after that step and holds only those cases and the corpus reader lines that
@@ -1726,11 +1728,11 @@ these exceptions is split (size rule 6).
 6. **Other splits.** A step that holds more than one rule group, changes more than one layer outside the exceptions of
    Step size, or is over a limit of rule 4 that rule 5 does not
    bring under it, is split into steps that each add part of its rules, with their own tests.
-7. **Estimates and findings.** Each estimate in the table is a guess written before the code exists. The step's own
+7. **Estimates and findings.** Each estimate in the rule-group table is a guess written before the code exists. The step's own
    pull request measures its real size before its review, and a measured size that breaks rule 3 or 4 splits the step
    then, by rules 5 and 6. So a finding that an estimate may be off is answered by this rule, unless the estimate is
    wrong on its face, for example when it leaves out a file that the step's text names. Rule 5 is applied to the
-   estimates, so a corpus step that the table lists stays a step of its own whatever the measured sizes.
+   estimates, so a corpus step that the rule-group table lists stays a step of its own whatever the measured sizes.
 
 **Resolver callers.** This paragraph is the one place that says who passes a resolver to `check_text`; the steps name
 it and do not restate it. From 7a2 the resolver is an argument of `check_text`, and a caller that passes none gets the
@@ -1758,7 +1760,8 @@ step; the steps name it and do not restate it. A skipped case names the step tha
 | 7b4       | run                 | run                       | skipped (7b3)             |
 | 7b3       | run                 | run                       | run                       |
 
-The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reuse-slice-7):
+The rule-group table gives the rule group of each step, in the subsections of
+[Reuse](workflows-spec.md#reuse-slice-7), and its estimated size:
 
 | Step | Layer          | Rule group                                                                                    | Size: files / code / tests / mechanical |
 | ---- | -------------- | --------------------------------------------------------------------------------------------- | -------------------------- |
@@ -2065,7 +2068,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   case as the Resolver callers paragraph says. As a guard until 7g6, the stub's
   `startRun` answers 422 `not_available` for a `uses` file at `STUB_BUILD` 7, as the real server does until 7h3.
   Its size is the stub ports of the kind, keys, `with` and loop rules of 7a and 7a1 in `validator.ts` and `model.ts`,
-  the `startRun` guard, and their validator and corpus test cases.
+  the `startRun` guard, their validator test cases, and the corpus test's reader and skip lines.
 - **Needs:** 7b, 7a11.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders for the rules of 7a and
   7a1, and the 422 `not_available` of the stub's `startRun` on a `uses` file.
@@ -2079,7 +2082,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `library/` folders, with a test-only Library from `library/`, finds `root.yml` as the project workflow `root`, and
   compares with `<case>/root.json`.
   Its size is the stub resolver over three stores, the target codes, cycles and depth of 7a3 and 7a4, the folder-case
-  loader of the stub corpus test, and their test cases.
+  loader of the stub corpus test, their validator test cases, and the corpus test's reader and skip lines.
 - **Needs:** 7b2.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders for the rules of 7a2, 7a3
   and 7a4, with a folder case whose cycle goes back to `root.yml`, which is `USES_CYCLE` in the stub loader too.
