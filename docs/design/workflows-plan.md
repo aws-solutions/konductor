@@ -353,7 +353,8 @@ it. A key belongs to a lettered step when the slice's keys arrive in more than o
 
 A step that is cut again takes a number after its letter, so 1f is 1f-1, 1f-2 and 1f-3. In slice 7 a step split from
 another takes the next number above the highest its own letter has given, so no number is given twice and the ids of
-open pull requests stay stable: a split from a 7a step is 7a14, and from a 7b step 7b5.
+open pull requests stay stable: a split from a 7a step is 7a14, and from a 7b step 7b5. The three 7a numbers between
+7a8 and 7a12 belong to no step and are not given again.
 
 Slice 1 is cut into nine steps, an optional tenth, 1f-3, that the first release does not need, a second part of 1g,
 1g-2, that adds the later contract operations and fields (D47) and that the first release needs, 1h, the run
@@ -388,8 +389,8 @@ later parts are not in the first release. Slice 14 is cut into 14a Kiro, 14b Cla
 - **A release is a merge to main** that passes CI. A tagged release is a Konductor version with a git tag (`vX.Y.Z`). A
   merge of a step to main is a release but not a tagged one. A change of the contract version does not tag a
   release. The first step that adds a command a user can run (1c) adds a
-  `CHANGELOG.md` entry. Docs and an example file ship in the same change as the feature, except the guides of slice 7,
-  which 7k2 holds.
+  `CHANGELOG.md` entry. Docs and an example file ship in the same change as the feature, except the guides and example files of
+  slice 7, which 7k2 holds.
 
 ## How slice 1 ships
 
@@ -1745,8 +1746,8 @@ slice that docs and an example file ship in the same change as the feature.
      one.
    - **Spec rules.** A rule of a [Reuse](workflows-spec.md#reuse-slice-7) subsection belongs to the group that names
      that subsection; a rule that more than one subsection states belongs to the group of the step whose rule-group
-     cell names it. The run-time parts of Reuse keys (the `outcome` not passed to the child, and the outputs and
-     `done_when` checks after the child passes) belong to What a used workflow does. [Why reuse takes this
+     cell names it. The run-time parts of Reuse keys (the `outcome` not passed to the child, the passing of the child's
+     params and `with` values into the child run, and the outputs and `done_when` checks after the child passes) belong to What a used workflow does. [Why reuse takes this
      shape](workflows-spec.md#why-reuse-takes-this-shape) gives reasons and holds no rule of any group. The three
      groups of Reuse keys split its bullets so:
 
@@ -1820,7 +1821,7 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
   finds nothing to read, because no shipped text holds a `uses` stage in slice 7.
 - Each caller that passes one resolves from the place of the text it checks, in the engine and the stub: the shipped place for the
   Library get route, a Library run of `startRun` and the engine's shipped-store probes, the destination for Library copy and
-  `createWorkflow` (the stub's Library copy checks the copy again at its destination, from 7g4), and the root's place (the place rule of `checkWorkflow`) for the rest. `startRun` and `resumeRun` go through the stub's
+  `createWorkflow` (the stub's Library copy checks only the shipped text, from the shipped place), and the root's place (the place rule of `checkWorkflow`) for the rest. `startRun` and `resumeRun` go through the stub's
   `check`, so 7g4 wires them; their refusals are in Run guards.
 - A test passes one when it tests the reach. Until 7k, the corpus loaders of both the engine and the stub pass none
   for a one-file case and one over the case's place folders for a folder case, so a one-file case keeps the answer it
@@ -1843,10 +1844,11 @@ steps name it and do not restate it. `Stub in full` and `Server in full` are the
 route with every field the contract gives it on each answer it does not refuse; for a route that side still refuses,
 it is the step that adds the last field of the answer the lift opens, or the lift step itself when that answer has
 no field of this slice, as for the run routes. A refusal lifts no earlier than that step; `none` means the route is
-not refused. The contract adds a field first and each side serves it from its own step, and in between the contract
+not refused. The served-fields rule: the contract adds a field first and each side serves it from its own step, and
+in between the contract
 tests compare only the served fields, through the `servedFields` filter that 7g adds and the filter it adds to `contract_stage_fields`
 for `stage_fields` and through examples that gain a field only at the step that serves it on both sides (7h for the `used`
-map), as in slice 5 (the served-fields rule); a route that no step refuses answers without the field until its in-full step. A
+map), as in slice 5; a route that no step refuses answers without the field until its in-full step. A
 refusal is 422 `not_available` with the message of 7a. A `uses` run is a run whose workflow file holds a `uses`
 stage when the route is asked. `Stub reaches it` is the first step at which the stub can be
 asked the route for a `uses` run: it reads a `uses` file from 7b2 and holds child runs from 7g5. The stub serves a
@@ -2767,7 +2769,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7j2: What a `uses` stage says when it ends
 
-- **Adds:** one plain sentence for `CHILD_FAILED`, and the `detail` in place of the agent sentence for any other
+- **Adds:** one plain sentence and the `detail` for `CHILD_FAILED`, and the `detail` in place of the agent sentence for any other
   reason, or one plain sentence when there is no `detail`.
 - **Needs:** 7j.
 - **Tests:** Playwright against the real server and the stand-in `kiro-cli`, on `e2e/real/reuse.yml`: a child that
