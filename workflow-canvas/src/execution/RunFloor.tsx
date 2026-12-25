@@ -210,13 +210,19 @@ export function RunFloor({
   const waitingPass =
     run?.stages.find((stage) => stage.name === waitingStage)?.iteration ?? 1;
   // Once the form has spoken it is right: a stage that the run read gave as unknown may be a gate it can check after all.
-  const heldSend =
-    gateHeld[`${runId ?? ''}:${waitingStage ?? ''}:${waitingPass}`]?.send.kind;
+  // The form has spoken when it says so itself (`unverified`), or when its read gave the gate, which leaves an idle state
+  // with nothing typed. Typing alone is not that: a later run read that gives the stage as unknown is the newer word.
+  const held = gateHeld[`${runId ?? ''}:${waitingStage ?? ''}:${waitingPass}`];
+  const runSaysUnknown =
+    run?.stages.find((stage) => stage.name === waitingStage)?.kind ===
+    UNVERIFIED_KIND;
+  const formReadTheGate =
+    held !== undefined &&
+    held.send.kind === 'idle' &&
+    held.note === '' &&
+    Object.keys(held.answers).length === 0;
   const unverified =
-    heldSend === undefined
-      ? run?.stages.find((stage) => stage.name === waitingStage)?.kind ===
-        UNVERIFIED_KIND
-      : heldSend === 'unverified';
+    held?.send.kind === 'unverified' || (runSaysUnknown && !formReadTheGate);
   const asked = useMemo(
     () =>
       waitingStage === undefined
