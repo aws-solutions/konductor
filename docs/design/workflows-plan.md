@@ -1716,11 +1716,14 @@ these exceptions is split (size rule 6).
 4. **Limits.** A step has at most 400 lines of code, and at most 1000 lines of code, tests and mechanical lines
    together.
 5. **Corpus steps.** The corpus cases of a rule go in the step of the rule, or in the first step after it that makes
-   them checkable. When the cases of a step's rules would put it over a limit of rule 4, all of them go into a corpus
-   step of their own after that step, except a case that a test of the step needs, such as the every-code test's case
-   for a code the step adds, which stays in the step. The corpus step comes after that step, which holds the cases of the rules of one step only. A corpus step adds no behavior, has the layer of the step whose rules it tests, and a corpus step
-   over a limit is split by the rules whose cases it holds, each part a corpus step of its own. 7a9 and 7a11 are corpus steps.
-6. **Other splits.** A step that holds more than one rule group, changes more than one layer, or is over a limit of rule 4 that rule 5 does not
+   them checkable. A step that takes the cases of an earlier step counts them in its own sizes. When the cases would
+   put the step over a limit of rule 4, all of them go into a corpus step of their own, except a case that a test of
+   the step needs, such as the every-code test's case for a code the step adds, which stays in the step. The corpus
+   step comes after that step and holds the cases of that step's rules only. A corpus step adds no behavior and has the
+   layer of the step whose rules it tests. A corpus step over a limit is split by the rules whose cases it holds, each
+   part a corpus step of its own. 7a9 and 7a11 are corpus steps.
+6. **Other splits.** A step that holds more than one rule group, changes more than one layer outside the exceptions of
+   Step size, or is over a limit of rule 4 that rule 5 does not
    bring under it, is split into steps that each add part of its rules, with their own tests.
 7. **Estimates and findings.** Each estimate in the table is a guess written before the code exists. The step's own
    pull request measures its real size before its review, and a measured size that breaks rule 3 or 4 splits the step
@@ -1739,9 +1742,11 @@ in 7f; the workflow routes (in `workflow-engine/adapters/src/canvas/`: `api.rs` 
 reach. The corpus loaders of both the engine and the stub pass none for a one-file case and one over the case's place
 folders for a folder case, so a one-file case keeps the answer it was written with, with no `used` map. In 7k `check_text` takes a resolver
 from every Rust caller: a test that does not test the reach, and the engine's corpus loader for a one-file case, pass
-the empty resolver, which marks every target as not read rather than missing and sits behind `cfg(any(test, feature = "test-support"))`
-in the core crate, a feature that only tests turn on, so their check stays the check of 7a1, and no other caller can check a `uses` file
-without a resolver that reads its target. The stub's loader keeps passing none.
+the empty resolver, which marks every target as not read rather than missing. 7k adds it to the core crate behind
+`cfg(any(test, feature = "test-support"))`, a feature that only the dev-dependencies of the adapters and the CLI turn
+on, so their check stays the check of 7a1, and no other caller can check a `uses` file
+without a resolver that reads its target. The stub's loader keeps passing none. A check that passes no resolver, or
+the empty resolver, builds no `used` map.
 
 The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reuse-slice-7):
 
@@ -2049,6 +2054,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   skip naming 7b4 or 7b3. It checks a
   case as the Resolver callers paragraph says. As a guard until 7g6, the stub's
   `startRun` answers 422 `not_available` for a `uses` file at `STUB_BUILD` 7, as the real server does until 7h3.
+  Its size is the stub ports of the kind, keys, `with` and loop rules of 7a and 7a1 in `validator.ts` and `model.ts`,
+  the `startRun` guard, and their validator and corpus test cases.
 - **Needs:** 7b, 7a11.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders for the rules of 7a and
   7a1, and the 422 `not_available` of the stub's `startRun` on a `uses` file.
@@ -2062,6 +2069,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   skip naming 7b3. For a folder case, the stub corpus test builds its resolver from the case's `project/`, `user/` and
   `library/` folders, with a test-only Library from `library/`, finds `root.yml` as the project workflow `root`, and
   compares with `<case>/root.json`.
+  Its size is the stub resolver over three stores, the target codes, cycles and depth of 7a3 and 7a4, the folder-case
+  loader of the stub corpus test, and their test cases.
 - **Needs:** 7b2.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders for the rules of 7a2, 7a3
   and 7a4, with a folder case whose cycle goes back to `root.yml`, which is `USES_CYCLE` in the stub loader too.
@@ -2554,7 +2563,9 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
     at that point (3b, and 6 when slice 6 has not shipped). `workflow-engine/core/tests/keys.rs` and
     `workflow-canvas/stub-api/core/keys.test.ts` assert slice 7 and that skip list with no feature or setting, and drop
     the variants that 7a and 7b added.
-  - **Resolver.** The resolver becomes a required argument, as the Resolver callers paragraph says.
+  - **Resolver.** The resolver becomes a required argument, as the Resolver callers paragraph says. 7k adds the empty
+    resolver and the `test-support` feature to the core crate, and turns the feature on in the dev-dependencies of the
+    adapters and the CLI.
   - **Preview removed.** The `preview-slice-7` feature, the stub setting, the CI steps that use them and the
     `stage_fields` filters of `servedFields` and `contract_stage_fields` go. The `BUILD_SLICE` paragraph of
     `workflow-engine/README.md` is updated, and the `STUB_BUILD=7` paragraph and the `preview-slice-7` line leave
