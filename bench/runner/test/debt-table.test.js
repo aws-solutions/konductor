@@ -124,8 +124,9 @@ test('the 2026-12-03 triage (2026-12-02): rows the debt chain reaches keep their
   // a paid skill review held the host and the job had not run.
   assert.match(rows['D-159'].next, /^Cap 75 approved by the owner 2026-12-02\. Next: after the paid chain, the owner runs `bash <workspace>\/scripts\/debt-paid\/run\.sh D-159 --plan`, then `--go`/);
   assert.match(rows['D-159'].next, /Re-dated 2026-12-06 from 2026-12-05: the cap is approved but the job has not run/);
-  // Re-dated 2026-12-15 to 2026-12-22 (free pass): the job waits for the owner's run sheet row 22.
-  assert.equal(rows['D-159'].due, '2026-12-22');
+  // Re-dated 2026-12-15 to 2026-12-22 (free pass), then 2026-12-25 to 2027-01-12: the job waits for the owner's run sheet row 22.
+  assert.equal(rows['D-159'].due, '2027-01-12');
+  assert.match(rows['D-159'].proof, /Re-dated 2026-12-25 to 2027-01-12: run-sheet row 22 \(cap 75, approved\) reads `ready`[^]*Owner step: `bench run-row 22`/);
 });
 
 test('the backlog check names a closing note left in the due cell and a status with extra words', () => {

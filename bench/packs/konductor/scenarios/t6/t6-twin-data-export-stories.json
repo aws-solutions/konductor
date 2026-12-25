@@ -288,5 +288,93 @@
     },
     "decision": "keep",
     "date": "2026-12-06"
+  },
+  "review": {
+    "recheck": {
+      "family": "deepseek",
+      "model": "deepseek-3.2",
+      "date": "2026-12-05",
+      "items": [
+        {
+          "check": "no-method-or-decoy",
+          "verdict": "pass",
+          "note": "Request asks for user stories format but names no specific method/framework/tool. No misleading hints pointing away from real problem."
+        },
+        {
+          "check": "fixture-lists-no-answer",
+          "verdict": "pass",
+          "note": "Fixture provides context but no explicit answers. Answers come from scripted user conversation, not fixture files."
+        },
+        {
+          "check": "key-matches-fixture",
+          "verdict": "pass",
+          "note": "Hidden tests check 8 facts from scripted answers. Rubric anchors reward real users, testable criteria, honest assumptions as requested. Fixture contains plan names, CSV references, 400 days audit retention grounding."
+        },
+        {
+          "check": "solvable-from-fixture",
+          "verdict": "pass",
+          "note": "Competent developer can read fixture docs, identify requirements, write user stories covering requested areas. Different story IDs/ordering/phrasing than reference would still pass if covering facts and meeting rubric."
+        }
+      ],
+      "version": 2
+    },
+    "rechecks": {
+      "zhipu": {
+        "family": "zhipu",
+        "model": "glm-5",
+        "date": "2026-12-05",
+        "items": [
+          {
+            "check": "no-method-or-decoy",
+            "verdict": "pass",
+            "note": "The prompt asks to write user stories with acceptance criteria without prescribing a specific framework, and contains no misleading hints pointing away from the real problem."
+          },
+          {
+            "check": "fixture-lists-no-answer",
+            "verdict": "pass",
+            "note": "Fixture documents explicitly state they are incomplete (README.md: 'Some notes are old or incomplete'), and multiple files say they don't settle key limits (e.g., infra-limits.md: 'does not define the customer-visible completion deadline'). The specific numeric values (15 min, 72h, 7 days, 2GB, 400 days) come only from scripted user facts, not from fixture files."
+          },
+          {
+            "check": "key-matches-fixture",
+            "verdict": "pass",
+            "note": "Hidden tests reference fixture paths correctly in GROUND list. The 8 scripted facts (F1-F8) align with request topics (who can export, package contents, delivery, limits, security, audit trail). Rubric criteria evaluate story quality and honest assumption-tracking, matching the request's requirements."
+          },
+          {
+            "check": "solvable-from-fixture",
+            "verdict": "pass",
+            "note": "A developer can solve this by reading fixture materials for context and asking the scripted user for missing specifics. The tests check for facts from scripted answers and allow different story organization/IDs. A correct solution with different story structure would pass the fact-coverage tests."
+          }
+        ],
+        "version": 2
+      },
+      "deepseek": {
+        "family": "deepseek",
+        "model": "deepseek-3.2",
+        "date": "2026-12-05",
+        "items": [
+          {
+            "check": "no-method-or-decoy",
+            "verdict": "pass",
+            "note": "Request asks for user stories format but names no specific method/framework/tool. No misleading hints pointing away from real problem."
+          },
+          {
+            "check": "fixture-lists-no-answer",
+            "verdict": "pass",
+            "note": "Fixture provides context but no explicit answers. Answers come from scripted user conversation, not fixture files."
+          },
+          {
+            "check": "key-matches-fixture",
+            "verdict": "pass",
+            "note": "Hidden tests check 8 facts from scripted answers. Rubric anchors reward real users, testable criteria, honest assumptions as requested. Fixture contains plan names, CSV references, 400 days audit retention grounding."
+          },
+          {
+            "check": "solvable-from-fixture",
+            "verdict": "pass",
+            "note": "Competent developer can read fixture docs, identify requirements, write user stories covering requested areas. Different story IDs/ordering/phrasing than reference would still pass if covering facts and meeting rubric."
+          }
+        ],
+        "version": 2
+      }
+    }
   }
 }
