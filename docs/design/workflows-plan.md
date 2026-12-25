@@ -1767,7 +1767,7 @@ engine corpus loader's test, and the CLI), so no code outside tests can reach it
 is, so a crate outside the core can implement it, as `workflow-engine/adapters/tests/corpus.rs` implements
 `WorkflowSource` for its `NoFiles`. So the crates ship no empty resolver, and a caller outside tests passes the resolver of
 7a2. The stub's loader passes none for a one-file case. In the stub, the check and save of
-`workflow-canvas/stub-api/core/workflow-api.ts` pass the stub resolver from 7b4, and the Library ready probe of
+`workflow-canvas/stub-api/core/workflow-api.ts` pass the stub resolver in 7b4, and the Library ready probe of
 `workflow-canvas/stub-api/core/library.ts` passes none. A check that passes no resolver, or
 the empty resolver, builds no `used` map.
 
