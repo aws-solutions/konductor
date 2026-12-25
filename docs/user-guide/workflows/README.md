@@ -201,7 +201,7 @@ The stages above are the first and the last of the file.
 - A stage with `human_input` must declare `outputs`. Each answer is written to its file, and a later stage can read it.
   A `human_review` stage may declare one output, which holds your note.
 - Reject blocks a `human_review` stage with `REJECTED`, which halts the run. Add `on_fail` and the run goes back to the
-  stage it names, up to `max_iterations` passes, and asks again on each pass. `human_input` takes no loop keys.
+  stage it names, up to `max_iterations` passes, and asks again on each pass. `human_input` takes no loop keys and cannot sit inside a loop.
 - A gate takes only `name`, its kind key, `outcome`, `outputs` and, for `human_review`, the loop keys. A review's `on_exhausted` must be `halt`. A gate has no
   prompt and no agent.
 - `flow run` asks at the terminal, one question at a time, on standard error. An answer is one line of at most 2048

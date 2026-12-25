@@ -423,7 +423,7 @@ canvas step that changes one of them changes this list.
 - **The history list, the stage detail, the progress strip and the console pane are part of the Run view.** The console
   has lines to show only when the server serves events, which a real server does after [1h](#1h-run-events), and then
   only for Kiro, because the `claude -p` json output has no live lines.
-- **Keys the page reads, and keys it does not use yet.** The contract is at 1.41.0. Version 1.28.0 (#296) added `kiro-cli-acp` and `claude-acp` to
+- **Keys the page reads, and keys it does not use yet.** The contract is at 1.41.1. Version 1.28.0 (#296) added `kiro-cli-acp` and `claude-acp` to
   `Harness`, 1.29.0 (#640) the wait of `startRun` while `flow view` asks a person for trust and the codes `trust_pending`
   and `trust_declined`, 1.30.0 (#637) the code `no_workflow_open` and a session with no `root`, 1.31.0 (#656) a `detail` on a blocked stage
   and on the `stage_state` event that blocks it, 1.32.0 (#658) `params` on a run read through `getRun`, 1.33.0 (#663) a `startRun` of the `library/<name>` of a ready
@@ -431,7 +431,7 @@ canvas step that changes one of them changes this list.
   `typed_input` and `sendStageInput`, 1.38.0 (#650) `getStageOutput` and `output_bytes`, 1.38.1 (#681) description changes only, and 1.39.0
   (#678) `trusted` and `can_ask_trust` on every workflow document, an optional `reason` on `trust_required` and `trust_declined`, a `fix`
   on `trust_declined`, and no 10 second pause for the same bytes after a question that timed out, 1.40.0 the loops of
-  slice 4, and 1.41.0 the human gates of slice 5 (see the spec's Later versions). The page reads `trusted` and `can_ask_trust` so that its trust dialog can open on Run without waiting for
+  slice 4, and 1.41.0 the human gates of slice 5, with 1.41.1 changing descriptions only (see the spec's Later versions). The page reads `trusted` and `can_ask_trust` so that its trust dialog can open on Run without waiting for
   the answer of `startRun` (D140). Both sides are on the integration branch: the server (#678) and the page (#679). Since 1.11.0 it has the library list,
   entry and copy operations, and since 1.12.0 an optional `name` on `POST /api/run`, so a stale page can show the
   workflow it names before anything starts. It reads `outputs`, typed params, `done_when` and `intent.accept[].run`

@@ -32,7 +32,7 @@ const PLANNED = {
   title: 'Design document creation',
   summary: 'Create a design document.',
   status: 'planned' as const,
-  waits: 'The workflow needs human gates.',
+  waits: 'The recipe needs multi-turn human input.',
 };
 const LIBRARY_DOCUMENT = {
   ...HELLO_DOCUMENT,

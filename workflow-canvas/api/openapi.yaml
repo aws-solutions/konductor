@@ -1858,7 +1858,7 @@ paths:
                     title: Design document creation
                     summary: Turn requirements into a reviewed design document.
                     status: planned
-                    waits: The workflow needs human gates.
+                    waits: The recipe needs multi-turn human input.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':

@@ -179,7 +179,7 @@ describe('createNextPorts, the library', () => {
     title: 'Design document creation',
     summary: 'Create a design document.',
     status: 'planned',
-    waits: 'The workflow needs human gates.',
+    waits: 'The recipe needs multi-turn human input.',
   };
 
   const detailDocument = {
