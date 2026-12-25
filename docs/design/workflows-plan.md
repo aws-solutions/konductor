@@ -1765,7 +1765,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 | Step | Layer          | Rule group                                                                                    | Size: files / code / tests / mechanical |
 | ---- | -------------- | --------------------------------------------------------------------------------------------- | -------------------------- |
-| 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal, the trust summary and question | 45 / 245 / 325 / 24        |
+| 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal, the ambiguity check, the hash scan, the trust summary and question | 45 / 245 / 375 / 24        |
 | 7a9  | engine         | Reuse keys, one file: the corpus cases of 7a                                                  | 24 / 0 / 450 / 0           |
 | 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 34 / 150 / 240 / 25        |
 | 7a11 | engine         | Reuse keys, one file: the corpus cases of 7a1                                                                                    | 48 / 0 / 950 / 0           |
@@ -1874,12 +1874,12 @@ The rule-group table gives the rule group of each step, in the subsections of
 ### 7a9: The corpus of the stage kind
 
 - **Adds:** the corpus `workflow-canvas/api/corpus-uses/`, where a case is one `.yml` and one `.json`, with a case for
-  each rule of 7a that a diagnostic or the view shows; 7a keeps none, since it adds no code (size rule 5); `workflow-engine/adapters/tests/corpus.rs` reads
+  each rule of 7a that a diagnostic or the view shows; 7a adds no diagnostic code, so no case stays in 7a (size rule 5); `workflow-engine/adapters/tests/corpus.rs` reads
   `corpus-uses/` too, with the `preview-slice-7` feature on, and its every-code test reads its `.json` files in every build, since it reads
   the files and checks no case. The engine loader checks a case as the Resolver
   callers paragraph says.
 - **Needs:** 7a.
-- **Tests:** the corpus suite, with a case for each rule of 7a that a diagnostic or the view shows; 7a keeps none, since it adds no code (size rule 5).
+- **Tests:** the corpus suite, with the cases that Adds names.
 - **Demo:** the corpus suite passes with the case of an ambiguous stage kind.
 
 ### 7a1: The `with` values and the loop rules
@@ -1917,9 +1917,9 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7a11: The corpus of the `with` values and the loop rules
 
-- **Adds:** a case of `corpus-uses` for each rule of 7a1 that a diagnostic or the view shows; 7a1 keeps none, since it adds no code (size rule 5), in the form of 7a9.
+- **Adds:** a case of `corpus-uses` for each rule of 7a1 that a diagnostic or the view shows; 7a1 adds no diagnostic code, so no case stays in 7a1 (size rule 5), in the form of 7a9.
 - **Needs:** 7a1, 7a9.
-- **Tests:** the corpus suite, with a case for each rule of 7a1 that a diagnostic or the view shows; 7a1 keeps none, since it adds no code (size rule 5).
+- **Tests:** the corpus suite, with the cases that Adds names.
 - **Demo:** the corpus suite passes with the case of a broken `with` value.
 
 ### 7a2: The resolver
@@ -2129,7 +2129,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7d: The trust hash of the reach
 
-- **Adds:** the resolver passed by the runner's load of `flow run` and by `flow trust`, the reach of a file (each used
+- **Adds:** the callers of 7d in [Resolver callers](#slice-7-reuse), the reach of a file (each used
   workflow once, at any depth, with the place it was found), the frames `u` and `q` of the trust hash, and the sentence
   about the tag in the doc comment of `workflow-engine/core/src/trust.rs` that ties the tag to the layout. The loader
   keeps the bytes it read for the run to use.
@@ -2288,7 +2288,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7f: Resume and verify
 
-- **Adds:** the resolver passed by `flow verify`, the resume rule (a `uses` stage before the start is kept with its `child_run`, and one from the start on
+- **Adds:** the callers of 7f in [Resolver callers](#slice-7-reuse), the resume rule (a `uses` stage before the start is kept with its `child_run`, and one from the start on
   starts a child run from its first stage, reading the used workflows again), the engine refusal that a child run is not resumed, and the verify rule.
 - **Needs:** 7e8.
 - **Tests:** a resume that keeps a `uses` stage and one that runs it again, with the old child run untouched; a resume
@@ -2417,7 +2417,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7h: The real server's workflow routes
 
-- **Adds:** the resolver passed by the workflow routes and the root of `flow view`, `scope` on a workflow document, the lift of 7a6's refusal on
+- **Adds:** the callers of 7h in [Resolver callers](#slice-7-reuse), `scope` on a workflow document, the lift of 7a6's refusal on
   the workflow routes, the `used` view that 7g7
   builds, the `uses` entry of `stage_fields` served from `workflow-engine/core/src/view.rs` at build 7, with
   `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs` keeping the `uses` kind of the contract
@@ -2452,7 +2452,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7h3: The real server starts and resumes reuse runs
 
-- **Adds:** the resolver passed by `startRun` and `resumeRun`, so their check and their trust state read the reach,
+- **Adds:** the callers of 7h3 in [Resolver callers](#slice-7-reuse), so the check of `startRun` and `resumeRun` and their trust state read the reach,
   the lift of 7a6's refusal on `startRun` and `resumeRun`, and the 409 `cannot_resume` reason `child_run`.
 - **Needs:** 7h2.
 - **Tests:** a resume by a child run's id (409 `cannot_resume`), and an unknown id (404, not `child_run`); a used
