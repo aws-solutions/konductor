@@ -60,7 +60,6 @@ Claude native files. Those exports are slice 14.
 | 6    | Parallel stages                                                                    | Run review passes at the same time                                                                      | 1g                                   |
 | 7a   | The `uses` stage kind, its trust checks and the `flow run` refusal                 | Run `flow check` on a file with a `uses` stage, and read the `flow run` refusal                         | 5n                                   |
 | 7a1  | The `with` values and the loop rules                                               | Run `flow check` on a file with a broken `with` value                                                   | 7a                                   |
-| 7a11 | The corpus of the `with` values and the loop rules                                 | Compare the engine with a corpus case of a broken `with` value                                          | 7a1                                  |
 | 7a2  | The resolver                                                                       | Resolve `review-code` from a project file in a test and read the place found                            | 7a1                                  |
 | 7a3  | Missing and broken targets                                                         | Run `flow check` on a file whose `uses` names a missing workflow                                        | 7a2                                  |
 | 7a4  | Cycles and depth                                                                   | Run `flow check` on a file that uses itself                                                             | 7a3                                  |
@@ -69,7 +68,7 @@ Claude native files. Those exports are slice 14.
 | 7a7  | The worst case                                                                     | Run `flow check` on a file that uses another workflow                                                   | 7a5                                  |
 | 7a8  | The reach of gates                                                                 | Run `flow check` on a loop over a `uses` stage that reaches a `human_input` stage                       | 7a7                                  |
 | 7b   | The stub build and the rest of the first contract version                          | Read the `with` key rows and the four codes in the contract                                             | 7a8                                  |
-| 7b2  | The stub validator                                                                 | See the stub and the engine agree on the one-file cases of 7a and 7a11                                  | 7b, 7a11                             |
+| 7b2  | The stub validator                                                                 | See the stub and the engine agree on the one-file cases of 7a and 7a1                                   | 7b, 7a1                              |
 | 7b4  | The stub resolver and its codes                                                    | See the stub and the engine agree on the folder cases of 7a3 and 7a4                                    | 7b2                                  |
 | 7b3  | The stub reads the used workflow                                                   | See the stub and `flow check` agree on reuse files                                                      | 7b4                                  |
 | 7c   | Run state, events and the reason                                                   | Read a parent and its child run from run states                                                         | 7a                                   |
@@ -164,7 +163,6 @@ flowchart LR
     s1g --> s6["6"]
     s5n --> s7a["7a"]
     s7a --> s7a1["7a1"]
-    s7a1 --> s7a11["7a11"]
     s7a1 --> s7a2["7a2"]
     s7a2 --> s7a3["7a3"]
     s7a3 --> s7a4["7a4"]
@@ -173,7 +171,7 @@ flowchart LR
     s7a5 --> s7a7["7a7"]
     s7a7 --> s7a8["7a8"]
     s7a8 --> s7b["7b"]
-    s7b & s7a11 --> s7b2["7b2"]
+    s7b & s7a1 --> s7b2["7b2"]
     s7b2 --> s7b4["7b4"]
     s7b4 --> s7b3["7b3"]
     s7a --> s7c["7c"]
@@ -262,7 +260,6 @@ flowchart LR
 | 5n   | 5g, 5m                               | The constant moves once, when the engine, the terminal and the canvas all honor the keys (D13).                                                            |
 | 7a   | 5n                                   | The stage kind and the `flow run` refusal come first, as a gate's did in 5a.                                                                                   |
 | 7a1  | 7a                                   | The `with` values and the loop rules read the `uses` stage that 7a reads.                                                                                      |
-| 7a11 | 7a1                                  | The cases of the `with` values and the loop rules would put 7a1 over a limit (slice 7 size rule 5).                                                                    |
 | 7a2  | 7a1                                  | Cross-file reading is a step of its own, after the rules of one file.                                                                                          |
 | 7a3  | 7a2                                  | The target codes read what the resolver of 7a2 finds, and their cases join the corpus of 7a.                                                                   |
 | 7a4  | 7a3                                  | Cycles and depth walk the workflows that 7a2 finds.                                                                                                            |
@@ -271,7 +268,7 @@ flowchart LR
 | 7a7  | 7a5                                  | The worst case counts the used workflows whose params 7a5 reads.                                                                                               |
 | 7a8  | 7a7                                  | The reach of gates reads the same used workflows as the worst case.                                                                                            |
 | 7b   | 7a8                                  | The contract rows describe what the engine checks, through 7a8.                                                                                                |
-| 7b2  | 7b, 7a11                             | The stub checks one file under the stub build and the codes of 7b, against the cases of 7a and 7a11.                                                    |
+| 7b2  | 7b, 7a1                              | The stub checks one file under the stub build and the codes of 7b, against the cases of 7a and 7a1.                                                     |
 | 7b4  | 7b2                                  | The stub resolver serves the reach, against the corpus cases that 7a3 and 7a4 hold.                                                                     |
 | 7b3  | 7b4                                  | The stub reads the params and the worst case of the used workflow that 7b4 finds.                                                                              |
 | 7c   | 7a                                   | The state fields read the stage kind that 7a adds.                                                                                                             |
@@ -1671,7 +1668,7 @@ the release-binary test asserts slice 4 until 5n.
 ## Slice 7: Reuse
 
 A stage can run another workflow as a child run. The rules are in the [spec](workflows-spec.md#reuse-slice-7). The
-slice has forty-eight steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
+slice has forty-seven steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
 and `with` report as the spec's [Keys](workflows-spec.md#keys) rule says until 7k raises the constant in the engine
 (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine key
 and the canvas control reach a user in the same release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
@@ -1685,12 +1682,12 @@ build with the feature, and the release-binary test asserts the released slice (
 
 **Step size.** Each step changes one layer: the engine (the core crate, the adapters crate outside `src/canvas/`, and
 the `flow` commands), the server (`workflow-engine/adapters/src/canvas/`), the stub and the contract, the canvas page, or the docs. It adds the behavior its title names, which is
-its one rule group (size rule 3), with the tests that name it; a corpus step (size rule 5) adds no behavior, only cases and the corpus reader lines that load them. It is one pull
+its one rule group (size rule 3), with the tests that name it. It is one pull
 request a reviewer can read in one sitting. These may cross a layer: moving an existing test case that the step would break, a guard that keeps
 another layer refusing the behavior until its own step lands, the doc lines that describe the step's own behavior,
 the stub constants, the served entries (a check answer of the stub among them), the contract examples and the contract's key rows that a test compares with
 each other, with the contract version that holds them, the CI lines that build with the step's
-feature, the mechanical lines of size rule 2, the corpus cases that size rule 5 puts in the step, and the lines
+feature, the mechanical lines of size rule 2, the corpus cases of size rule 5, and the lines
 that pass the resolver at the callers that Resolver callers names for the step.
 The release step, 7k, raises the build slice in the engine and the stub together (D13) and is the one step that
 touches more than one layer; its guides are 7k2, in the same release. A step that changes more than one layer outside
@@ -1728,15 +1725,10 @@ these exceptions is split (size rule 6).
    its cell names.
 4. **Limits.** A step has at most 400 lines of code, and at most 1000 lines of code, tests and mechanical lines
    together.
-5. **Corpus steps.** The corpus cases of a rule go in the step of the rule, or in the first step after it that makes
-   them checkable. A step that adds the cases of an earlier step's rules counts them in its own sizes; a step
-   that runs cases another step added counts only its reader and skip lines. When the cases would
-   put the step over a limit of rule 4, all of them go into a corpus step of their own, except a case that a test of
-   the step needs, such as the every-code test's case for a code the step adds, which stays in the step. The corpus
-   step comes after that step and holds only those cases and the corpus reader lines that
-   load them. A corpus step adds no behavior and has the
-   layer of the step whose rules it tests. A corpus step over a limit is split by the rules whose cases it holds, each
-   part a corpus step of its own. 7a11 is a corpus step. The corpus part of a size is worked out, not guessed. A row
+5. **Cases and their size.** The corpus cases of a rule go in the step of the rule, or in the first step after it that makes
+   them checkable, as the Holds cell of Corpus cases says. A step counts the cases it holds in its own sizes; a step
+   that runs cases another step added counts only its reader and skip lines. The size of a case is worked out, not
+   guessed. A row
    of Corpus cases is one case, whose file holds one stage for each input that needs its own stage; the keys and params
    of one target share its stage. A one-file case is 43 lines
    and 2 files: the mean `.yml` (11.7) plus `.json` (31.3) lines of the 154 cases of `workflow-canvas/api/corpus/`
@@ -1749,12 +1741,11 @@ these exceptions is split (size rule 6).
    file for each folder case. A step's test estimate counts its
    Holds rows at those rates, and its files count the files of its cases.
 6. **Other splits.** A step that holds more than one rule group, changes more than one layer outside the exceptions of
-   Step size and the release step 7k, or is over a limit of rule 4 that rule 5 does not
-   bring under it, is split into steps that each add part of its rules, with their own tests.
+   Step size and the release step 7k, or is over a limit of rule 4, is split into steps that each add part of its rules, with their own tests.
 7. **Estimates and findings.** Each estimate in the rule-group table is a guess written before the code exists,
    except its corpus part, which rule 5 works out. The step's own
    pull request measures its real size before its review, and a measured size that breaks rule 4, or a measured step that
-   holds more than one rule group (rule 3), splits the step then, by rules 5 and 6. So a finding that an estimate may be off is answered by this rule, unless the estimate is
+   holds more than one rule group (rule 3), splits the step then, by rule 6. So a finding that an estimate may be off is answered by this rule, unless the estimate is
    wrong on its face, for example when it leaves out a file that the step's text names.
 
 **Resolver callers.** This section is the one place that says who passes a resolver to `check_text`; the steps name
@@ -1803,7 +1794,7 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
 **Stub corpus.** This table is the one place that says which `corpus-uses` cases the stub corpus test runs at each stub
 step; the steps name it and do not restate it. A skipped case names the step that runs it.
 
-| Stub step | Cases of 7a and 7a11  | Cases of 7a3 and 7a4    | Cases of 7a5, 7a7 and 7a8 |
+| Stub step | Cases of 7a and 7a1   | Cases of 7a3 and 7a4    | Cases of 7a5, 7a7 and 7a8 |
 | --------- | ------------------- | ------------------------- | ------------------------- |
 | 7b2       | run                 | skipped (7b4)             | skipped (7b3)             |
 | 7b4       | run                 | run                       | skipped (7b3)             |
@@ -1835,20 +1826,20 @@ checked at that Outcome from its `Holds` step.
 | Keys a `uses` stage takes                 | `prompt`, `prompt_file` and `typed_input` on a `uses` stage                                                                                                                                                                        | Reuse keys, one file          | 7a   | one-file  | 7a    |         |             |              | `INVALID_VALUE` at the key's value                                                                                     |                                                                  |
 | Keys a `uses` stage takes                 | `parallel` on a `uses` stage, once slice 6 has shipped                                                                                                                                                                             | Reuse keys, one file          | 7a   | unit only |       |         |             |              | `INVALID_VALUE` at the key's value                                                                                     | its answer depends on whether slice 6 has shipped                |
 | Keys a `uses` stage takes                 | `outcome`, `outputs` and `done_when` on a `uses` stage                                                                                                                                                                             | Reuse keys, one file          | 7a   | one-file  | 7a    |         |             |              | clean, pins `INVALID_VALUE`                                                                                            |                                                                  |
-| Keys a `uses` stage takes                 | `with` on an agent, a `human_review` or a `human_input` stage                                                                                                                                                                      | Reuse keys, one file          | 7a1  | one-file  | 7a11  |         |             |              | `INVALID_VALUE` at the `with` value                                                                                    |                                                                  |
-| `with`                                    | `with` as a list, or an entry with a number value                                                                                                                                                                                  | Reuse keys, one file          | 7a1  | one-file  | 7a11  |         |             |              | `WRONG_TYPE` at the value                                                                                              |                                                                  |
-| `with`                                    | `with: { Bad: 5 }`, which fails the shape and the key rules                                                                                                                                                                        | Reuse keys, one file          | 7a1  | one-file  | 7a11  |         |             |              | `WRONG_TYPE` only at the value                                                                                         |                                                                  |
-| `with`                                    | a key that breaks the param name pattern                                                                                                                                                                                           | Reuse keys, one file          | 7a1  | one-file  | 7a11  |         |             |              | `INVALID_NAME` at the key                                                                                              |                                                                  |
-| `with`                                    | a value of 4097 characters, with a line feed or with a zero-width space                                                                                                                                                            | Reuse keys, one file          | 7a1  | one-file  | 7a11  |         |             |              | `INVALID_VALUE` at the value                                                                                           |                                                                  |
-| `with`                                    | a value of 4096 characters                                                                                                                                                                                                         | Reuse keys, one file          | 7a1  | one-file  | 7a11  |         |             |              | clean, pins `INVALID_VALUE`                                                                                            |                                                                  |
-| `with`                                    | a value with a line feed and an unknown reference                                                                                                                                                                                  | Reuse keys, one file          | 7a1  | one-file  | 7a11  |         |             |              | one `INVALID_VALUE` at the value                                                                                       |                                                                  |
-| `with`                                    | a value with text around a reference                                                                                                                                                                                               | Reuse keys, one file          | 7a1  | one-file  | 7a11  |         |             |              | `INVALID_VALUE` at the value                                                                                           |                                                                  |
-| `with`                                    | an unknown reference, or a reference to a later stage's output or to this stage's own                                                                                                                                              | Reuse keys, one file          | 7a1  | one-file  | 7a11  |         |             |              | `INVALID_VALUE` at the reference                                                                                       |                                                                  |
-| `with`                                    | a lone reference, and a `\{` escape                                                                                                                                                                                                | Reuse keys, one file          | 7a1  | one-file  | 7a11  |         |             |              | clean, pins `INVALID_VALUE`                                                                                            |                                                                  |
-| Loops                                     | the three loop keys on a `uses` stage, and a `uses` stage as a tail and in a body                                                                                                                                                  | Reuse keys, one file          | 7a1  | one-file  | 7a11  |         |             |              | clean, pins `INVALID_VALUE`                                                                                            |                                                                  |
-| Loops                                     | a loop key on a stage of a kind other than agent, `human_review` and `uses`                                                                                                                                                        | Reuse keys, one file          | 7a1  | one-file  | 7a11  |         |             |              | `INVALID_VALUE` at the loop key's value                                                                                |                                                                  |
-| Loops                                     | a body stage of a kind other than agent, `human_review` and `uses`                                                                                                                                                                 | Reuse keys, one file          | 7a1  | one-file  | 7a11  |         |             |              | `INVALID_VALUE` at the `on_fail` value                                                                                 |                                                                  |
-| One `USES_` code for a stage              | a `uses` stage with a valid name or `uses: a/b` in a body, which takes the total to 101 only at 1 for each pass                                                                                                                    | Reuse keys, one file          | 7a1  | one-file  | 7a11  |         |             |              | `LOOP_TOO_LONG` at the `uses` value                                                                                    |                                                                  |
+| Keys a `uses` stage takes                 | `with` on an agent, a `human_review` or a `human_input` stage                                                                                                                                                                      | Reuse keys, one file          | 7a1  | one-file  | 7a1   |         |             |              | `INVALID_VALUE` at the `with` value                                                                                    |                                                                  |
+| `with`                                    | `with` as a list, or an entry with a number value                                                                                                                                                                                  | Reuse keys, one file          | 7a1  | one-file  | 7a1   |         |             |              | `WRONG_TYPE` at the value                                                                                              |                                                                  |
+| `with`                                    | `with: { Bad: 5 }`, which fails the shape and the key rules                                                                                                                                                                        | Reuse keys, one file          | 7a1  | one-file  | 7a1   |         |             |              | `WRONG_TYPE` only at the value                                                                                         |                                                                  |
+| `with`                                    | a key that breaks the param name pattern                                                                                                                                                                                           | Reuse keys, one file          | 7a1  | one-file  | 7a1   |         |             |              | `INVALID_NAME` at the key                                                                                              |                                                                  |
+| `with`                                    | a value of 4097 characters, with a line feed or with a zero-width space                                                                                                                                                            | Reuse keys, one file          | 7a1  | one-file  | 7a1   |         |             |              | `INVALID_VALUE` at the value                                                                                           |                                                                  |
+| `with`                                    | a value of 4096 characters                                                                                                                                                                                                         | Reuse keys, one file          | 7a1  | one-file  | 7a1   |         |             |              | clean, pins `INVALID_VALUE`                                                                                            |                                                                  |
+| `with`                                    | a value with a line feed and an unknown reference                                                                                                                                                                                  | Reuse keys, one file          | 7a1  | one-file  | 7a1   |         |             |              | one `INVALID_VALUE` at the value                                                                                       |                                                                  |
+| `with`                                    | a value with text around a reference                                                                                                                                                                                               | Reuse keys, one file          | 7a1  | one-file  | 7a1   |         |             |              | `INVALID_VALUE` at the value                                                                                           |                                                                  |
+| `with`                                    | an unknown reference, or a reference to a later stage's output or to this stage's own                                                                                                                                              | Reuse keys, one file          | 7a1  | one-file  | 7a1   |         |             |              | `INVALID_VALUE` at the reference                                                                                       |                                                                  |
+| `with`                                    | a lone reference, and a `\{` escape                                                                                                                                                                                                | Reuse keys, one file          | 7a1  | one-file  | 7a1   |         |             |              | clean, pins `INVALID_VALUE`                                                                                            |                                                                  |
+| Loops                                     | the three loop keys on a `uses` stage, and a `uses` stage as a tail and in a body                                                                                                                                                  | Reuse keys, one file          | 7a1  | one-file  | 7a1   |         |             |              | clean, pins `INVALID_VALUE`                                                                                            |                                                                  |
+| Loops                                     | a loop key on a stage of a kind other than agent, `human_review` and `uses`                                                                                                                                                        | Reuse keys, one file          | 7a1  | one-file  | 7a1   |         |             |              | `INVALID_VALUE` at the loop key's value                                                                                |                                                                  |
+| Loops                                     | a body stage of a kind other than agent, `human_review` and `uses`                                                                                                                                                                 | Reuse keys, one file          | 7a1  | one-file  | 7a1   |         |             |              | `INVALID_VALUE` at the `on_fail` value                                                                                 |                                                                  |
+| One `USES_` code for a stage              | a `uses` stage with a valid name or `uses: a/b` in a body, which takes the total to 101 only at 1 for each pass                                                                                                                    | Reuse keys, one file          | 7a1  | one-file  | 7a1   |         |             |              | `LOOP_TOO_LONG` at the `uses` value                                                                                    |                                                                  |
 | Where a name resolves                     | a project file reaches a project, a user and a shipped workflow                                                                                                                                                                    | Reuse keys, reach             | 7a2  | folder    | 7a3   | 3       | 3           | 0            | clean, pins `USES_TARGET_MISSING`                                                                                      |                                                                  |
 | Where a name resolves                     | `library/x` from a project file beside a project and a user `x` that do not check clean                                                                                                                                            | Reuse keys, reach             | 7a2  | folder    | 7a3   | 3       | 1           | 0            | clean, pins `USES_TARGET_INVALID`                                                                                      |                                                                  |
 | Where a name resolves                     | a user file reaches a user and a shipped workflow (found) and no project one; a shipped file reaches `library/<name>` (found) and no bare value; a file found from the working folder outside a project resolves as a project file | Reuse keys, reach             | 7a2  | unit only |       |         |             |              |                                                                                                                        | a folder case checks `root.yml` as a project file                |
@@ -1903,8 +1894,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | Step | Layer          | Rule group                                                                                    | Size: files / code / tests / mechanical |
 | ---- | -------------- | --------------------------------------------------------------------------------------------- | -------------------------- |
 | 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal, the ambiguity check, the hash scan, the trust summary and question | 57 / 244 / 675 / 24        |
-| 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 34 / 150 / 240 / 25        |
-| 7a11 | engine         | Reuse keys, one file: the corpus cases of 7a1                                                                                    | 28 / 0 / 602 / 0           |
+| 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 62 / 150 / 702 / 24        |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 35 / 178 / 180 / 70        |
 | 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 21 / 90 / 410 / 0          |
 | 7a4  | engine         | Reuse keys, reach: cycles and depth                                                           | 45 / 80 / 740 / 0          |
@@ -1987,8 +1977,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   skip list `3b`, 6 with the feature on and keep 5 and `3b` without it, as 5a did.
   `.github/workflows/workflow-engine.yml` lints and tests with `preview-slice-7`, and
   `.github/workflows/workflow-canvas-real-server.yml` builds the binary with it. The corpus file
-  `workflow-canvas/api/corpus/stage-kind-ambiguous.yml` and its `.json` move to `run` too. Its mechanical lines
-  are `uses: None` in the 24 stage literals outside the core types. The corpus
+  `workflow-canvas/api/corpus/stage-kind-ambiguous.yml` and its `.json` move to `run` too. The mechanical lines
+  of 7a are the 24 `uses: None` lines that the stage literals take, as its pull request measures. The corpus
   `workflow-canvas/api/corpus-uses/` starts here, where a case is one `.yml` and one `.json`, with the cases that
   the Corpus cases table gives 7a; `workflow-engine/adapters/tests/corpus.rs` reads `corpus-uses/` too, with the
   `preview-slice-7` feature on, and its every-code test reads its `.json` files in every build, since it reads the
@@ -2023,22 +2013,16 @@ The rule-group table gives the rule group of each step, in the subsections of
   stays the stage kind `stages[].uses` until 7g moves it, so the drift test counts each key once), and adds them to
   `workflow-canvas/stub-api/core/keys.ts` and `keys.test.ts`: constants a test compares. It sets `info.version` and
   writes the version paragraph. Row 7 of the Reserved keys
-  table in `docs/design/workflows-spec.md` gets the two keys. Its tests are a unit test for each of its 14 rows of
-  Corpus cases, whose cases 7a11 holds (about 140 lines), and the key, drift, contract and `flow show` tests (about
-  100). Its mechanical lines are the `with` default in the stage literals, as for `uses` in 7a.
+  table in `docs/design/workflows-spec.md` gets the two keys. 7a1 adds the `corpus-uses` cases that the Corpus cases
+  table gives 7a1, in the form of 7a. Its mechanical lines are the `with` default in the same stage literals as the
+  `uses: None` of 7a.
 - **Needs:** 7a.
 - **Tests:** the one-slice-per-key test with the `with` and `with.<name>` rows, the drift test, `keys.test.ts`,
-  `npm run api:lint` and the `openapi.test.ts` cases for the version paragraph and `info.version`; its rows of [Corpus cases](#slice-7-reuse); and unit:
-  `flow show` and the view of a `uses` stage carry `with` as written.
+  `npm run api:lint` and the `openapi.test.ts` cases for the version paragraph and `info.version`; its rows of [Corpus cases](#slice-7-reuse);
+  the corpus suite, with the cases that Adds names; and unit: `flow show` and the view of a `uses` stage carry `with`
+  as written.
 - **Demo:** in a build with `preview-slice-7`, `flow check` prints a code on each file with a broken `with` value or loop
   key.
-
-### 7a11: The corpus of the `with` values and the loop rules
-
-- **Adds:** the `corpus-uses` cases that the Corpus cases table gives 7a11, in the form of 7a.
-- **Needs:** 7a1.
-- **Tests:** the corpus suite, with the cases that Adds names.
-- **Demo:** the corpus suite passes with the case of a broken `with` value.
 
 ### 7a2: The resolver
 
@@ -2148,11 +2132,11 @@ The rule-group table gives the rule group of each step, in the subsections of
   `startRun` answers 422 `not_available` for a `uses` file at `STUB_BUILD` 7, as the real server does until 7h3.
   Its size is the stub ports of the kind, keys, `with` and loop rules of 7a and 7a1 in `validator.ts` and `model.ts`,
   the `startRun` guard, their validator test cases, and the corpus test's reader and skip lines.
-- **Needs:** 7b, 7a11.
+- **Needs:** 7b, 7a1.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders for the rules of 7a and
   7a1, the stub corpus test with the cases that the Stub corpus table runs at 7b2, and the 422 `not_available` of the
   stub's `startRun` on a `uses` file.
-- **Demo:** the stub loader gives the engine's answer on each one-file case of 7a and 7a11.
+- **Demo:** the stub loader gives the engine's answer on each one-file case of 7a and 7a1.
 
 ### 7b4: The stub resolver and its codes
 
