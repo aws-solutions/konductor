@@ -2,6 +2,7 @@
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { sharedSession } from '../support/session';
 import { stopLiveRuns } from '../support/stub-workflow';
 import { WorkflowCanvasPage } from '../support/workflow-canvas-page';
 
@@ -27,9 +28,13 @@ const SLOW = { timeout: 15_000 };
 const read = (name: string) => readFileSync(join(PROJECT, name), 'utf8');
 const gate = (page: Page) => page.getByTestId('run-gate-form');
 
-async function openRecipe(page: Page, name: string) {
+// `onRoot` is the recipe that the session reports as open, which the start screen offers to keep. The shared session
+// names the recipe that the run began on, so a case that moves the root back to it gives the root it moved to.
+async function openRecipe(page: Page, name: string, onRoot?: string) {
   const canvas = new WorkflowCanvasPage(page);
-  await canvas.openStartScreen();
+  await canvas.openStartScreen(
+    onRoot === undefined ? undefined : { ...sharedSession(), root: onRoot },
+  );
   // The recipe the page is on is offered as the one to keep, and the others to open.
   const keep = page.getByRole('button', { name: `Keep editing ${name}` });
   // The recipe may be one of this project or one of all projects, so the button is matched up to its scope.
@@ -78,7 +83,7 @@ test.afterEach(async ({ request }) => {
 
 test.afterAll(async ({ browser }) => {
   const page = await browser.newPage();
-  await openRecipe(page, rootBefore);
+  await openRecipe(page, rootBefore, 'gates');
   await page.close();
 });
 
@@ -87,7 +92,7 @@ test('approves a review with a note, writes the note, and goes on to the input',
 }) => {
   await runToReview(page);
 
-  await page.getByLabel('Note').fill('Reads well.');
+  await page.getByLabel('Note', { exact: true }).fill('Reads well.');
   await page.getByTestId('run-gate-approve').click();
 
   await expect(page.getByTestId('run-gate-instruction')).toHaveText(
@@ -111,7 +116,10 @@ test('rejects a review, which sends the run back to the draft and asks again on 
     SLOW,
   );
   await expect(page.getByText('pass 2 of 2')).toBeVisible();
-  await expect(gate(page)).toBeVisible();
+  await expect(page.getByTestId('run-gate-instruction')).toHaveText(
+    'Read the greeting and decide.',
+  );
+  await expect(page.getByTestId('run-gate-approve')).toBeEnabled();
 });
 
 test('answers an input, writes a file for each question, and the run passes', async ({
@@ -124,8 +132,8 @@ test('answers an input, writes a file for each question, and the run passes', as
     SLOW,
   );
 
-  await page.getByLabel('area').fill('The command line.');
-  await page.getByLabel('limit').fill('Nothing else.');
+  await page.getByLabel('area', { exact: true }).fill('The command line.');
+  await page.getByLabel('limit', { exact: true }).fill('Nothing else.');
   await page.getByTestId('run-gate-send').click();
 
   await expect(canvas.runStatus).toContainText('Run passed', SLOW);
