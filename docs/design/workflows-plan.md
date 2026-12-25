@@ -268,7 +268,7 @@ flowchart LR
 | 7a2  | 7a1                                  | Cross-file reading is a step of its own, after the rules of one file.                                                                                          |
 | 7a3  | 7a2                                  | The target codes read what the resolver of 7a2 finds, and their cases join the corpus of 7a.                                                                   |
 | 7a4  | 7a3                                  | Cycles walk the workflows that 7a2 finds, in the folder-case form and target codes that 7a3 adds.                                                              |
-| 7a13 | 7a4                                  | Depth counts the levels of the chains that 7a4 walks, and 7a4 and depth together hold about 1100 test lines (450 + 650), over the 1000 of size rule 4.         |
+| 7a13 | 7a4                                  | Depth counts the levels of the chains that 7a4 walks, and 7a4 and depth together hold about 1200 changed lines (500 + 700), over the 1000 of size rule 4.         |
 | 7a5  | 7a13                                 | The `with` keys and the child params read the used workflow that 7a2 finds, once 7a4 and 7a13 stop its cycles and depth.                                       |
 | 7a6  | 7a                                   | The server refuses the `uses` files that 7a's rules read, as 5a's server refused gate files.                                                                   |
 | 7a7  | 7a5                                  | The worst case counts the used workflows whose params 7a5 reads.                                                                                               |
@@ -383,7 +383,8 @@ later parts are not in the first release. Slice 14 is cut into 14a Kiro, 14b Cla
 - **Tests per step.** Unit tests for the core, functional tests with the fake harness through the real adapters,
   and Playwright tests for any canvas change.
 - **A release is a merge to main** that passes CI. A tagged release is a Konductor version with a git tag (`vX.Y.Z`). A
-  merge of a step to main is a release but not a tagged one; a change of the contract version is neither. The first step that adds a command a user can run (1c) adds a
+  merge of a step to main is a release but not a tagged one, and a change of the contract version is not a tagged one
+  either. The first step that adds a command a user can run (1c) adds a
   `CHANGELOG.md` entry. Docs and an example file ship in the same change as the feature.
 
 ## How slice 1 ships
@@ -1744,7 +1745,8 @@ skip or test its own behavior is split (size rule 6).
    canvas group holds the run rules that its routes serve, under that one group. A field of a run or stage state, with its
    read and its replay, belongs to the step that adds it, and a later step whose behavior writes it holds only the
    write; the loaded bytes that a child run reads belong to the step that loads them. A code of
-   [Reuse codes](workflows-spec.md#reuse-codes) belongs to the step that adds it, with its row. A rule that these sentences give to a step takes that step's group. A row that is not a stub step of named steps and whose group names no Reuse subsection (7b, 7k and 7k2)
+   [Reuse codes](workflows-spec.md#reuse-codes) belongs to the step that adds it, with its row. A rule that these sentences give to a step takes that step's group. A rule the spec states outside Reuse, and a
+   refusal that 7a or Run guards gives a step, takes the group of the step whose rule-group cell names it. A row that is not a stub step of named steps and whose group names no Reuse subsection (7b, 7k and 7k2)
    holds only what
    its cell names.
 4. **Limits.** A step has at most 400 lines of code, and at most 1000 lines of code, tests and mechanical lines
