@@ -66,7 +66,8 @@ export function shownStage(
   return (
     stages.find((stage) => stage.name === picked) ??
     stages.find((stage) => stage.status === 'running') ??
-    stages.find((stage) => stage.status === 'blocked') ??
+    // The last blocked stage halted the run, as the end line says.
+    stages.filter((stage) => stage.status === 'blocked').at(-1) ??
     stages.find((stage) => stageReported(run, stage.name)) ??
     stages[0]
   );
@@ -106,7 +107,11 @@ export function runEndText(
     ];
     return paths.length === 0 ? undefined : pathsText(paths);
   }
-  const stopped = run.stages.find((stage) => stage.status === 'blocked');
+  // The last blocked stage halted the run: after a loop exhausted with
+  // `continue`, a later stage can block after the tail.
+  const stopped = run.stages
+    .filter((stage) => stage.status === 'blocked')
+    .at(-1);
   if (stopped === undefined) return undefined;
   return blockedText(
     stopped,

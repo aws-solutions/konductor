@@ -12,6 +12,7 @@ export {
 export {
   DATA_IN,
   DATA_OUT,
+  DEFAULT_PASSES,
   LOOP_IN,
   LOOP_OUT,
   SEQUENCE_IN,

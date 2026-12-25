@@ -28,7 +28,10 @@ const COMMENTED =
   'A loop key of this stage has a comment, so the editor cannot change it without moving the comment. Change it in the YAML tab.';
 const METADATA =
   'A loop key of this stage uses an anchor, alias or tag, so the editor cannot change it safely. Change it in the YAML tab.';
-const NOT_WHOLE = '`max_iterations` must be a whole number from 2 to 20.';
+// A whole number out of range is written, so the check of the text reports it and holds Save back.
+const REFUSED_VALUE =
+  'The `max_iterations` of this stage is not a whole number from 2 to 20, so the controls cannot show it. Change it in the YAML tab.';
+const NOT_WHOLE = '`max_iterations` must be a whole number.';
 const FLOW =
   'This stage is written in braces, so the editor cannot take a loop key out of it. Change it in the YAML tab.';
 
@@ -132,6 +135,19 @@ export function loopEditBlocker(
     if (!isScalar(pair.value)) return LAYOUT;
     if (pair.value.anchor || pair.value.tag) return METADATA;
     if (hasComment(pair.key) || hasComment(pair.value)) return COMMENTED;
+  }
+  // The view leaves out a value the check refuses, so the controls would show the default in its place.
+  const max = uniquePair(map, 'max_iterations');
+  if (max && max !== 'duplicate' && isScalar(max.value)) {
+    const value: unknown = max.value.value;
+    if (
+      typeof value !== 'number' ||
+      !Number.isInteger(value) ||
+      value < 2 ||
+      value > 20
+    ) {
+      return REFUSED_VALUE;
+    }
   }
   return undefined;
 }
