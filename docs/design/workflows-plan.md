@@ -1671,7 +1671,7 @@ the release-binary test asserts slice 4 until 5n.
 ## Slice 7: Reuse
 
 A stage can run another workflow as a child run. The rules are in the [spec](workflows-spec.md#reuse-slice-7). The
-slice has forty-nine steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
+slice has forty-eight steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
 and `with` report as the spec's [Keys](workflows-spec.md#keys) rule says until 7k raises the constant in the engine
 (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine key
 and the canvas control reach a user in the same release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
@@ -1720,7 +1720,7 @@ these exceptions is split (size rule 6).
    | Group                         | Bullets of Reuse keys                                                                |
    | ----------------------------- | ------------------------------------------------------------------------------------ |
    | Reuse keys, one file          | Stage kind; Keys a `uses` stage takes; `with`, with the name pattern of its Key rule but not its declared-param part; the loop keys and a `uses` stage in a body (Loops); the count of a stage whose target the check does not read or whose `uses` value is not a valid name |
-   | Reuse keys, reach             | Where a name resolves; Which file a name finds; A used workflow checks clean; One `USES_` code for a stage, its order only, the `with` rules still checked beside it, and a target the check does not read, which is not missing; Cycles and depth |
+   | Reuse keys, reach             | Where a name resolves; Which file a name finds; A used workflow checks clean; One `USES_` code for a stage: the order of the codes, the `with` rules checked beside a code, and a target the check does not read, which is not missing; Cycles and depth |
    | Reuse keys, the used workflow | the declared-param part of the Key rule of `with` (a param of the used workflow, not `goal`); The child's params; A run has a worst case; the reach of gates (Loops); the rules not checked beside a `USES_` code, a `uses` value that is not a valid name, or a target the check does not read; the count of a stage with a `USES_` code (One `USES_` code) |
 
    A step holds more than one rule group when it adds a rule that belongs to a group other than its own; a later step's
@@ -1737,7 +1737,8 @@ these exceptions is split (size rule 6).
    load them. A corpus step adds no behavior and has the
    layer of the step whose rules it tests. A corpus step over a limit is split by the rules whose cases it holds, each
    part a corpus step of its own. 7a11 is a corpus step. The corpus part of a size is worked out, not guessed. A row
-   of Corpus cases is one case, whose file holds one stage for each input the row lists. A one-file case is 43 lines
+   of Corpus cases is one case, whose file holds one stage for each input that needs its own stage; the keys and params
+   of one target share its stage. A one-file case is 43 lines
    and 2 files: the mean `.yml` (11.7) plus `.json` (31.3) lines of the 154 cases of `workflow-canvas/api/corpus/`
    at `74e2e051`, counted with `wc -l`. That folder holds no folder case, so a folder case is a one-file case for its
    `root.yml` and `root.json`, plus 12 lines, the `.yml` mean, and 1 file for each target file in the row's Targets
@@ -1900,11 +1901,11 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 34 / 150 / 240 / 25        |
 | 7a11 | engine         | Reuse keys, one file: the corpus cases of 7a1                                                                                    | 28 / 0 / 602 / 0           |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 35 / 178 / 180 / 70        |
-| 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 37 / 90 / 820 / 0          |
+| 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 21 / 90 / 410 / 0          |
 | 7a4  | engine         | Reuse keys, reach: cycles and depth                                                           | 45 / 80 / 740 / 0          |
 | 7a5  | engine         | Reuse keys, the used workflow: the `with` keys and the child params                              | 30 / 60 / 590 / 0          |
 | 7a6  | server         | Reuse keys, one file: the real server's refusals of a `uses` file                                | 4 / 70 / 90 / 0            |
-| 7a7  | engine         | Reuse keys, the used workflow: the worst case                                                    | 19 / 60 / 350 / 0          |
+| 7a7  | engine         | Reuse keys, the used workflow: the worst case                                                    | 14 / 60 / 250 / 0          |
 | 7a8  | engine         | Reuse keys, the used workflow: the reach of gates                                                | 27 / 60 / 480 / 0          |
 | 7b   | stub, contract | The stub build and the rows of the first contract version                                                    | 6 / 120 / 80 / 0           |
 | 7b2  | stub           | The rules of 7a and 7a1, in the stub                                                                         | 6 / 200 / 120 / 0          |
