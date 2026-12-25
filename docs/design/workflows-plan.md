@@ -69,7 +69,7 @@ Claude native files. Those exports are slice 14.
 | 7a6  | The refusals on the real server                                                    | Read the 422 `not_available` of `startRun` on a file with a `uses` stage                                | 7a                                   |
 | 7a7  | The worst case                                                                     | Run `flow check` on a file whose used workflows make the worst case 101                                 | 7a5                                  |
 | 7a8  | The reach of gates                                                                 | Run `flow check` on a loop over a `uses` stage that reaches a `human_input` stage                       | 7a7                                  |
-| 7b   | The stub build and the rest of the first contract version                          | Read the `with` key rows and the four codes in the contract                                             | 7a8                                  |
+| 7b   | The stub build and the rest of the first contract version                          | Read the `with` key rows and the four `USES_` codes in the contract                                     | 7a8                                  |
 | 7b2  | The stub validator                                                                 | See the stub and the engine agree on the one-file cases of 7a and 7a1                                   | 7b, 7a1, 7a6                         |
 | 7b4  | The stub resolver and its codes                                                    | See the stub and the engine agree on the folder cases of 7a3, 7a4 and 7a13                              | 7b2                                  |
 | 7b3  | The stub reads the used workflow                                                   | See the stub corpus test and the engine agree on the cases of 7a5, 7a7 and 7a8                          | 7b4                                  |
@@ -388,7 +388,8 @@ later parts are not in the first release. Slice 14 is cut into 14a Kiro, 14b Cla
 - **A release is a merge to main** that passes CI. A tagged release is a Konductor version with a git tag (`vX.Y.Z`). A
   merge of a step to main is a release but not a tagged one. A change of the contract version does not tag a
   release. The first step that adds a command a user can run (1c) adds a
-  `CHANGELOG.md` entry. Docs and an example file ship in the same change as the feature.
+  `CHANGELOG.md` entry. Docs and an example file ship in the same change as the feature, except the guides of slice 7,
+  which 7k2 holds.
 
 ## How slice 1 ships
 
@@ -1705,8 +1706,8 @@ corpus case. Any other kind of line in another layer splits the step (size rule 
   feature, the doc lines of the step's behavior, and the contract rows, examples and version of the step's keys and
   codes.
 - **Serve:** answers with the step's own entry, and a condition that only chooses whether to serve it (a build check
-  or a presence check) is serving, not a branch, and so is the lift of a Run guards refusal whose route then answers
-  with that entry. For example, a served entry and the test filters in front of it, the stub constants and setting a
+  or a presence check) is serving, not a branch. The lift of a Run guards refusal whose route then answers with that
+  entry is also serving. For example, a served entry and the test filters in front of it, the stub constants and setting a
   test compares, and 7g7's lift of the stub's refusal on `checkWorkflow` and `saveWorkflow`.
 - **Skip:** leaves out a case of the step's own behavior that another layer serves only from its own step. For example, the
   real-server skip entries for the step's own stub cases.
@@ -1717,9 +1718,9 @@ corpus case. Any other kind of line in another layer splits the step (size rule 
 - **Corpus case:** a corpus case of size rule 5.
 
 The release step, 7k, raises the build slice in the engine and the stub together (D13) and is the one step that
-changes the behavior of more than one layer; its guides are 7k2, in the same
-[tagged release](#rules-for-every-slice), the one exception to the rule that docs and an example file ship in the
-same change as the feature.
+changes the behavior of more than one layer. 7k2 holds its guides. They ship in the same
+[tagged release](#rules-for-every-slice) but not the same change, the one exception to the rule in Rules for every
+slice that docs and an example file ship in the same change as the feature.
 
 **CHANGELOG.** Slice 7 has one `CHANGELOG.md` line, which the release step 7k adds; no other step of the slice changes
 `CHANGELOG.md`, as in slices 4 and 5.
@@ -1827,10 +1828,10 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
 - 7k makes the resolver of `check_text` a required argument, and every Rust caller passes one. A test that does not test the reach, and the engine's
   corpus loader for a one-file case, pass the empty resolver, which marks every target as not read rather than
   missing. The stub keeps the resolver optional.
-- The empty resolver implements the resolver port and reads nothing. The core and adapters crates each define their
-  own in `tests/common/` and in a `#[cfg(test)]` module, and the CLI in a `#[cfg(test)]` module, so no code outside
-  tests reaches it, with no Cargo change. 7a2 adds the core crate's `#[cfg(test)]` copy, which the reads-nothing rows of 7a2 and 7a3 use, and 7k adds
-  the others.
+- The empty resolver implements the resolver port and reads nothing. It is defined only in test code, so no code
+  outside tests reaches it, with no Cargo change. 7a2 adds its copy in a `#[cfg(test)]` module of the core crate, which
+  the reads-nothing rows of 7a2 and 7a3 use. 7k adds the copies in the core crate's `tests/common/`, in the adapters
+  crate's `tests/common/` and a `#[cfg(test)]` module, and in a `#[cfg(test)]` module of the CLI.
 - The resolver port of 7a2 is a public trait of the core crate, as `WorkflowSource` is, so a crate outside the core
   can implement it, as `workflow-engine/adapters/tests/corpus.rs` implements `WorkflowSource` for its `NoFiles`.
 - A check that passes no resolver, or the empty resolver, is the check of one file alone of the
@@ -1840,7 +1841,8 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
 starts, continues or stops a `uses` run, and which step lifts the refusal, on the real server and in the stub; the
 steps name it and do not restate it. `Stub in full` and `Server in full` are the first steps at which each answers the
 route with every field the contract gives it on each answer it does not refuse; for a route that side still refuses,
-it is the step that adds the last field of the answer the lift opens. A refusal lifts no earlier than that step; `none` means the route is
+it is the step that adds the last field of the answer the lift opens, or the lift step itself when that answer has
+no field of this slice, as for the run routes. A refusal lifts no earlier than that step; `none` means the route is
 not refused. The contract adds a field first and each side serves it from its own step, and in between the contract
 tests compare only the served fields, through the `servedFields` filter that 7g adds and the filter it adds to `contract_stage_fields`
 for `stage_fields` and through examples that gain a field only at the step that serves it on both sides (7h for the `used`
@@ -1862,12 +1864,12 @@ only reads it, and `listRuns` leaves child runs out from 7g5 in the stub and 7h2
 | `createWorkflow` of a `uses` file    | 7a6            | 7h                    | 7b2             | 7b2          | 7g4                   | 7g4          | 7h             |
 | `checkWorkflow` of a `uses` file     | 7a6            | 7h                    | 7b2             | 7b2          | 7g7                   | 7g7          | 7h             |
 | `saveWorkflow` of a `uses` file      | 7a6            | 7h                    | 7b2             | 7b2          | 7g7                   | 7g7          | 7h             |
-| `startRun` of a `uses` file          | 7a6            | 7h3                   | 7b2             | 7b2          | 7g6                   | 7g5          | 7h2            |
-| `resumeRun` of a `uses` run          | 7a6            | 7h3                   | 7b2             | 7b2          | 7g6                   | 7g5          | 7h2            |
-| `resumeRun` by a child run's id      | 7e9            | 7h3 (409 `child_run`) | 7g5             | 7g5          | 7g6 (409 `child_run`) | 7g5          | 7h2            |
-| `answerStage` by a child run's id    | 7e9            | 7h4                   | 7g5             | 7g5          | 7g6                   | 7g5          | 7h2            |
-| `sendStageInput` by a child run's id | 7e9            | 7h4                   | 7g5             | 7g5          | 7g6                   | 7g5          | 7h2            |
-| `stopRun` by a child run's id        | 7e9            | 7h4                   | 7g5             | 7g5          | 7g6                   | 7g5          | 7h2            |
+| `startRun` of a `uses` file          | 7a6            | 7h3                   | 7b2             | 7b2          | 7g6                   | 7g6          | 7h3            |
+| `resumeRun` of a `uses` run          | 7a6            | 7h3                   | 7b2             | 7b2          | 7g6                   | 7g6          | 7h3            |
+| `resumeRun` by a child run's id      | 7e9            | 7h3 (409 `child_run`) | 7g5             | 7g5          | 7g6 (409 `child_run`) | 7g6          | 7h3            |
+| `answerStage` by a child run's id    | 7e9            | 7h4                   | 7g5             | 7g5          | 7g6                   | 7g6          | 7h4            |
+| `sendStageInput` by a child run's id | 7e9            | 7h4                   | 7g5             | 7g5          | 7g6                   | 7g6          | 7h4            |
+| `stopRun` by a child run's id        | 7e9            | 7h4                   | 7g5             | 7g5          | 7g6                   | 7g6          | 7h4            |
 
 **Stub corpus.** This table is the one place that says which `corpus-uses` cases the stub corpus test runs at each stub
 step; the steps name it and do not restate it. A skipped case names the step that runs it.
@@ -2214,7 +2216,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 ### 7b: The stub build and the rest of the first contract version
 
 - **Adds:** the setting `STUB_BUILD`, and the skipped list of the stub when `STUB_BUILD` is 7: `3b`, and 6 when slice 6
-  has not shipped. The four diagnostic codes go in the contract and in `DIAGNOSTIC_CODES` of `stub-api/core/model.ts`,
+  has not shipped. The four `USES_` codes of [Reuse codes](workflows-spec.md#reuse-codes) go in the contract and in `DIAGNOSTIC_CODES` of `stub-api/core/model.ts`,
   which the drift test compares with the contract, with the `LOOP_TOO_LONG` row (the used workflow's worst case in the
   sum, the position at the `uses` value) and the `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses`
   and `with` cases. They go in the contract minor version that 7a1 opens when no release is tagged between them, and in
@@ -2226,7 +2228,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Needs:** 7a8.
 - **Tests:** the drift test, `npm run api:lint` with a schema case for the amended `LOOP_TOO_LONG` row, the
   `openapi.test.ts` cases for the version paragraph and for each key listed once, and `keys.test.ts`.
-- **Demo:** the contract lists the `with` key rows and the four codes, and the stub at `STUB_BUILD` 7 skips `3b`, and 6 when slice 6 has not shipped.
+- **Demo:** the contract lists the `with` key rows and the four `USES_` codes, and the stub at `STUB_BUILD` 7 skips `3b`, and 6 when slice 6 has not shipped.
 
 ### 7b2: The stub validator
 
