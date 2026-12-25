@@ -2066,7 +2066,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Adds:** the rules of 7a2, 7a3 and 7a4 in the stub: a resolver from the place of the checked file and farther (a
   user root skips the project store), over the project store, then the user store, then the Library. The corpus test
   runs the cases of `corpus-uses` for the rules of 7a2, 7a3 and 7a4 against the stub loader too, beside those that
-  7b2 runs, and its skips that name 7b4 go; the cases whose skip names 7b3 stay skipped. For a folder case, the stub corpus test builds its resolver from the case's `project/`, `user/` and
+  7b2 runs, and the skips of 7b2 that name 7b4 go; the cases whose skip names 7b3 stay skipped. For a folder case, the stub corpus test builds its resolver from the case's `project/`, `user/` and
   `library/` folders, with a test-only Library from `library/`, finds `root.yml` as the project workflow `root`, and
   compares with `<case>/root.json`.
   Its size is the stub resolver over three stores, the target codes, cycles and depth of 7a3 and 7a4, the folder-case
