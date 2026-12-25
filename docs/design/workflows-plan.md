@@ -275,7 +275,7 @@ flowchart LR
 | 7a6  | 7a                                   | The server refuses the `uses` files that 7a's rules read, as 5a's server refused gate files.                                                                   |
 | 7a7  | 7a5                                  | Ordered after 7a5, which reads the used workflows that the worst case also reads.                                                                              |
 | 7a8  | 7a7                                  | Ordered after 7a7: the reach of gates reads the same used workflows as the worst case.                                                                         |
-| 7b   | 7a8                                  | The contract rows describe what the engine checks, through 7a8.                                                                                                |
+| 7b   | 7a8                                  | The contract rows describe the engine's checks, up to the reach of gates of 7a8.                                                                               |
 | 7b2  | 7b, 7a1, 7a6                         | The stub checks one file under the stub build and the codes of 7b, against the cases of 7a and 7a1, and holds the refusals of Run guards that name 7b2, which the real server makes from 7a6. |
 | 7b4  | 7b2                                  | The stub resolver reads the `uses` kind of the stub validator that 7b2 adds, against the corpus cases that 7a3, 7a4 and 7a13 hold.                      |
 | 7b3  | 7b4                                  | The stub reads the params and the worst case of the used workflow that 7b4 finds.                                                                              |
@@ -291,7 +291,7 @@ flowchart LR
 | 7e5  | 7e4                                  | Repeats test a reserve that fails on a second pass, which 7e4 adds.                                                                                            |
 | 7e6  | 7e5                                  | Ordered after 7e5: the time limits hold for each session of a child run.                                                                                       |
 | 7e7  | 7e6                                  | Waiting reads the shared hour of 7e6, which a gate wait does not count in, in a child run that starts and repeats.                                             |
-| 7e8  | 7e7                                  | Stop and the settle act on a tree whose runs can wait.                                                                                                         |
+| 7e8  | 7e7                                  | Stop and the settle act on a tree whose runs can be waiting.                                                                                                   |
 | 7f   | 7e8                                  | A resume starts a child run, and a stop can end it.                                                                                                            |
 | 7e9  | 7e8, 7f                              | The refusal on `flow run` lifts once a tree can run, wait and stop, with the refusal of 7f to resume a child run.                                              |
 | 7g   | 7b3                                  | Ordered after 7b3: the contract's second version follows the stub's last check step.                                                                           |
@@ -299,7 +299,7 @@ flowchart LR
 | 7g3  | 7g2, 7c                              | The contract carries what the run state adds, in the next minor version after the one that 7g opens.                                                           |
 | 7g4  | 7g2                                  | The stub serves the workflow-document fields that 7g and 7g2 define.                                                                                           |
 | 7g5  | 7g3, 7g4                             | The stub serves the child runs that 7g3 defines, beside the documents of 7g4.                                                                                  |
-| 7g6  | 7g5                                  | Runs and actions need the read side.                                                                                                                           |
+| 7g6  | 7g5                                  | Runs and actions by a child run's id need the child runs that 7g5 reads.                                                                                       |
 | 7g7  | 7a8, 7g4                             | 7g7 builds the map from the reach of 7a8 and puts it in the check answer, with the stub of 7g4 to compare.                                                     |
 | 7h   | 7a6, 7d, 7g4, 7g7                    | The workflow routes serve the `used` view that 7g7 builds and lift 7a6's refusal, as 7g4's stub cases show, with the trust hash of 7d behind the `trusted` flag of `getWorkflow`.|
 | 7h2  | 7e9, 7f, 7g5, 7h                     | The server serves real child runs, which `flow run` starts from 7e9, and the runs that resume reads, with the stub cases of 7g5.                               |
