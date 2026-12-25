@@ -1722,7 +1722,7 @@ these exceptions is split (size rule 6).
    | Group                         | Bullets of Reuse keys                                                                |
    | ----------------------------- | ------------------------------------------------------------------------------------ |
    | Reuse keys, one file          | Stage kind; Keys a `uses` stage takes; `with`, with the name pattern of its Key rule but not its declared-param part; the loop keys and a `uses` stage in a body (Loops); the count of a stage whose target the check does not read or whose `uses` value is not a valid name |
-   | Reuse keys, reach             | Where a name resolves; Which file a name finds; A used workflow checks clean; One `USES_` code for a stage, its order only; Cycles and depth |
+   | Reuse keys, reach             | Where a name resolves; Which file a name finds; A used workflow checks clean; One `USES_` code for a stage, its order only, and the `with` rules still checked beside it; Cycles and depth |
    | Reuse keys, the used workflow | the declared-param part of the Key rule of `with` (a param of the used workflow, not `goal`); The child's params; A run has a worst case; the reach of gates (Loops); the rules not checked beside a `USES_` code; the count of a stage with a `USES_` code (One `USES_` code) |
 
    A step holds more than one rule group when it adds a rule that belongs to a group other than its own; a later step's
@@ -1906,8 +1906,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 - **Adds:** the keys `stages[].with` and `stages[].with.<name>` in the key table and in `keys::find` (tag 7, a sub-key
   takes its parent's tag, as `outputs.<name>` does); the rules for `with` shapes, values and references, and the loop
-  rules for the kind (a `uses` stage as a tail and in a body, and a `uses` stage whose target the check does not read
-  counting 1 for each pass in the worst case, as a stage with a `USES_` code does), in the core types and in `flow check`
+  rules for the kind (a `uses` stage as a tail and in a body, and a `uses` stage whose target the check does not read,
+  or whose `uses` value is not a valid name, counting 1 for each pass in the worst case, as a stage with a `USES_` code does), in the core types and in `flow check`
   and `flow show` output; and `with` as written in the view of a `uses` stage and in `flow show`.
   `workflow-engine/core/tests/keys.rs` gets the `with` and `with.<name>` rows, and `with_effective_key` (or
   `NO_EFFECT_ON_ITS_OWN`) gains `stages[].with` and `stages[].with.<name>`. So that the engine, the contract and the
@@ -1929,7 +1929,7 @@ The rule-group table gives the rule group of each step, in the subsections of
     later stage's output and one to this stage's own output (`INVALID_VALUE`), a key that breaks the param name pattern
     (`INVALID_NAME` at the key), and a `\{` escape (clean);
   - loops: the three loop keys on a `uses` stage, and a `uses` stage as a tail and in a body (clean), a `uses` stage
-    in a body of 3 passes that counts 3 in the worst case, and a loop key or a
+    in a body of 3 passes that counts 3 in the worst case, the same with `uses: a/b`, and a loop key or a
     body stage that is none of agent, `human_review` and `uses` (`INVALID_VALUE`);
   - `flow show` and the view of a `uses` stage carry `with` as written.
 - **Demo:** in a build with `preview-slice-7`, `flow check` prints a code on each file with a broken `with` value or loop
@@ -1999,7 +1999,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   check. 7a4 adds a folder case, in the form of 7a3, for each of: a self use, a two-file cycle, a cycle back to
   `root.yml`, a cycle below the used workflow, `USES_TOO_DEEP` at depth 5, depth 4 clean, a missing fifth workflow, a stage with
   two causes (the code the spec order picks), and the same name in two places (clean). The other rules of 7a4 are
-  engine unit tests only: each gives a code at a position that one of these cases already shows, and a workflow reached
+  engine unit tests only: each gives a code at a position that one of these cases already shows, except a cycle beside a broken `with`
+  value, which no folder case holds because a folder case of 7a3 and 7a4 has no `with` entry, and a workflow reached
   at two depths shows nothing that a check answer holds.
 - **Needs:** 7a3.
 - **Tests:** unit, each with its position:
@@ -2017,7 +2018,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 ### 7a5: The used workflow's `with` keys and params
 
 - **Adds:** the rules that read the params of the used workflow: the `with` keys and the params of the child, and a
-  `corpus-uses` case for each rule.
+  `corpus-uses` case, a folder case in the form of 7a3 where the rule reads the used workflow, for each rule that a diagnostic or the view shows.
 - **Needs:** 7a4.
 - **Tests:** unit, each with its position:
   - `with` keys: an undeclared key whose value holds a line feed (one `INVALID_VALUE` at the key, with a `corpus-uses`
@@ -2029,6 +2030,7 @@ The rule-group table gives the rule group of each step, in the subsections of
     and a required param with no source (`INVALID_VALUE` at the `uses` value), with a default (clean), with a required
     parent param of that name (clean), with a parent param of that name that has a default (clean), and with an optional
     parent param of that name that has no default (`INVALID_VALUE` at the `uses` value).
+  - the corpus suite, with the cases that Adds names.
 - **Demo:** `flow check` on a file whose `with` names a key the child has no param for prints `INVALID_VALUE` at the key.
 
 ### 7a6: The refusals on the real server
@@ -2045,18 +2047,19 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7a7: The worst case
 
-- **Adds:** the worst case that counts used workflows, with a `corpus-uses` case for each rule.
+- **Adds:** the worst case that counts used workflows, with a case of `corpus-uses`, a folder case in the form of 7a3 where the rule reads the used workflow, for each rule that a diagnostic or the view shows.
 - **Needs:** 7a5.
 - **Tests:** unit, each with its position:
   - worst case: a stage whose `uses` value is `a/b`, which counts 1 for each pass;
   - worst case: a `uses` stage outside a body, in a body of 3 passes and as a tail, a used workflow that has a loop, a
     total of exactly 100 and of 101 with the position at the `uses` value, and a stage with a `USES_` code counting 1 for each pass, also in a body of 3 passes;
+  - the corpus suite, with the cases that Adds names.
 - **Demo:** `flow check` on a file whose used workflows make the worst case 101 prints `LOOP_TOO_LONG` at the
   `uses` value.
 
 ### 7a8: The reach of gates
 
-- **Adds:** the `human_input` and `human_review` reach, with a `corpus-uses` case for each rule.
+- **Adds:** the `human_input` and `human_review` reach, with a case of `corpus-uses`, a folder case in the form of 7a3 where the rule reads the used workflow, for each rule that a diagnostic or the view shows.
 - **Needs:** 7a7.
 - **Tests:** unit, each with its position:
   - loops: a `uses` stage that reaches a `human_input` stage at depth 1 and at depth 3, in a body and as a tail
@@ -2065,6 +2068,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   - `on_exhausted: continue` on a `uses` stage that reaches a `human_review` stage at depth 1 and at depth 3
     (`INVALID_VALUE` at the `on_exhausted` value), `halt` there (clean), the same with no `on_fail` (`MISSING_KEY`
     only, with a `corpus-uses` case), and a target with a `USES_` code (no `INVALID_VALUE` beside the code);
+  - the corpus suite, with the cases that Adds names.
 - **Demo:** `flow check` on `ship-feature` says ok, and on each broken file prints its code.
 
 ### 7b: The stub build and the rest of the first contract version
@@ -2439,7 +2443,7 @@ The rule-group table gives the rule group of each step, in the subsections of
     one entry for two `uses` stages of one name; no entry for a stage with no `name` or with `uses` and `agent`; an
     entry that is `null` for `uses: a/b` and for a stage with `USES_TARGET_MISSING`.
   - `flow check --json` of `ship-feature`, which carries the `used` map; the corpus suites of both loaders with the
-    `used` map in each clean folder case; a file with no `uses` stage, whose answer has no map.
+    `used` map in each folder case; a file with no `uses` stage, whose answer has no map.
 - **Demo:** `flow check --json ship-feature` prints the `used` entry of `review-code`.
 
 ### 7h: The real server's workflow routes
