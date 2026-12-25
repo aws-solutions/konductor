@@ -86,7 +86,7 @@ Claude native files. Those exports are slice 14.
 | 7e6  | The time limits of a child run                                                     | Read `TIMEOUT` on a `uses` stage whose child session timed out                                          | 7e5                                  |
 | 7e7  | Waiting                                                                            | Read a parent as waiting while its child's gate waits                                                   | 7e6                                  |
 | 7e8  | Stop and the dead owner                                                            | Stop a parent from the id of its child run                                                              | 7e7                                  |
-| 7e9  | `flow run` of a workflow that uses another                                         | Run `ship-feature` from the terminal                                                                    | 7e8                                  |
+| 7e9  | `flow run` of a workflow that uses another                                         | Run `ship-feature` from the terminal                                                                    | 7e8, 7f                              |
 | 7f   | Resume and verify                                                                  | Resume a run and start the used workflow again                                                          | 7e8                                  |
 | 7g   | The contract for the stage kind                                                    | Validate a `uses` stage against the contract                                                            | 7b3                                  |
 | 7g2  | The contract for reuse documents                                                   | Validate a workflow document with a `uses` stage against the contract                                   | 7g                                   |
@@ -191,7 +191,7 @@ flowchart LR
     s7e5 --> s7e6["7e6"]
     s7e6 --> s7e7["7e7"]
     s7e7 --> s7e8["7e8"]
-    s7e8 --> s7e9["7e9"]
+    s7e8 & s7f --> s7e9["7e9"]
     s7e8 --> s7f["7f"]
     s7b3 --> s7g["7g"]
     s7g --> s7g2["7g2"]
@@ -290,7 +290,7 @@ flowchart LR
 | 7e6  | 7e5                                  | The time limits read the child sessions that a repeat starts.                                                                                                  |
 | 7e7  | 7e6                                  | Waiting needs a child run that starts and repeats.                                                                                                             |
 | 7e8  | 7e7                                  | Stop and the settle act on a tree whose runs can wait.                                                                                                         |
-| 7e9  | 7e8                                  | The refusal on `flow run` lifts once a tree can run, wait and stop.                                                                                            |
+| 7e9  | 7e8, 7f                              | The refusal on `flow run` lifts once a tree can run, wait and stop, with the refusal of 7f to resume a child run.                                              |
 | 7f   | 7e8                                  | A resume starts a child run, and a stop can end it.                                                                                                            |
 | 7g   | 7b3                                  | The contract carries the stage kind that the checks add.                                                                                                       |
 | 7g2  | 7g                                   | The contract carries the rest of a workflow document, in the version that 7g opens.                                                                            |
@@ -1704,7 +1704,9 @@ request a reviewer can read in one sitting. These may cross a layer:
 - the lines that pass the resolver at the callers that Resolver callers names for the step.
 
 The release step, 7k, raises the build slice in the engine and the stub together (D13) and is the one step that
-touches more than one layer; its guides are 7k2, in the same release. A step that changes more than one layer outside
+touches more than one layer; its guides are 7k2, in the same release, the one exception to docs that ship in the
+same change as the feature. In this slice a release is cut when a version is tagged; a merge of a step to main is
+not a cut release. A step that changes more than one layer outside
 these exceptions is split (size rule 6).
 
 **CHANGELOG.** Slice 7 has one `CHANGELOG.md` line, which the release step 7k adds; no other step of the slice changes
@@ -1736,8 +1738,9 @@ these exceptions is split (size rule 6).
 
    A step holds more than one rule group when it adds a rule that belongs to a group other than its own; a later step's
    test of an earlier rule does not count. A reason's `repeats()` value belongs to the step that adds the reason, and the
-   `stage_state` events of a change belong to the step that makes the change. A field of a run or stage state, and its
-   replay, that a step's behavior writes belongs to that step, and so do the loaded bytes that a child run reads. A code of
+   `stage_state` events of a change belong to the step that makes the change. A field of a run or stage state, with its
+   read and its replay, belongs to the step that adds it, and a later step whose behavior writes it holds only the
+   write; the loaded bytes that a child run reads belong to the step that loads them. A code of
    [Reuse codes](workflows-spec.md#reuse-codes) belongs to the step that adds it, with its row. A row whose group names no Reuse subsection (7b, 7k and 7k2) holds only what
    its cell names.
 4. **Limits.** A step has at most 400 lines of code, and at most 1000 lines of code, tests and mechanical lines
@@ -1808,7 +1811,9 @@ refusal is 422 `not_available` with the message of 7a. `Stub reaches it` is the 
 asked the route for a `uses` run: it reads a `uses` file from 7b2 and holds child runs from 7g5. The stub serves a
 route before the real server, because its steps come first, and it refuses the route from the step that reaches it
 until the step that serves it, so the stub answers a route for a `uses` run only from the step at which it can run
-one.
+one. A child run's id is never resumed, so it has no row: the engine refuses it from 7f, which 7e9 needs, so no child
+run exists without it, and the real server answers 409 `cannot_resume` with reason `child_run` from 7h3. `getRun` and
+`listRuns` of a child run only read it.
 
 | Route                                | Server refuses | Server lifts | Stub reaches it | Stub refuses | Stub lifts |
 | ------------------------------------ | -------------- | ------------ | --------------- | ------------ | ---------- |
@@ -2394,7 +2399,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** the console names `<stage>/<child stage>`, the terminal prompt of a child's gate, the lift of 7a's refusal
   on `flow run`, with the exit 64 for a reached gate and no terminal, and the matching lines of `cli/README.md` and
   `workflow-engine/README.md`.
-- **Needs:** 7e8.
+- **Needs:** 7e8, 7f.
 - **Tests:** functional: the console names, a grandchild's as `a/b/c`; a gate in a child answered at the terminal prompt of `flow run`, which names
   it `<stage>/<child stage>`, and the child going on; a run whose child halts, which exits 1; a `flow run` with no terminal and gates in two children, which
   exits 64 with the path of the first in a depth-first walk; a parent gate after a `uses` stage whose child holds a
