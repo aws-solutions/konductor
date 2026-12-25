@@ -1730,8 +1730,8 @@ these exceptions is split (size rule 6).
    Step size and the release step 7k, or is over a limit of rule 4 that rule 5 does not
    bring under it, is split into steps that each add part of its rules, with their own tests.
 7. **Estimates and findings.** Each estimate in the rule-group table is a guess written before the code exists. The step's own
-   pull request measures its real size before its review, and a measured size that breaks rule 3 or 4 splits the step
-   then, by rules 5 and 6. So a finding that an estimate may be off is answered by this rule, unless the estimate is
+   pull request measures its real size before its review, and a measured size that breaks rule 4, or a measured step that
+   holds more than one rule group (rule 3), splits the step then, by rules 5 and 6. So a finding that an estimate may be off is answered by this rule, unless the estimate is
    wrong on its face, for example when it leaves out a file that the step's text names. Rule 5 is applied to the
    estimates, so a corpus step that the rule-group table lists stays a step of its own whatever the measured sizes.
 
@@ -1751,14 +1751,14 @@ implement the resolver port and read nothing. Each crate that needs it defines i
 tests of the core crate, of the adapters, of the CLI, and the engine corpus loader's test), so no code outside tests
 can reach it, with no Cargo change. The resolver port of 7a2 is a public trait of the core crate, as `WorkflowSource`
 is, so a crate outside the core can implement it, as `workflow-engine/adapters/tests/corpus.rs` implements
-`WorkflowSource` for its `NoFiles`. So no caller outside tests can check a `uses` file without a resolver that reads its
-target. The stub's loader passes none for a one-file case. A check that passes no resolver, or
+`WorkflowSource` for its `NoFiles`. So the crates ship no empty resolver, and a caller outside tests passes the resolver of
+7a2. The stub's loader passes none for a one-file case. A check that passes no resolver, or
 the empty resolver, builds no `used` map.
 
 **Stub corpus.** This table is the one place that says which `corpus-uses` cases the stub corpus test runs at each stub
 step; the steps name it and do not restate it. A skipped case names the step that runs it.
 
-| Stub step | Cases of 7a and 7a1 | Cases of 7a2, 7a3 and 7a4 | Cases of 7a5, 7a7 and 7a8 |
+| Stub step | Cases of 7a9 and 7a11 | Cases of 7a3 and 7a4    | Cases of 7a5, 7a7 and 7a8 |
 | --------- | ------------------- | ------------------------- | ------------------------- |
 | 7b2       | run                 | skipped (7b4)             | skipped (7b3)             |
 | 7b4       | run                 | run                       | skipped (7b3)             |
@@ -1981,7 +1981,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   A cycle back to the root of a folder case is `USES_CYCLE` in the engine loader. `workflow-engine/core/tests/codes.rs`
   lists `USES_CYCLE` and `USES_TOO_DEEP` after the codes of 7a3, in spec order, each raised through a resolver-backed
   check. 7a4 adds a folder case, in the form of 7a3, for each of: a self use, a two-file cycle, a cycle back to
-  `root.yml`, a cycle below the used workflow, `USES_TOO_DEEP` at depth 5, depth 4 clean, and a missing fifth workflow.
+  `root.yml`, a cycle below the used workflow, `USES_TOO_DEEP` at depth 5, depth 4 clean, and a missing fifth workflow. The other
+  rules of 7a4 are engine unit tests only, because each gives a code at a position that one of these cases already shows.
 - **Needs:** 7a3.
 - **Tests:** unit, each with its position:
   - one workflow reached at two depths (A to X, and A to B to C to X to Y), whose depth is found for each chain;
@@ -1991,7 +1992,8 @@ The rule-group table gives the rule group of each step, in the subsections of
     and a cycle in a stage that also has a broken `with` value; the same name in two places is no cycle;
     `USES_TOO_DEEP` at A's stage for A to B to C to D to E and clean for A to B to C to D; one code for a stage that has
     two causes, in the order of the spec; a missing target as the fifth workflow of the chain (A to B to C to D to a missing E), which is no level
-    (`USES_TARGET_INVALID` at A's stage, no `USES_TOO_DEEP`).
+    (`USES_TARGET_INVALID` at A's stage, no `USES_TOO_DEEP`);
+  - the corpus suite, with the folder cases that Adds lists.
 - **Demo:** `flow check` on a file that uses itself prints `USES_CYCLE`.
 
 ### 7a5: The used workflow's `with` keys and params
