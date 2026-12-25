@@ -12,9 +12,9 @@
 # only files a run leaves behind are the ones its stages declare and the
 # critique document.
 #
-# Left out: `mode: interactive`. Walking a user through each finding needs the
-# human-input stage kind, and running one of two resolution paths needs
-# per-stage conditions; both belong to later slices. The port runs the SOP's
+# Left out: `mode: interactive`. Running one of two resolution paths needs
+# per-stage conditions, which belong to a later slice, and a stage that asks
+# about each finding would need to know how many findings there are. The port runs the SOP's
 # own default, `mode: auto`, where the agent picks each resolution and gives a
 # reason for it. `mode` is therefore not declared at all, because a declared
 # param this port ignored would promise a mode it cannot run, and the `Mode:`
