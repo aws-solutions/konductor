@@ -1686,11 +1686,11 @@ build with the feature, and the release-binary test asserts the released slice (
 **Step size.** Each step changes one layer: the engine (the core crate, the adapters crate outside `src/canvas/`, and
 the `flow` commands), the server (`workflow-engine/adapters/src/canvas/`), the stub and the contract, the canvas page, or the docs. It adds one behavior, which its title names and which
 is one rule group of the spec, with the tests that name it, and it is one pull request a reviewer can read in one
-sitting. Five things may cross a layer: moving an existing test case that the step would break, a guard that keeps
+sitting. Six things may cross a layer: moving an existing test case that the step would break, a guard that keeps
 another layer refusing the behavior until its own step lands, the doc lines that describe the step's own behavior,
 the stub constants, the served entries (a check answer of the stub among them), the contract examples and the contract's key rows that a test compares with
-each other, with the contract version that holds them, and the CI lines that build with the step's
-feature.
+each other, with the contract version that holds them, the CI lines that build with the step's
+feature, and the mechanical lines that a changed signature forces.
 The release step, 7k, raises the build slice in the engine and the stub together (D13) and is the one step that
 touches more than one layer; its guides are 7k2, in the same release. A step that breaks the rule is split.
 
@@ -1704,8 +1704,10 @@ counted in that column only, and once, as the line it adds or changes. A step ov
 that holds more than one rule group, is split; test and mechanical lines do not count toward that limit. A step whose
 changed lines of code, tests and mechanical lines come to over 1000 together keeps the corpus cases of its own rules and
 moves the corpus cases of earlier steps' rules into steps of their own, one for each rule group, which add no behavior
-and need the step that makes those cases checkable, as 7a9 and 7a10 do; any other step over 1000 lines is split by rule
-group. A size finding on a step under the 400 and 1000 limits that holds one rule group is answered by its measured size
+and need the step that makes those cases checkable, as 7a9 and 7a10 do; any other step over 1000 lines, or one still
+over 1000 after its earlier cases move, is split into steps that each add part of its rules, with their own tests. A
+step's rule group is the text before the colon in its row of the table below; a stub step that holds the rules of
+named engine steps holds the rule groups of those steps as one. A size finding on a step under the 400 and 1000 limits that holds one rule group is answered by its measured size
 once its pull request is open, and by its estimate before.
 
 The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reuse-slice-7):
@@ -1747,7 +1749,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | 7g4  | stub           | Reuse canvas: the contract list, workflow documents, served by the stub                       | 4 / 110 / 100 / 0          |
 | 7g5  | stub           | Reuse canvas: the contract list, child runs read, served by the stub                          | 3 / 90 / 90 / 0            |
 | 7g6  | stub           | Reuse canvas: the contract list, runs and actions by a child run's id, served by the stub     | 3 / 100 / 140 / 0          |
-| 7g7  | engine         | Reuse canvas: the `used` map, built and in the check answer                                   | 24 / 130 / 360 / 0         |
+| 7g7  | engine         | Reuse canvas: the `used` map, built and in the check answer                                   | 40 / 130 / 380 / 0         |
 | 7h   | server         | Reuse canvas: the contract list, the workflow routes, served by the real server                  | 5 / 120 / 200 / 0          |
 | 7h2  | server         | Reuse canvas: the contract list, the read side of child runs, served by the real server          | 3 / 80 / 120 / 0           |
 | 7h3  | server         | Reuse canvas: the contract list, `startRun` and `resumeRun`, real server                      | 2 / 60 / 160 / 0           |
@@ -1911,7 +1913,9 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 ### 7a10: The corpus of where a name resolves
 
-- **Adds:** a folder case of `corpus-uses` for each rule of 7a2 except a skipped file, as 7a3 writes them. Where two
+- **Adds:** a folder case of `corpus-uses` for each rule of 7a2 whose checked file is a project file, as 7a3 writes
+  them. The rules that check from a user or shipped file or from a working folder outside a project, a planned Library
+  row and a skipped file are engine unit tests only, because a folder case checks `root.yml` as a project file. Where two
   places hold the name, the file that must not be found does not check clean, so a case that finds it gives
   `USES_TARGET_INVALID`.
 - **Needs:** 7a3.
@@ -2016,7 +2020,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   changed as in 7a (the kind table row drops `uses`, and the `STAGE_KIND_AMBIGUOUS` case moves to `run`). It adds a
   resolver from the place of the checked file and farther (a user root skips the project store), over the project
   store, then the user store, then the Library. The corpus test runs the cases of `corpus-uses` for the rules of 7a,
-  7a1, 7a2, 7a3 and 7a4 against the stub loader, and skips the rest, each skip naming 7b3. For a folder case, the stub corpus
+  7a1, 7a2, 7a3 and 7a4 against the stub loader, and skips the rest, each skip naming 7b3. It checks a one-file case
+  with no resolver, as 7a9 does. For a folder case, the stub corpus
   test builds its resolver from the case's `project/`, `user/` and `library/` folders, with a test-only Library from
   `library/`, finds `root.yml` as the project workflow `root`, and compares with `<case>/root.json`. As a guard until
   7g6, the stub's `startRun` answers 422 `not_available` for a `uses` file at `STUB_BUILD` 7, as the real server does
@@ -2341,7 +2346,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 - **Adds:** the `used` map in `workflow-engine/core/src/view.rs`, one entry for each `uses` stage, built from the
   reach of 7a8 and present when the file has errors, in the check answer of the core, and with it in
-  `flow check --json`, the stub's check answer and the `.json` files of `corpus-uses`, which both loaders compare.
+  `flow check --json`, the stub's check answer and the `.json` files of the folder cases of `corpus-uses`, which both
+  loaders compare. A one-file case is checked with no resolver and has no reach, so its answer has no map.
 - **Needs:** 7a8, 7g4.
 - **Tests:** unit, on the core:
   - the `used` map: each field for a used workflow with a gate at depth 3; `params` in the order of the used
