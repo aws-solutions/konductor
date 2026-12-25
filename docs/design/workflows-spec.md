@@ -1414,7 +1414,7 @@ stages:
   chain that reaches it.
 - **One `USES_` code for a stage.** A stage reports `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else
   `USES_TARGET_INVALID`. A stage with a `USES_` code, or whose `uses` value is not a valid name (`WRONG_TYPE` or
-  `INVALID_NAME`), or whose target the check does not read (a check given no resolver, as for a one-file corpus case),
+  `INVALID_NAME`), or whose target the check does not read (a resolver that reads nothing, or none),
   counts 1 for each pass in the worst case (`max_iterations`
   in a body). The `with` key
   rule (a param of the used workflow, not `goal`), the param rule above and the `human_input` and `human_review` reach
