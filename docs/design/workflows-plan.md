@@ -307,7 +307,7 @@ flowchart LR
 | 7i   | 7g2                                  | The parser reads the documents that the contract of 7g2 defines.                                                                                               |
 | 7i2  | 7g, 7h, 7i                           | The Designer reads the `used` view that the server gives.                                                                                                      |
 | 7i3  | 7i2                                   | The rows read the stage that 7i2 adds and its `used` entry.                                                                                                     |
-| 7i4  | 7i3                                  | The loop choices and the node read the stage that 7i2 adds, with the params that 7i3 shows.                                                                     |
+| 7i4  | 7i3                                  | Ordered after 7i3: both change the Workflow stage's panel. The loop choices and the node read the stage that 7i2 adds.                                          |
 | 7j   | 7g, 7h4, 7i2                          | The run view reads a child run from the real server and draws the node that 7i2 adds.                                                                           |
 | 7j2  | 7j                                   | The sentences show on the stages that 7j links.                                                                                                                |
 | 7k   | 7e9, 7i4, 7j2                        | The constant moves once, when the engine and the canvas honor the keys (D13).                                                                                  |
@@ -353,7 +353,8 @@ it. A key belongs to a lettered step when the slice's keys arrive in more than o
 
 A step that is cut again takes a number after its letter, so 1f is 1f-1, 1f-2 and 1f-3. In slice 7 a step split from
 another takes the next number above the highest its own letter has given, so no number is given twice and the ids of
-open pull requests stay stable: a split from a 7a step is 7a14, and from a 7b step 7b5. The three 7a numbers between
+open pull requests stay stable, and a letter with no numbered step gives 2 first, as 7b2 follows 7b: a split from a 7a
+step is 7a14, and from a 7b step 7b5. The three 7a numbers between
 7a8 and 7a12 belong to no step and are not given again.
 
 Slice 1 is cut into nine steps, an optional tenth, 1f-3, that the first release does not need, a second part of 1g,
@@ -381,7 +382,8 @@ later parts are not in the first release. Slice 14 is cut into 14a Kiro, 14b Cla
 - **The canvas shows only what the engine honors.** A control ships in the same step as the engine feature behind it
   (D13). Until then the canvas reports the key as the spec's [Keys](workflows-spec.md#keys) rule says.
 - **The subset rule.** A build at slice N validates the keys of slices 1 to N, except a slice in the list of skipped
-  slices (3b from 4a, and 6 from 7k until slice 6 ships). A key of a later slice reports as the spec's
+  slices (3b from 4a, and 6 from 7a in the `preview-slice-7` build and from 7k in the release build, until slice 6
+  ships). A key of a later slice reports as the spec's
   [Keys](workflows-spec.md#keys) rule says (D3). The build slice is one constant. A test lists every
   key in the wire types with exactly one slice tag, and fails when a key has none, two, or a tag that no slice has.
 - **Tests per step.** Unit tests for the core, functional tests with the fake harness through the real adapters,
@@ -2557,7 +2559,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   document, and the `used` map on the answers of `getWorkflow`, `openWorkflow` and `createWorkflow`. Its real-server skips are entries of `workflow-canvas/stub-api/test-support/real-server-skips.ts`.
 - **Needs:** 7g2.
 - **Tests:** the stub suite, with one case for each: the lifts of [Run guards](#slice-7-reuse) that name 7g4, each place
-  rule of `checkWorkflow` on the stub's `check` function (the route test is 7g7's, since Run guards refuses the route
+  rule of `checkWorkflow` on the stub's `checkText` function (the route test is 7g7's, since Run guards refuses the route
   until then), `scope` on a project root, a
   user root and a root with no file, a `used` view with each field, its `params` in the order of the used workflow's file, and the entries of `uses: a/b` and of a
   stage with a `USES_` code, as the [`used` map](workflows-spec.md#reuse-canvas) gives them. The cases for the real server are skipped against it, each skip naming 7h.
@@ -3152,7 +3154,8 @@ A step is done when all of these hold:
 - Tests pass: unit, functional with the fake harness and, for canvas changes, Playwright.
 - The canvas shows nothing the engine does not honor.
 - The demo works with the fake harness, and once by hand on each real harness the step adds.
-- Docs and an example file ship in the same change.
+- Docs and an example file ship in the same change, except where [Rules for every slice](#rules-for-every-slice)
+  names an exception (7k2).
 - Contract tests pass: `npm run api:lint`, the drift test, and the stub test suite against the real server once 1g
   exists. The #327 CI job runs the HTTP suite; `scripts/e2e-real.sh` joins it with #356 (D94).
 
