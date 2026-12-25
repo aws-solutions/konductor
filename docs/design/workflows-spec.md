@@ -1566,7 +1566,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   - **Kind change.** Changing the kind asks first, as for a gate, and clears the keys that the chosen kind does not
     take. A Workflow stage shows the outputs, `done_when` and loop controls of an Agent stage, so a change between Agent
     and Workflow keeps `outputs`, `done_when` and the loop keys, and a change to or from a gate kind follows the gate rule
-    of [Gate canvas](#gate-canvas): it clears `outputs`, an `on_exhausted: continue` and the keys the new kind does not
+    of [Gate canvas](#gate-canvas): it clears `outputs`, an `on_exhausted: continue` and the keys the chosen kind does not
     take, `done_when` among them, so `human_review` keeps `on_fail` and `max_iterations` and `human_input` keeps no
     loop key.
   - **Loop choices.** The `on_fail` choice offers no target whose body holds a Workflow stage that reaches a
