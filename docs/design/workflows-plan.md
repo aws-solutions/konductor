@@ -268,13 +268,13 @@ flowchart LR
 | 7a2  | 7a1                                  | Cross-file reading is a step of its own, after the rules of one file.                                                                                          |
 | 7a3  | 7a2                                  | The target codes read what the resolver of 7a2 finds, and their cases join the corpus of 7a.                                                                   |
 | 7a4  | 7a3                                  | Cycles walk the workflows that 7a2 finds.                                                                                                                      |
-| 7a13 | 7a4                                  | Depth counts the levels of the chains that 7a4 walks, and 7a4 with it is over the 1000-line limit at the rate of size rule 5.                                  |
+| 7a13 | 7a4                                  | Depth counts the levels of the chains that 7a4 walks, and 7a4 and depth together hold about 1100 test lines (450 + 650), over the 1000 of size rule 4.         |
 | 7a5  | 7a13                                 | The `with` keys and the child params read the used workflow that 7a2 finds, once 7a4 and 7a13 stop its cycles and depth.                                       |
 | 7a6  | 7a                                   | The server refuses the `uses` files that 7a's rules read, as 5a's server refused gate files.                                                                   |
 | 7a7  | 7a5                                  | The worst case counts the used workflows whose params 7a5 reads.                                                                                               |
 | 7a8  | 7a7                                  | The reach of gates reads the same used workflows as the worst case.                                                                                            |
 | 7b   | 7a8                                  | The contract rows describe what the engine checks, through 7a8.                                                                                                |
-| 7b2  | 7b, 7a1, 7a6                         | The stub checks one file under the stub build and the codes of 7b, against the cases of 7a and 7a1, with the refusals of 7a6 that its shared cases meet on the real server.|
+| 7b2  | 7b, 7a1, 7a6                         | The stub checks one file under the stub build and the codes of 7b, against the cases of 7a and 7a1, and holds the refusals of Run guards that name 7b2, which the real server makes from 7a6. |
 | 7b4  | 7b2                                  | The stub resolver serves the reach, against the corpus cases that 7a3, 7a4 and 7a13 hold.                                                               |
 | 7b3  | 7b4                                  | The stub reads the params and the worst case of the used workflow that 7b4 finds.                                                                              |
 | 7c   | 7a                                   | The state fields read the stage kind that 7a adds.                                                                                                             |
@@ -1702,6 +1702,7 @@ request a reviewer can read in one sitting. These may cross a layer:
 - the contract examples and the contract's key rows that a test compares with each other, with the contract version
   that holds them;
 - the CI lines that build with the step's feature;
+- the real-server skip entries for the step's own stub cases;
 - the mechanical lines of size rule 2 and the corpus cases of size rule 5;
 - the lines that pass the resolver at the callers that Resolver callers names for the step.
 
@@ -1740,7 +1741,7 @@ these exceptions is split (size rule 6).
 
    A step holds more than one rule group when it adds a rule that belongs to a group other than its own; a later step's
    test of an earlier rule does not count. A reason's `repeats()` value belongs to the step that adds the reason, and the
-   `stage_state` events of a change belong to the step that makes the change. A stub step whose group is a Reuse
+   `stage_state` events of a change and their replay belong to the step that makes the change. A stub step whose group is a Reuse
    canvas group holds the run rules that its routes serve, under that one group. A field of a run or stage state, with its
    read and its replay, belongs to the step that adds it, and a later step whose behavior writes it holds only the
    write; the loaded bytes that a child run reads belong to the step that loads them. A code of
@@ -2021,7 +2022,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   `preview-slice-7` feature on, and its every-code test reads its `.json` files in every build, since it reads the
   files and checks no case. The engine loader checks a case as the Resolver callers section says.
 - **Needs:** 5n.
-- **Tests:** a build at slice 7 that reports `intent.writes` and `stages[].run` as unsupported, and `stages[].parallel`
+- **Tests:** the test files that Adds names (`codes.rs`, `corpus.rs`, `flow_e2e.rs` and `keys.rs`); a build at slice 7 that reports `intent.writes` and `stages[].run` as unsupported, and `stages[].parallel`
   too when slice 6 has not shipped; the moved cases pass; its rows of [Corpus cases](#slice-7-reuse); and unit:
   - `stage_prompt` golden cases: a `uses` stage listed as `name (uses <target>)` in the `Earlier stages:` and the `Later stages:` line, with
     the target as written;
@@ -2064,7 +2065,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   table is 7a1, in the form of 7a. Its mechanical lines are the `with` default in the same stage literals as the
   `uses: None` of 7a.
 - **Needs:** 7a.
-- **Tests:** the one-slice-per-key test with the `with` and `with.<name>` rows, the drift test, `keys.test.ts`,
+- **Tests:** the test files that Adds names (`keys.rs`); the one-slice-per-key test with the `with` and `with.<name>` rows, the drift test, `keys.test.ts`,
   `npm run api:lint` and the `openapi.test.ts` cases for the version paragraph and `info.version`; its rows of [Corpus cases](#slice-7-reuse);
   the corpus suite, with the cases that Adds names; and unit: `flow show` and the view of a `uses` stage carry `with`
   as written.
@@ -2103,7 +2104,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   `cli/konductor-rs/tests/fixtures/reuse/.konductor/workflows/`, with `ship-feature.yml` and `review-code.yml` as the
   spec writes them: the fixture of every later demo and test that names `ship-feature` or `review-code`.
 - **Needs:** 7a2.
-- **Tests:** its unit-only rows of [Corpus cases](#slice-7-reuse), through `flow check`, except the reads-nothing row, which runs in
+- **Tests:** the test files that Adds names (`codes.rs` and `corpus.rs`); its unit-only rows of [Corpus cases](#slice-7-reuse), through `flow check`, except the reads-nothing row, which runs in
   the core crate, and the reached-twice row, which runs on a resolver that counts reads; a unit test of the message of
   `USES_TARGET_INVALID`, which names the used workflow, the code of its first error by position and the line, and
   no value from it; and the corpus suite, with the cases that Adds names.
@@ -2115,7 +2116,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   root of a folder case is `USES_CYCLE` in the engine loader. `workflow-engine/core/tests/codes.rs` lists `USES_CYCLE`
   after the codes of 7a3, in spec order, raised through a resolver-backed check. 7a4 adds the folder cases whose `Holds` in the Corpus cases table is 7a4.
 - **Needs:** 7a3.
-- **Tests:** its rows of [Corpus cases](#slice-7-reuse); and the corpus suite, with the cases that Adds names.
+- **Tests:** the test files that Adds names (`codes.rs`); its rows of [Corpus cases](#slice-7-reuse); and the corpus suite, with the cases that Adds names.
 - **Demo:** `flow check` on a file that uses itself prints `USES_CYCLE`.
 
 ### 7a13: Depth
@@ -2124,7 +2125,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   `workflow-engine/core/tests/codes.rs` lists `USES_TOO_DEEP` after `USES_CYCLE`, raised through a resolver-backed
   check. 7a13 adds the folder cases whose `Holds` in the Corpus cases table is 7a13.
 - **Needs:** 7a4.
-- **Tests:** its rows of [Corpus cases](#slice-7-reuse); and the corpus suite, with the cases that Adds names.
+- **Tests:** the test files that Adds names (`codes.rs`); its rows of [Corpus cases](#slice-7-reuse); and the corpus suite, with the cases that Adds names.
 - **Demo:** `flow check` on a chain A to B to C to D to E prints `USES_TOO_DEEP` at A's stage.
 
 ### 7a5: The used workflow's `with` keys and params
@@ -2195,7 +2196,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   Its size is the stub ports of the kind, keys, `with` and loop rules of 7a and 7a1 in `validator.ts` and `model.ts`,
   those refusals and the workflow-route refusal, their validator test cases, and the corpus test's reader and skip lines.
 - **Needs:** 7b, 7a1, 7a6.
-- **Tests:** the stub validator suite and the shared conformance files against both loaders for the rules of 7a and
+- **Tests:** the test files that Adds names (`validator.test.ts`); the stub validator suite and the shared conformance files against both loaders for the rules of 7a and
   7a1, the stub corpus test with the cases that the Stub corpus table runs at 7b2, and the refusals of
   Run guards that name 7b2, and the 422 `not_available` of each workflow route on a `uses` file that checks clean.
 - **Demo:** the stub loader gives the engine's answer on each one-file case of 7a and 7a1.
@@ -2234,7 +2235,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   `workflow-engine/core/tests/stage_result.rs` gains `CHILD_FAILED` with a comment that the contract lists it from 7g3.
   No child run starts.
 - **Needs:** 7a.
-- **Tests:** a state with `parent` and a stage with `child_run` reads back, and a state with neither reads as a run at
+- **Tests:** the test files that Adds names (`stage_result.rs`); a state with `parent` and a stage with `child_run` reads back, and a state with neither reads as a run at
   the top and a stage with `null`; a pass keeps its `child_run`; a replay where the log lags by one `stage_state` event
   adds the event with the `child_run` of the state; `CHILD_FAILED` repeats and `SESSION_FAILED` does not (a test asserts `repeats()` for
   each entry of `Reason::ALL`); a state document that holds the reason reads in the engine.
@@ -2451,9 +2452,9 @@ The rule-group table gives the rule group of each step, in the subsections of
   - **Moved case.** The case of `workflow-canvas/src/api/workflow-extras.test.ts` that uses `uses` as an unknown kind
     moves to `run`.
 - **Needs:** 7b3.
-- **Tests:** `npm run api:lint`, the `openapi.test.ts` cases for `StageKind` with `uses`, for the version paragraph and
-  `info.version`, for a key listed once and for the amended `StageFields` description, the stub's `workflow.test.ts`
-  and `ui-wire.test.ts` and the engine's `workflow.rs` with the filter above, the drift test, and schema cases for
+- **Tests:** the test files that Adds names (`contract-drift.test.ts`, `field-rules-contract.test.ts`, `workflow-extras-contract.test.ts` and `workflow-extras.test.ts`); `npm run api:lint`, the `openapi.test.ts` cases for `StageKind` with `uses`, for the version paragraph and
+  `info.version`, for a key listed once and for the amended `StageFields` description, the stub's `workflow.test.ts`,
+  `gates.test.ts` and `ui-wire.test.ts` and the engine's `workflow.rs` with the filter above, the drift test, and schema cases for
   each field above, `stages[].uses` as a key-table row and no reserved row 7, and a `uses` stage that also carries
   `agent`, which the `kind: uses` branch refuses.
 - **Demo:** the contract validates a `uses` stage and refuses one that also carries `agent`.
@@ -2566,7 +2567,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   `validate.test.ts` and `workflow.test.ts` answer on
   both servers.
 - **Needs:** 7a6, 7d, 7g4, 7g7.
-- **Tests:** the `uses` entry of `stage_fields` served by the stub and the real server and equal to the contract
+- **Tests:** the test files that Adds names (`openapi.test.ts`, `validate.test.ts`, `workflow.rs` and `workflow.test.ts`); the `uses` entry of `stage_fields` served by the stub and the real server and equal to the contract
   example at build 7, and absent at the released build (5, or 6 if slice 6 ships first); the workflow-route cases of
   7g4 against the real server, with their skips removed; a `used` view that is `null` for `uses: a/b` and for a stage
   with `USES_TARGET_INVALID`, and one with each field for a used workflow that holds a gate at depth 3 (`asks_input` and `asks_review` true,
@@ -2645,7 +2646,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   the Workflow kind in the tray, and `workflow-canvas/test-support/field-rules-contract.test.ts` and
   `workflow-canvas/test-support/workflow-extras-contract.test.ts` read `uses` as a kind the page draws.
 - **Needs:** 7g, 7h, 7i.
-- **Tests:** Playwright: a Workflow stage with the outputs, `done_when` and loop controls of an Agent stage; a change from Agent to
+- **Tests:** the test files that Adds names (`ComponentsTray.test.tsx`, `DesignView.test.tsx`, `build-graph.test.ts`, `edit-reducer.test.ts`, `field-rules-contract.test.ts` and `workflow-extras-contract.test.ts`); Playwright: a Workflow stage with the outputs, `done_when` and loop controls of an Agent stage; a change from Agent to
   Workflow that keeps `outputs`, `done_when` and the loop keys; a change from Workflow to Human review that clears
   `outputs` and `done_when` and keeps `on_fail` and `max_iterations`, and one to Human input that clears the loop keys
   too; add a Workflow stage, pick a workflow and read the saved file; pick a Library entry and read
