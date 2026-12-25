@@ -13,6 +13,7 @@ import {
   type GateSendState,
 } from './core/gate-form';
 import type { AnswerStage, GateAnswer } from './core/gate-answer';
+import { UNVERIFIED_KIND } from './core/gate-rules';
 import type { Scheduler } from './core/ports';
 import type { FollowedStage, GateFields } from './core/run-follow';
 import type { GateHeld } from './core/gate-form';
@@ -58,7 +59,7 @@ export interface GateAnswering {
 /**
  * Gives the form what the waiting stage asks, and sends its answer. The event stream carries only `wait_ends_at`, so
  * a stage that waits with no `instruction` is read from the run, at once and again every `GATE_READ_MS` until a read
- * of the same pass says it waits. The read is aborted when the run, the stage or the pass changes. A post is not
+ * of the same pass gives its `instruction`. The read is aborted when the run, the stage or the pass changes. A post is not
  * aborted when the form goes, because the owner may take the answer all the same.
  */
 export function useGateAnswer({
@@ -82,6 +83,23 @@ export function useGateAnswer({
   const [read, setRead] = useState<Held<GateFields>>();
   const [failure, setFailure] = useState<Held<string>>();
   const inFlight = useRef(new Set<string>());
+  const setSendRef = useRef(setSend);
+  setSendRef.current = setSend;
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  const stageKindRef = useRef(stage.kind);
+  stageKindRef.current = stage.kind;
+
+  // What the form's own read said of the gate does not outlast a run read that gives the gate to the stage itself.
+  useEffect(() => {
+    if (
+      known &&
+      sendRef.current.kind === 'unverified' &&
+      sendRef.current.from === 'read'
+    ) {
+      setSendRef.current({ kind: 'idle' });
+    }
+  }, [known]);
 
   useEffect(() => {
     if (known || runId === undefined) return;
@@ -105,11 +123,33 @@ export function useGateAnswer({
           const of = reply.ok ? reply.state.stages[stage.name] : undefined;
           if (
             of?.waiting === true &&
-            of.instruction !== undefined &&
             (of.iteration ?? 1) === (stage.iteration ?? 1)
           ) {
-            if (!signal.aborted) setRead({ key, value: of });
-            return;
+            if (of.instruction !== undefined) {
+              if (!signal.aborted) {
+                setRead({ key, value: of });
+                // A gate that the server can check after all is the form again, which the floor is told too.
+                // An answer that was refused for it ends the form for the pass, and stays.
+                const held = sendRef.current;
+                const fromRead =
+                  held.kind === 'unverified' && held.from === 'read';
+                const staleKind =
+                  held.kind === 'idle' &&
+                  stageKindRef.current === UNVERIFIED_KIND;
+                if (fromRead || staleKind) {
+                  setSendRef.current({ kind: 'idle' });
+                }
+              }
+              return;
+            }
+            // The server could not check the workflow. The run is read on, in case it can later.
+            if (of.kind === UNVERIFIED_KIND && !signal.aborted) {
+              setRead({ key, value: of });
+              // Said above the panel too, so the notice of the floor stops asking for an answer.
+              if (sendRef.current.kind !== 'unverified') {
+                setSendRef.current({ kind: 'unverified', from: 'read' });
+              }
+            }
           }
         } catch {
           if (!signal.aborted) setFailure({ key, value: GATE_READ_FAILED });
@@ -133,6 +173,11 @@ export function useGateAnswer({
     ports.answer(runId, stage.name, answer, new AbortController().signal).then(
       () => settle({ kind: 'sent' }),
       (error: unknown) => {
+        if (error instanceof ApiError && error.code === 'gate_unverified') {
+          // Kept with the send state above the panel, so a pick of another stage keeps it.
+          settle({ kind: 'unverified', from: 'answer' });
+          return;
+        }
         // A post that gets no answer (status 0), or a gateway's 5xx, may come after the owner took it. The typed text
         // stays where it is.
         const unheard =
@@ -151,7 +196,14 @@ export function useGateAnswer({
 
   return {
     readFailure: known || failure?.key !== key ? undefined : failure.value,
-    gate: known ? stage : read?.key === key ? read.value : undefined,
+    gate:
+      send.kind === 'unverified'
+        ? { kind: UNVERIFIED_KIND, waiting: true, answerOpen: false }
+        : known
+          ? stage
+          : read?.key === key
+            ? read.value
+            : undefined,
     send,
     submit,
   };

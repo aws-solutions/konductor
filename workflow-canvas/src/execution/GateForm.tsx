@@ -2,10 +2,11 @@
 import Button from '@cloudscape-design/components/button';
 import FormField from '@cloudscape-design/components/form-field';
 import Textarea from '@cloudscape-design/components/textarea';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   answerOf,
   GATE_NOT_OPEN,
+  GATE_UNVERIFIED,
   GATE_SENDING,
   GATE_SENT,
   gateTakesAnswer,
@@ -17,6 +18,7 @@ import {
   textProblem,
   type GateSendState,
 } from './core/gate-form';
+import { UNVERIFIED_KIND } from './core/gate-rules';
 import type { FollowedStage } from './core/run-follow';
 import { useGateAnswer, type GatePanelPorts } from './use-gate-answer';
 import './gate-form.css';
@@ -30,6 +32,7 @@ function statusText(send: GateSendState): string {
     case 'refused':
       return send.message;
     case 'idle':
+    case 'unverified':
       return '';
   }
 }
@@ -84,15 +87,41 @@ export function GateForm({
     taken || problem !== undefined
       ? { disabled: true, disabledReason: taken ? GATE_SENT : problem }
       : {};
+  // The stage may already carry the kind from a read of the run; the form reads on, so a gate it can check later wins.
+  const unverified =
+    gate === undefined
+      ? stage.kind === UNVERIFIED_KIND
+      : gate.kind === UNVERIFIED_KIND;
+  // A refused answer takes the buttons away, so the keyboard goes to the note that says why.
+  const noted = useRef<HTMLParagraphElement>(null);
+  const wasPressed = pressed !== undefined;
+  useEffect(() => {
+    if (unverified && wasPressed) noted.current?.focus();
+  }, [unverified, wasPressed]);
   return (
     <section
       ref={root}
       className="wf-gate-form"
       data-testid="run-gate-form"
-      aria-label={`Gate ${stage.name}, waiting for you`}
+      aria-label={
+        unverified
+          ? `Stage ${stage.name}, waiting for a person`
+          : `Gate ${stage.name}, waiting for you`
+      }
     >
-      <p className="wf-gate-pill">waiting for you</p>
-      {gate === undefined ? (
+      <p className="wf-gate-pill">
+        {unverified ? 'waiting for a person' : 'waiting for you'}
+      </p>
+      {unverified ? (
+        <p
+          ref={noted}
+          tabIndex={-1}
+          className="wf-stage-note"
+          data-testid="run-gate-unverified"
+        >
+          {GATE_UNVERIFIED}
+        </p>
+      ) : gate === undefined ? (
         <p className="wf-stage-note" data-testid="run-gate-reading">
           {readFailure ?? 'Reading what this gate asks.'}
         </p>

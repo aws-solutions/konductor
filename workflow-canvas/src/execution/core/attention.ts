@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { UNVERIFIED_KIND } from './gate-rules';
 import type { FollowedRun } from './run-follow';
 
 /**
@@ -14,7 +15,8 @@ import type { FollowedRun } from './run-follow';
  * announcement) is keyed by the stage and the reason and needs no change.
  * The gate's own Approve and Reject are in the stage panel, not here.
  */
-export type AttentionReason = 'trust_required' | 'gate_waiting';
+export type AttentionReason =
+  'trust_required' | 'gate_waiting' | 'gate_unverified';
 
 /** What a stage waiting for the person shows, in its three places. */
 export interface Attention {
@@ -45,6 +47,13 @@ const WORDS: Readonly<
     pill: 'waiting for you',
     sentence: 'This run is waiting for a person: open the gate',
     action: 'Open the gate',
+  },
+  // A gate whose form the server could not give: there is nothing here to answer, only to read.
+  gate_unverified: {
+    pill: 'waiting for a person',
+    sentence:
+      'This run is waiting for a person, and this page has no form for it: open the stage',
+    action: 'Open the stage',
   },
 };
 
@@ -85,7 +94,10 @@ export function gateAttention(
       : undefined;
   return stage === undefined
     ? undefined
-    : attentionFor(stage.name, 'gate_waiting');
+    : attentionFor(
+        stage.name,
+        stage.kind === UNVERIFIED_KIND ? 'gate_unverified' : 'gate_waiting',
+      );
 }
 
 /**

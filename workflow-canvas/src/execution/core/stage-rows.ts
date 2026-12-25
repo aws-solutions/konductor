@@ -31,6 +31,8 @@ export interface StageRow {
     'none' | 'pending' | 'running' | 'passed' | 'blocked' | 'unknown';
   /** True for the stage that is waiting for the person. */
   readonly waiting: boolean;
+  /** With `waiting`: the words of the mark, from the reason the stage waits for, as the ribbon of its card has them. */
+  readonly pill?: string;
 }
 
 // What a row says before there is a run. The card of the same stage says the
@@ -76,6 +78,7 @@ export function stageRows(
 ): readonly StageRow[] {
   const rows = stages.map((stage) => {
     const waiting = isWaitingStage(attention, stage.name);
+    const mark = waiting && attention ? { pill: attention.pill } : {};
     const followed = run?.stages.find((each) => each.name === stage.name);
     if (run === undefined || followed === undefined) {
       return {
@@ -85,6 +88,7 @@ export function stageRows(
         latest: NOTHING_RUN,
         state: 'none' as const,
         waiting,
+        ...mark,
       };
     }
     if (!ofThisRun && !stageReported(run, stage.name)) {
@@ -95,6 +99,7 @@ export function stageRows(
         latest: NO_OUTPUT_REPORTED,
         state: 'unknown' as const,
         waiting,
+        ...mark,
       };
     }
     const elapsed = stageElapsedMs(spans, stage.name, nowMs);
@@ -106,6 +111,7 @@ export function stageRows(
       ...(elapsed === undefined ? {} : { elapsed: formatElapsed(elapsed) }),
       state: followed.status,
       waiting,
+      ...mark,
     };
   });
   // A stable partition, so the rest of the list keeps the run order of the

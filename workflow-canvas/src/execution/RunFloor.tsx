@@ -14,6 +14,7 @@ import { runDrawingSpec } from './core/run-drawing';
 import { shownOutcome } from '../designer/core/outcome-text';
 import { stageCheckRows, type CheckRow } from './core/run-checks';
 import { attentionFor, gateAttention, type Attention } from './core/attention';
+import { UNVERIFIED_KIND } from './core/gate-rules';
 import type { StageSpans } from './core/stage-clock';
 import { NO_STAGE_SPANS } from './core/stage-clock';
 import { stageRows } from './core/stage-rows';
@@ -205,12 +206,32 @@ export function RunFloor({
     attention === undefined && !runFinished
       ? gateAttention(run, gate !== undefined)?.stage
       : undefined;
+  // The form tells the floor, through the state it keeps, that the server could not check the workflow of the run.
+  const waitingPass =
+    run?.stages.find((stage) => stage.name === waitingStage)?.iteration ?? 1;
+  // Once the form has spoken it is right: a stage that the run read gave as unknown may be a gate it can check after all.
+  // The form has spoken when it says so itself (`unverified`), or when its read gave the gate, which leaves an idle state
+  // with nothing typed. Typing alone is not that: a later run read that gives the stage as unknown is the newer word.
+  const held = gateHeld[`${runId ?? ''}:${waitingStage ?? ''}:${waitingPass}`];
+  const runSaysUnknown =
+    run?.stages.find((stage) => stage.name === waitingStage)?.kind ===
+    UNVERIFIED_KIND;
+  const formReadTheGate =
+    held !== undefined &&
+    held.send.kind === 'idle' &&
+    held.note === '' &&
+    Object.keys(held.answers).length === 0;
+  const unverified =
+    held?.send.kind === 'unverified' || (runSaysUnknown && !formReadTheGate);
   const asked = useMemo(
     () =>
       waitingStage === undefined
         ? undefined
-        : attentionFor(waitingStage, 'gate_waiting'),
-    [waitingStage],
+        : attentionFor(
+            waitingStage,
+            unverified ? 'gate_unverified' : 'gate_waiting',
+          ),
+    [waitingStage, unverified],
   );
   attention = attention ?? asked;
   const onAct =

@@ -89,6 +89,10 @@ impl ApiError {
                 "A typed message may not start with `/` or hold an `@` that does not follow a letter or digit.",
             ),
             "not_waiting" => (409, "The stage is not waiting for an answer."),
+            "gate_unverified" => (
+                409,
+                "The workflow of this run cannot be checked, so the gate is not known and the answer was not taken.",
+            ),
             "no_workflow_open" => (409, "No workflow is open. Open or create one first."),
             "harness_unavailable" => (409, "The harness is not available."),
             "trust_required" => (409, CANNOT_ASK_MESSAGE),
@@ -774,6 +778,7 @@ fn launch(
 /// a session's process group stay on disk. `store` gives the size of each stage's output file, and `inputs` is the
 /// typed input of this server when it started the run.
 fn run_json(
+    shared: &Shared,
     store: &FileRunStore,
     run: &Run,
     inputs: Option<&StageInputs>,
@@ -801,7 +806,14 @@ fn run_json(
     }
     out.insert(
         "stages",
-        stages_json(store, run, state.get("stages"), inputs, answers_here),
+        stages_json(
+            shared,
+            store,
+            run,
+            state.get("stages"),
+            inputs,
+            answers_here,
+        ),
     );
     out
 }
@@ -809,22 +821,31 @@ fn run_json(
 /// The `stages` of a run: each stage as the state keeps it, plus `outputs`, the paths its result reported, and
 /// `output_bytes`, the size of the output file of its newest pass when it kept one. A stage that has not passed has no
 /// paths. A stage that takes a typed message now also has `input_open`, and `input_ends_at` when its harness said when
-/// its time limit ends. Every stage has its `kind`, read from the workflow the run kept, and a gate that waits has what its
+/// its time limit ends. Every stage has its `kind`, read from the workflow the run kept. A run with a stage that waits
+/// is read from a workflow that is checked against the hash the run recorded: the kept copy, or else the saved file
+/// that hashes to the run, and a stage that waits when neither gives its gate is `unknown`. A gate that waits has what its
 /// form draws from. `answers_here` is whether this server started the run, so it can take the answer.
 fn stages_json(
+    shared: &Shared,
     store: &FileRunStore,
     run: &Run,
     kept: Option<&Json>,
     inputs: Option<&StageInputs>,
     answers_here: bool,
 ) -> Json {
-    // A run whose copy cannot be read has no gate to show, and every stage of it reads as an agent stage.
-    let gates = store
-        .read_workflow(&run.run_id)
-        .ok()
-        .flatten()
-        .map(|text| kept_gates(&text))
-        .unwrap_or_default();
+    // A run that has no workflow to take its gates from has none to show: a stage of it that waits is `unknown`, and
+    // every other stage reads as an agent stage. Only a run with a stage that waits is checked against its hash: the
+    // read of any other run, which every run of a build without gates is, is the read of the kept copy it always was.
+    let waits = run
+        .stages
+        .iter()
+        .any(|stage| stage.status == StageStatus::Waiting);
+    let text = if waits {
+        gate_workflow(shared, store, run)
+    } else {
+        store.read_workflow(&run.run_id).ok().flatten()
+    };
+    let gates = text.map(|text| kept_gates(&text));
     let mut stages = Json::object();
     for (index, stage) in run.stages.iter().enumerate() {
         let mut entry = kept
@@ -836,11 +857,21 @@ fn stages_json(
             .map(|p| Json::str(p))
             .collect();
         entry.insert("outputs", Json::Array(paths));
-        let gate = gates.get(&stage.name);
+        let gate = gates.as_ref().and_then(|gates| gates.get(&stage.name));
+        // A stage that waits and that no verified workflow names as a gate is as unknown as one with no workflow.
+        let unverified = gate.is_none() && stage.status == StageStatus::Waiting;
         entry.insert(
             "kind",
-            Json::str(gate.map_or("agent", |gate| gate.kind.key())),
+            Json::str(if unverified {
+                "unknown"
+            } else {
+                gate.map_or("agent", |gate| gate.kind.key())
+            }),
         );
+        if unverified {
+            // The time left is in the state; the form is not, so the server says it takes no answer.
+            entry.insert("answer_open", Json::Bool(false));
+        }
         if let (Some(gate), StageStatus::Waiting) = (gate, stage.status) {
             add_form(&mut entry, gate, answers_here);
         }
@@ -1034,7 +1065,13 @@ pub fn get_run(shared: &Shared, run_id: &str) -> Result<Reply, ApiError> {
         .ok_or_else(missing)?;
     let run = settled(shared, &mut store, run)?.ok_or_else(missing)?;
     let inputs = shared.inputs.for_run(&run.run_id);
-    let mut answer = run_json(&store, &run, Some(&inputs), started_here(shared, run_id));
+    let mut answer = run_json(
+        shared,
+        &store,
+        &run,
+        Some(&inputs),
+        started_here(shared, run_id),
+    );
     if let Some(params) = kept_params(&store, run_id) {
         answer.insert("params", params);
     }
@@ -1084,6 +1121,38 @@ fn place_of(scope: Option<&str>) -> RunPlace {
         Some("shipped") => RunPlace::Known(Scope::Shipped),
         Some(_) => RunPlace::Unknown,
     }
+}
+
+/// The workflow text that the gates of a run are read from: the copy the run kept, or else, when the copy cannot be
+/// used, the saved workflow, but only when the bytes of that file hash to the hash the run recorded. `None` when neither
+/// is the workflow the run used.
+///
+/// The saved file is read as every other read of a saved workflow is: by the name in the state, which must be a workflow
+/// name and so holds no path, one step at a time from the folder of its place, each step looked at without following a
+/// link and the file opened with `O_NOFOLLOW`, then compared by device and inode with the file that was looked at, so a
+/// link, a directory or a pipe is not read, and nothing from a request reaches the file system. The hash is of the bytes
+/// that were read, and is compared before any field of the file is used.
+fn gate_workflow(shared: &Shared, store: &FileRunStore, run: &Run) -> Option<String> {
+    let recorded = run.workflow_hash.as_deref();
+    // A copy that does not hash to what the run recorded is not the workflow the run used.
+    if let Ok(Some(text)) = store.read_workflow(&run.run_id) {
+        if recorded.is_none_or(|recorded| recorded == sha256_hex(text.as_bytes())) {
+            return Some(text);
+        }
+    }
+    // A run that recorded no hash cannot say the saved file is the one it used.
+    let recorded = recorded?;
+    let only = match place_of(run.scope.as_deref()) {
+        RunPlace::Unknown => return None,
+        // shortcut: a state with no place finds the nearest file by name, so a user file that a project file shadows is
+        // not tried; it fails closed and only an old state has no place. Try each place if one matters.
+        RunPlace::NotRecorded => None,
+        RunPlace::Known(scope) => Some(scope),
+    };
+    let lookup = Lookup::new(&shared.config.project_root, shared.config.home.as_deref())
+        .with_shipped(shared.config.library);
+    let found = lookup.find_in(&run.workflow, only).found?;
+    (sha256_hex(found.text.as_bytes()) == recorded).then_some(found.text)
 }
 
 /// `getRunWorkflow`: the text the run started from, and whether the saved file has changed since. The run is looked up
@@ -1453,8 +1522,9 @@ fn read_answer(body: &Json) -> Result<Body, ApiError> {
 /// run after the gate and not before it.
 const AFTER_TAKEN: std::time::Duration = std::time::Duration::from_secs(3);
 
-/// `answerStage`: the body, the run, the stage, the server that started the run, whether the stage waits, the shape of
-/// its kind, and then the answer, in that order. The text goes to the owner of the run and to the files that the gate
+/// `answerStage`: the body, the run, the stage, the server that started the run, whether the stage waits, whether the
+/// kept copy or a saved file that hashes to the run gives the gate, the shape of its kind, and then the answer, in that
+/// order. The text goes to the owner of the run and to the files that the gate
 /// declares, and nowhere else: no answer of this route, no log line, no event and no state holds it.
 pub fn answer_stage(
     shared: &Shared,
@@ -1495,6 +1565,13 @@ pub fn answer_stage(
     }
     if !waits(&run) {
         return Err(ApiError::new("not_waiting"));
+    }
+    // The gate must be one that the kept copy of the workflow, or the saved file that hashes to what the run recorded,
+    // says it is. With neither, the answer is refused and no guess is made from what the owner holds.
+    let known = gate_workflow(shared, &store, &run)
+        .is_some_and(|text| kept_gates(&text).contains_key(stage));
+    if !known {
+        return Err(ApiError::new("gate_unverified"));
     }
     shared
         .gates
@@ -1656,7 +1733,13 @@ fn wrap(shared: &Shared, store: &FileRunStore, run: &Run) -> Json {
     let mut body = Json::object();
     body.insert(
         "run",
-        run_json(store, run, Some(&inputs), started_here(shared, &run.run_id)),
+        run_json(
+            shared,
+            store,
+            run,
+            Some(&inputs),
+            started_here(shared, &run.run_id),
+        ),
     );
     body
 }

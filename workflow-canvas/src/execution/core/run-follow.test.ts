@@ -522,3 +522,106 @@ describe('applyRunEvents, a stage that waits for a person', () => {
     });
   });
 });
+
+describe('applyRunEvents, a stage that the server could not check', () => {
+  const ENDS = '2026-10-24T05:12:05Z';
+  const waitingUnknown = () => {
+    const run = applyRunEvents(startFollowing(['draft', 'review']), [
+      { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
+      {
+        seq: 2,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: ENDS,
+      },
+    ]);
+    return {
+      ...run,
+      stages: run.stages.map((stage) =>
+        stage.name === 'review' ? { ...stage, kind: 'unknown' } : stage,
+      ),
+    };
+  };
+  const kindOf = (run: FollowedRun) =>
+    run.stages.find((stage) => stage.name === 'review')!.kind;
+
+  it('keeps the kind while the stage goes on waiting', () => {
+    const run = applyRunEvents(waitingUnknown(), [
+      {
+        seq: 3,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: ENDS,
+      },
+    ]);
+
+    expect(kindOf(run)).toBe('unknown');
+  });
+
+  it.each(['passed', 'blocked'] as const)(
+    'drops the kind once the stage is %s, as it said of the wait only',
+    (status) => {
+      const run = applyRunEvents(waitingUnknown(), [
+        {
+          seq: 3,
+          type: 'stage_state',
+          stage: 'review',
+          status,
+          ...(status === 'blocked' ? { reason: 'REJECTED' } : {}),
+        },
+      ]);
+
+      expect(kindOf(run)).toBeUndefined();
+    },
+  );
+
+  it('drops the kind when a loop sends the run back for another pass', () => {
+    const run = applyRunEvents(waitingUnknown(), [
+      {
+        seq: 3,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'blocked',
+        reason: 'REJECTED',
+      },
+      {
+        seq: 4,
+        type: 'loop_repeat',
+        entry: 'draft',
+        tail: 'review',
+        iteration: 2,
+        reason: 'REJECTED',
+      },
+    ]);
+
+    expect(kindOf(run)).toBeUndefined();
+  });
+
+  it('keeps the kind of a gate across a pass, as the file says it', () => {
+    const base = waitingUnknown();
+    const run = applyRunEvents(
+      {
+        ...base,
+        stages: base.stages.map((stage) =>
+          stage.name === 'review' ? { ...stage, kind: 'human_review' } : stage,
+        ),
+      },
+      [
+        {
+          seq: 3,
+          type: 'loop_repeat',
+          entry: 'draft',
+          tail: 'review',
+          iteration: 2,
+          reason: 'REJECTED',
+        },
+      ],
+    );
+
+    expect(kindOf(run)).toBe('human_review');
+  });
+});

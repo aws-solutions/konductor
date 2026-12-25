@@ -8,6 +8,9 @@ export type GateSendState =
   | { readonly kind: 'idle' }
   | { readonly kind: 'sending' }
   | { readonly kind: 'sent' }
+  // The server refused the answer because it cannot check the workflow of the run: the form is not available.
+  // `from` says what told the form: its own read of the run, which a later read can undo, or a refused answer.
+  | { readonly kind: 'unverified'; readonly from: 'read' | 'answer' }
   | { readonly kind: 'refused'; readonly message: string };
 
 /** What the form keeps for a stage and pass, above the panel so that it outlives a pick of another stage. */
@@ -36,6 +39,10 @@ export const GATE_MAYBE_SENT =
 /** The line for a gate this server cannot answer: it did not start the run. */
 export const GATE_NOT_OPEN =
   'This run takes its answers in the window or terminal that started it. This page can only read it.';
+
+/** What a stage that waits says when the server could not check the workflow of its run, so it knows no form. */
+export const GATE_UNVERIFIED =
+  'The form is not available: the server could not check the workflow of this run.';
 
 /** What a gate that waits says when this page has stopped following its run: it can not read or answer the gate. */
 export const GATE_NOT_ANSWERABLE =

@@ -142,6 +142,20 @@ describe('stageRows with a stage waiting for the person', () => {
     expect(rows.map((row) => row.name)).toEqual(['review', 'draft', 'docs']);
   });
 
+  it.each([
+    ['gate_waiting', 'waiting for you'],
+    ['gate_unverified', 'waiting for a person'],
+  ] as const)(
+    'gives the waiting row the words of the reason %s, and no other row any',
+    (reason, pill) => {
+      const rows = stageRows(STAGES, RUNNING, {
+        attention: attentionFor('review', reason),
+      });
+
+      expect(rows.map((row) => row.pill)).toEqual([pill, undefined]);
+    },
+  );
+
   it('marks nothing when nothing is waiting', () => {
     const rows = stageRows(STAGES, RUNNING);
 

@@ -2425,6 +2425,54 @@ describe('createNextPorts, a run that waits for a person', () => {
     });
   });
 
+  it('reads a waiting stage of the kind unknown as a stage that waits and takes no answer', async () => {
+    const body = structuredClone(WAITING);
+    body.run.stages.approve = {
+      kind: 'unknown',
+      status: 'waiting',
+      wait_ends_at: ENDS,
+      answer_open: false,
+    } as never;
+    const { fetchFn } = serverOf({ body });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const reply = await ports.readRunState(RUN_ID, signal());
+
+    expect(reply).toMatchObject({
+      ok: true,
+      state: {
+        stages: {
+          approve: {
+            status: 'running',
+            kind: 'unknown',
+            waiting: true,
+            waitEndsAt: Date.parse(ENDS),
+            answerOpen: false,
+          },
+        },
+      },
+    });
+    if (!reply.ok) throw new Error('The read failed.');
+    expect('instruction' in reply.state.stages['approve']!).toBe(false);
+  });
+
+  it('refuses a stage of the kind unknown that carries an instruction', async () => {
+    const body = structuredClone(WAITING);
+    body.run.stages.approve = {
+      kind: 'unknown',
+      status: 'waiting',
+      wait_ends_at: ENDS,
+      answer_open: false,
+      instruction: 'Look at it.',
+    } as never;
+    const { fetchFn } = serverOf({ body });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    expect(await ports.readRunState(RUN_ID, signal())).toMatchObject({
+      ok: false,
+    });
+  });
+
   it('reads the questions of a waiting input', async () => {
     const body = structuredClone(WAITING);
     body.run.stages.scope = {

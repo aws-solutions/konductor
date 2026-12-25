@@ -121,6 +121,13 @@
   font-size: 12px;
 }
 
+/* The form hands the note the keyboard when its answer is refused, so the ring is on :focus and not :focus-visible: a
+   browser draws no ring for a focus the page asked for after a press of the mouse. */
+.wf-stage-note:focus {
+  outline: 2px solid var(--wf-color-accent);
+  outline-offset: 3px;
+}
+
 /* The Output tab: the declared outputs, then what the stage reported. */
 .wf-stage-output {
   display: flex;

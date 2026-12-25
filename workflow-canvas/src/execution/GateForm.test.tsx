@@ -20,6 +20,7 @@ import {
   GATE_NOT_OPEN,
   GATE_READ_FAILED,
   GATE_SENT,
+  GATE_UNVERIFIED,
 } from './core/gate-form';
 import type { FollowedStage, GateFields } from './core/run-follow';
 import { GATE_READ_MS, type GatePorts } from './use-gate-answer';
@@ -114,6 +115,40 @@ function Held({
       stage={stage}
       nowMs={nowMs}
     />
+  );
+}
+
+/** The form over a floor that outlives it, with a button that takes the form away and brings it back. */
+function Remountable({
+  ports,
+  stage,
+}: {
+  ports: GatePorts;
+  stage: FollowedStage;
+}) {
+  const [held, setHeld] = useState<Readonly<Record<string, GateHeld>>>({});
+  const [shown, setShown] = useState(true);
+  return (
+    <>
+      <button data-testid="toggle" onClick={() => setShown((on) => !on)} />
+      {shown && (
+        <GateForm
+          ports={{
+            ...ports,
+            onLeave: () => undefined,
+            held,
+            hold: (key, patch) =>
+              setHeld((before) => ({
+                ...before,
+                [key]: { ...(before[key] ?? NOTHING_HELD), ...patch },
+              })),
+          }}
+          runId={RUN_ID}
+          stage={stage}
+          nowMs={AT}
+        />
+      )}
+    </>
   );
 }
 
@@ -260,6 +295,162 @@ describe('GateForm, a review', () => {
     expect((screen.getByLabelText('Note') as HTMLTextAreaElement).value).toBe(
       'Late.',
     );
+  });
+});
+
+/** The form over a floor that outlives it, with a button that gives the stage the fields of a gate, as a run read does. */
+function Restaged({
+  ports,
+  before,
+  after,
+}: {
+  ports: GatePorts;
+  before: FollowedStage;
+  after: FollowedStage;
+}) {
+  const [held, setHeld] = useState<Readonly<Record<string, GateHeld>>>({});
+  const [later, setLater] = useState(false);
+  return (
+    <>
+      <button data-testid="restage" onClick={() => setLater(true)} />
+      <GateForm
+        ports={{
+          ...ports,
+          onLeave: () => undefined,
+          held,
+          hold: (key, patch) =>
+            setHeld((before) => ({
+              ...before,
+              [key]: { ...(before[key] ?? NOTHING_HELD), ...patch },
+            })),
+        }}
+        runId={RUN_ID}
+        stage={later ? after : before}
+        nowMs={AT}
+      />
+    </>
+  );
+}
+
+describe('GateForm, a 409 for a gate the server cannot check', () => {
+  it('turns the form into the note that it is not available, with the time left, and sends nothing again', async () => {
+    const answer = vi.fn<GatePorts['answer']>(() =>
+      Promise.reject(
+        new ApiError('The workflow cannot be checked.', 409, 'gate_unverified'),
+      ),
+    );
+    const { ports } = portsOf({ answer });
+    drawn(stageOf(), ports);
+
+    fireEvent.click(screen.getByTestId('run-gate-approve'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-unverified').textContent).toBe(
+        GATE_UNVERIFIED,
+      ),
+    );
+    expect(screen.queryByTestId('run-gate-approve')).toBeNull();
+    expect(screen.queryByTestId('run-gate-reject')).toBeNull();
+    expect(screen.getByTestId('run-gate-time').textContent).toBe(
+      'Time left 59:12',
+    );
+    expect(answer).toHaveBeenCalledTimes(1);
+    // The keyboard goes to the note that says why, not to the page.
+    expect(document.activeElement).toBe(
+      screen.getByTestId('run-gate-unverified'),
+    );
+  });
+
+  it('draws the form when a run read gives the stage its gate after the form had read that it is not available', async () => {
+    const read = vi.fn<GatePorts['readRunState']>(() =>
+      Promise.resolve({
+        ok: true,
+        state: {
+          stages: {
+            approve: {
+              kind: 'unknown',
+              waiting: true,
+              waitEndsAt: ENDS,
+              answerOpen: false,
+            },
+          },
+        },
+      } as unknown as RunStateReply),
+    );
+    const { ports } = portsOf({ read });
+    const waitingOnly = {
+      name: 'approve',
+      status: 'running',
+      console: [],
+      dropped: false,
+      waiting: true,
+      waitEndsAt: ENDS,
+    } as FollowedStage;
+    render(<Restaged ports={ports} before={waitingOnly} after={stageOf()} />);
+    await waitFor(() => screen.getByTestId('run-gate-unverified'));
+
+    fireEvent.click(screen.getByTestId('restage'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-approve')).toBeTruthy(),
+    );
+    expect(screen.queryByTestId('run-gate-unverified')).toBeNull();
+  });
+
+  it("keeps a refused answer's note when the form comes back and reads the gate again", async () => {
+    const answer = vi.fn<GatePorts['answer']>(() =>
+      Promise.reject(
+        new ApiError('The workflow cannot be checked.', 409, 'gate_unverified'),
+      ),
+    );
+    const read = vi.fn<GatePorts['readRunState']>(() =>
+      Promise.resolve({
+        ok: true,
+        state: { stages: { approve: { ...REVIEW } } },
+      } as unknown as RunStateReply),
+    );
+    const { ports } = portsOf({ answer, read });
+    const waitingOnly = {
+      name: 'approve',
+      status: 'running',
+      console: [],
+      dropped: false,
+      waiting: true,
+      waitEndsAt: ENDS,
+    } as FollowedStage;
+    render(<Remountable ports={ports} stage={waitingOnly} />);
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-approve')).toBeTruthy(),
+    );
+    fireEvent.click(screen.getByTestId('run-gate-approve'));
+    await waitFor(() => screen.getByTestId('run-gate-unverified'));
+
+    fireEvent.click(screen.getByTestId('toggle'));
+    fireEvent.click(screen.getByTestId('toggle'));
+
+    await waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(1));
+    expect(screen.getByTestId('run-gate-unverified')).toBeTruthy();
+    expect(screen.queryByTestId('run-gate-approve')).toBeNull();
+  });
+
+  it('keeps the note when the form goes and comes back, with no second refusal', async () => {
+    const answer = vi.fn<GatePorts['answer']>(() =>
+      Promise.reject(
+        new ApiError('The workflow cannot be checked.', 409, 'gate_unverified'),
+      ),
+    );
+    const { ports } = portsOf({ answer });
+    render(<Remountable ports={ports} stage={stageOf()} />);
+    fireEvent.click(screen.getByTestId('run-gate-approve'));
+    await waitFor(() => screen.getByTestId('run-gate-unverified'));
+
+    fireEvent.click(screen.getByTestId('toggle'));
+    expect(screen.queryByTestId('run-gate-form')).toBeNull();
+    fireEvent.click(screen.getByTestId('toggle'));
+
+    expect(screen.getByTestId('run-gate-unverified')).toBeTruthy();
+    expect(screen.queryByTestId('run-gate-approve')).toBeNull();
+    expect(answer).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -424,6 +615,51 @@ describe('GateForm, what happens around an answer', () => {
     waiting: true,
     waitEndsAt: ENDS,
   } as FollowedStage;
+
+  it('says the form is not available when the read says the server could not check the workflow, reads on, and draws the form when a later read gives the gate', async () => {
+    const unchecked = {
+      ok: true,
+      state: {
+        stages: {
+          approve: {
+            kind: 'unknown',
+            waiting: true,
+            waitEndsAt: ENDS,
+            answerOpen: false,
+          },
+        },
+      },
+    } as unknown as RunStateReply;
+    const checked = {
+      ok: true,
+      state: { stages: { approve: { ...REVIEW } } },
+    } as unknown as RunStateReply;
+    const read = vi
+      .fn<GatePorts['readRunState']>()
+      .mockResolvedValueOnce(unchecked)
+      .mockResolvedValue(checked);
+    const { ports, waits } = portsOf({ read });
+    drawn(WAITING_ONLY, ports);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-unverified').textContent).toBe(
+        GATE_UNVERIFIED,
+      ),
+    );
+    expect(screen.queryByTestId('run-gate-approve')).toBeNull();
+    expect(screen.queryByTestId('run-gate-not-open')).toBeNull();
+    expect(screen.queryByTestId('run-gate-instruction')).toBeNull();
+    expect(read).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(waits).toHaveLength(1));
+
+    act(() => waits[0]!());
+
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-approve')).toBeTruthy(),
+    );
+    expect(screen.queryByTestId('run-gate-unverified')).toBeNull();
+    expect(read).toHaveBeenCalledTimes(2);
+  });
 
   it('shows the sentence of the server for a read that failed, and reads again', async () => {
     const read = vi.fn<GatePorts['readRunState']>(() =>

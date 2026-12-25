@@ -37,6 +37,21 @@ describe('attentionFor', () => {
   });
 });
 
+describe('attentionFor a gate the server could not check', () => {
+  it('asks for no answer: it says the page has no form and offers to open the stage', () => {
+    const waiting = attentionFor('review', 'gate_waiting');
+    const unverified = attentionFor('review', 'gate_unverified');
+
+    expect(unverified.pill).toBe('waiting for a person');
+    expect(unverified.sentence).toBe(
+      'This run is waiting for a person, and this page has no form for it: open the stage',
+    );
+    expect(unverified.action).toBe('Open the stage');
+    expect(unverified.sentence).not.toBe(waiting.sentence);
+    expect(unverified.action).not.toBe(waiting.action);
+  });
+});
+
 describe('isWaitingStage', () => {
   const attention = attentionFor('draft', 'trust_required');
 
@@ -73,6 +88,21 @@ describe('gateAttention', () => {
       reason: 'gate_waiting',
       pill: 'waiting for you',
       action: 'Open the gate',
+    });
+  });
+
+  it('asks for no answer for a waiting stage the server sent as unknown, with no form to open', () => {
+    const unchecked = {
+      ...waiting,
+      stages: waiting.stages.map((stage) =>
+        stage.name === 'approve' ? { ...stage, kind: 'unknown' } : stage,
+      ),
+    };
+
+    expect(gateAttention(unchecked, true)).toMatchObject({
+      stage: 'approve',
+      reason: 'gate_unverified',
+      action: 'Open the stage',
     });
   });
 

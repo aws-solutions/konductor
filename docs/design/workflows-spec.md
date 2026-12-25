@@ -1229,24 +1229,29 @@ prompt, because a reference may not name an output of a later stage.
 - The runs list shows a `waiting` run as waiting for a person and offers no Resume. Stop run stays in the header of the Run view.
 - The Execution tab marks a `waiting` stage with the waiting-for-you pattern of the page. It shows the `outcome`, with the characters that [Typed text](#typed-text) refuses removed, and the instruction as plain text and labels each question with its output name and its path. For a review it
   shows **Approve** and **Reject** with a note field and its path when the stage declares a note path. For an input it shows one field for each question. It shows the time
-  left of the 60 minutes, and a line that says where the run takes its answers when `answer_open` is false. A stage blocked with `REJECTED` or `NEEDS_PERSON` shows one plain sentence. A gate blocked with `SESSION_FAILED`
+  left of the 60 minutes, and a line that says where the run takes its answers when `answer_open` is false. A stage that waits and has the kind `unknown` shows no form: it shows that the form is not available and the time left, its notice in the floor bar and its mark on the card ask for no answer and open the stage, and the page keeps following the run and reads it again, so the form is drawn if a later read gives the gate. An answer refused with 409 `gate_unverified` ends the form for that pass, and a later read does not bring it back. A page that has stopped following the run says that it is not following the run, in place of the form or either note, and shows no time. A stage blocked with `REJECTED` or `NEEDS_PERSON` shows one plain sentence. A gate blocked with `SESSION_FAILED`
   shows its `detail` when it has one, else one plain gate sentence, in place of the `SESSION_FAILED` sentence. A rejected
   earlier pass says so in its pass list.
 - **The answer route.** `answerStage` is `POST /api/runs/{id}/stages/{stage}/answer`. A review takes `{ decision, note? }`
   and an input takes `{ answers: { <output>: <text> } }`, one text for each question. The route checks, in this order: a
   body that has neither shape, or both, or an unknown key, or a value of another type, or a text with a lone surrogate (400 `bad_request`), the run and the stage (404), that this server started the run (403
-  `not_this_server`), that the stage is a waiting gate (409 `not_waiting`), that the body has the shape of the gate's
+  `not_this_server`), that the stage waits (409 `not_waiting`), that the server knows the gate, from the kept
+  copy or from a saved file that hashes to the run (409 `gate_unverified`), that the body has the shape of the gate's
   kind (400 `bad_request`), and the answer (422 `bad_answer` for a text that [Typed text](#typed-text) refuses, a
   `decision` other than `approve` or `reject`, a missing or unknown question, or a `note` for a stage with no note
   path). The body is at most 256 KiB (413 `too_large`), and a run that has ended is 409 `not_waiting` whoever started it. It answers 200 with the run once the owner has taken the answer. If a stop or the end of the owner comes first, the
   stage has stopped waiting and the answer is 409 `not_waiting`, the one meaning of that code. The owner takes the
   answer, or the route withdraws it, under one in-process lock, as for typed input, so an answer is applied or refused, never both. The form
-  keeps the typed text after a 409 or a refusal, and the events the page already reads say what became of the stage. `capabilities` lists `answerStage`. A waiting stage carries
+  keeps the typed text after a 409 `not_waiting` or a refusal, and a 409 `gate_unverified` ends the form for that pass, and the events the page already reads say what became of the stage. `capabilities` lists `answerStage`. A waiting stage carries
   `answer_open`, true when this server can take the answer, and a client draws the form only when it is true.
 - The canvas API contract takes version 1.41.0. It carries the two keys and the `waiting` status of a run and
   of a stage, `wait_ends_at` on a stage that has waited (for display only: the 60 minutes run on the owner's monotonic clock, so after a suspend the countdown can differ) and `answer_open` on a waiting stage, `kind` on every `RunStage`, and `instruction`, `outcome`, the question names and paths and the note path of a review on a waiting `RunStage` (the form draws from them, which the server reads from the workflow copy the run kept, not from
-  the file as stored), `Stage.agent` required only when `kind` is `agent`, the reasons `REJECTED` and `NEEDS_PERSON`,
-  the operation `answerStage` with its codes, `stage_fields` entries and the stage `kind` values `human_review` and `human_input`. Every
+  the file as stored, and, for a run with a stage that waits, when that copy is gone, cannot be read or does not hash to the run's `workflow_hash`, from the saved workflow of the
+  run's `scope` (a run with no recorded place is looked up as a bare name, as `getRunWorkflow` does), but only when the bytes it reads there hash to the `workflow_hash`: the name is the one in the state, a link, a
+  directory or a pipe is not read, and nothing of a request reaches the file system. A run that recorded no hash uses its kept copy as it is and never reads the saved file. The catch-up of the log of an ended run needs no workflow for a gate that waited: the state keeps `wait_ends_at`, which gives its `waiting` event. When neither gives the workflow the
+  run used, a stage that waits has the kind `unknown`, `answer_open` false and no form field, and the page says that the form is not
+  available and keeps following), `Stage.agent` required only when `kind` is `agent`, the reasons `REJECTED` and `NEEDS_PERSON`,
+  the operation `answerStage` with its codes (including `gate_unverified`), the `RunStage` kind `unknown`, `stage_fields` entries and the stage `kind` values `human_review` and `human_input`. Every
   passage of the contract that states the rules below is amended to match: a stage is `passed` before the one that is
   `running`, `waiting` or `blocked`, a run is `waiting` while a stage waits, the list of statuses, the replay of events
   into the state of `getRun`, the stop and dead-owner rules, a stop between two stages and the slice 5 row of the
@@ -1276,7 +1281,8 @@ prompt, because a reference may not name an output of a later stage.
 | -------------- | ------------ | ---------------------------------------------------------------------- |
 | `REJECTED`     | stage reason | A person rejected a `human_review` stage                               |
 | `NEEDS_PERSON` | stage reason | Input ended at a terminal prompt of a gate, a fake script has no usable entry, or a prompt opened with no terminal in the foreground |
-| `not_waiting`  | route error  | `answerStage` names a stage that is not a waiting gate, including one that stopped waiting |
+| `not_waiting`  | route error  | `answerStage` names a stage that is not waiting, including one that stopped waiting |
+| `gate_unverified` | route error | `answerStage` names a stage that waits and that neither the kept copy nor a saved file that hashes to the run names a gate, including a state that says a stage waits where the workflow has an agent stage |
 | `bad_answer`   | route error  | `answerStage` has a text that Typed text refuses, a bad `decision`, a missing or unknown answer, or a note with no note path |
 
 Gates add no diagnostic code and no exit code. `TIMEOUT`, `STOPPED` and `SESSION_FAILED` keep their meaning. A halted

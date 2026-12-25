@@ -2285,6 +2285,42 @@ async function showWaitingReview(canvas: WorkflowCanvasPage) {
   await canvas.page.getByLabel('Note').fill('Looks right to me.');
 }
 
+// A stage that waits for a person in a run whose workflow the server could not check: the panel says the form is not
+// available.
+async function showUnverifiedWait(canvas: WorkflowCanvasPage) {
+  await canvas.page.clock.setFixedTime(new Date('2026-10-24T04:12:11Z'));
+  await answerGateRun(
+    canvas.page,
+    { kind: 'unknown', answer_open: false },
+    {
+      order: ['plan', 'implement', 'review'],
+      ends: '2026-10-24T05:11:23Z',
+    },
+  );
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await expect(canvas.page.getByTestId('run-gate-unverified')).toBeVisible();
+}
+
+test('capture a wait whose form is not available in the Run view', async ({
+  page,
+}) => {
+  const canvas = await openDocsRecipe(page, { stages: asReviewGate });
+  await showUnverifiedWait(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-gate-unverified');
+});
+
+test('capture a wait whose form is not available in the Run view in the dark mode', async ({
+  page,
+}) => {
+  const canvas = await openDocsRecipe(page, { stages: asReviewGate });
+  await canvas.switchTheme();
+  await showUnverifiedWait(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-gate-unverified-dark');
+});
+
 test('capture a review that waits for a person in the Run view', async ({
   page,
 }) => {

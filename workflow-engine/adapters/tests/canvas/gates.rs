@@ -563,3 +563,495 @@ fn a_run_that_ended_answers_409_whoever_started_it() {
     let reply = answer(&f, &run_id, "review", "{\"decision\":\"approve\"}");
     assert_eq!(code_of(&reply), (409, "not_waiting".to_string()));
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// A run whose kept copy cannot be used reads its gates from the saved file, when that file is the one the run hashed
+
+fn kept_copy(f: &Fixture, run_id: &str) -> std::path::PathBuf {
+    f.project
+        .path()
+        .join(".konductor/runs")
+        .join(run_id)
+        .join("workflow.yml")
+}
+
+fn saved_file(f: &Fixture) -> std::path::PathBuf {
+    f.project.path().join(".konductor/workflows/hello.yml")
+}
+
+/// Ends the wait, so the run does not outlive the test.
+fn stop(f: &Fixture, run_id: &str) {
+    let stopped = call(f, "POST", &format!("/api/runs/{run_id}/stop"), Some("{}"));
+    assert_eq!(stopped.status, 202, "{}", stopped.body);
+    wait_for_status(f, run_id, "halted");
+}
+
+/// What a read gives the waiting gate once the saved file is `saved` (a file that is gone when `None`) and the kept copy
+/// is gone: the kind, whether the form is open and the instruction.
+fn gate_without_copy(
+    saved: Option<&dyn Fn(&Fixture)>,
+) -> (
+    Fixture,
+    String,
+    Option<String>,
+    Option<bool>,
+    Option<String>,
+) {
+    let f = signed_in();
+    let run_id = start_at_gate(&f, REVIEW);
+    fs::remove_file(kept_copy(&f, &run_id)).unwrap();
+    match saved {
+        Some(change) => change(&f),
+        None => fs::remove_file(saved_file(&f)).unwrap(),
+    }
+    let gate = stage_of(&run_of(&f, &run_id), "approve");
+    let open = match gate.get("answer_open") {
+        Some(Json::Bool(open)) => Some(*open),
+        _ => None,
+    };
+    (
+        f,
+        run_id,
+        text_of(&gate, "kind"),
+        open,
+        text_of(&gate, "instruction"),
+    )
+}
+
+#[test]
+fn a_saved_file_that_hashes_to_the_run_gives_the_gate_when_the_copy_is_gone_and_takes_the_answer() {
+    let _serial = one_at_a_time();
+    let (f, run_id, kind, open, instruction) = gate_without_copy(Some(&|_| {}));
+    assert_eq!(kind.as_deref(), Some("human_review"));
+    assert_eq!(open, Some(true));
+    assert_eq!(instruction.as_deref(), Some("Look at it."));
+    let taken = answer(&f, &run_id, "approve", "{\"decision\":\"approve\"}");
+    assert_eq!(taken.status, 200, "{}", taken.body);
+    wait_for_status(&f, &run_id, "passed");
+}
+
+#[test]
+fn a_kept_copy_that_does_not_hash_to_the_run_gives_way_to_a_saved_file_that_does() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = start_at_gate(&f, REVIEW);
+    fs::write(
+        kept_copy(&f, &run_id),
+        REVIEW.replace("Look at it.", "Something else."),
+    )
+    .unwrap();
+    let gate = stage_of(&run_of(&f, &run_id), "approve");
+    assert_eq!(
+        text_of(&gate, "instruction").as_deref(),
+        Some("Look at it.")
+    );
+    stop(&f, &run_id);
+}
+
+#[test]
+fn a_saved_file_that_does_not_hash_to_the_run_gives_no_gate_and_no_answer_is_taken() {
+    let _serial = one_at_a_time();
+    let (f, run_id, kind, open, instruction) = gate_without_copy(Some(&|f| {
+        fs::write(
+            saved_file(f),
+            REVIEW.replace("Look at it.", "Look at something else."),
+        )
+        .unwrap();
+    }));
+    assert_eq!(kind.as_deref(), Some("unknown"));
+    assert_eq!(open, Some(false));
+    assert_eq!(instruction, None);
+    let refused = answer(&f, &run_id, "approve", "{\"decision\":\"approve\"}");
+    assert_eq!(code_of(&refused), (409, "gate_unverified".to_string()));
+    assert!(!f.project.path().join("NOTE.md").exists());
+    // The gate still waits, and the run is still the run it was.
+    assert_eq!(
+        text_of(&stage_of(&run_of(&f, &run_id), "approve"), "status").as_deref(),
+        Some("waiting")
+    );
+    stop(&f, &run_id);
+}
+
+#[test]
+fn a_saved_file_that_is_a_link_gives_no_gate_though_what_it_points_at_hashes_to_the_run() {
+    let _serial = one_at_a_time();
+    let (f, run_id, kind, open, instruction) = gate_without_copy(Some(&|f| {
+        let elsewhere = f.project.path().join("elsewhere.yml");
+        fs::rename(saved_file(f), &elsewhere).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, saved_file(f)).unwrap();
+    }));
+    assert_eq!(kind.as_deref(), Some("unknown"));
+    assert_eq!(open, Some(false));
+    assert_eq!(instruction, None);
+    let refused = answer(&f, &run_id, "approve", "{\"decision\":\"approve\"}");
+    assert_eq!(code_of(&refused), (409, "gate_unverified".to_string()));
+    stop(&f, &run_id);
+}
+
+#[test]
+fn a_saved_file_that_is_gone_gives_no_gate_and_no_answer_is_taken() {
+    let _serial = one_at_a_time();
+    let (f, run_id, kind, open, instruction) = gate_without_copy(None);
+    assert_eq!(kind.as_deref(), Some("unknown"));
+    assert_eq!(open, Some(false));
+    assert_eq!(instruction, None);
+    let refused = answer(&f, &run_id, "approve", "{\"decision\":\"approve\"}");
+    assert_eq!(code_of(&refused), (409, "gate_unverified".to_string()));
+    // A stage that is not waiting is not made `unknown`: the other stages read as agent stages, as they did.
+    assert_eq!(
+        text_of(&stage_of(&run_of(&f, &run_id), "review"), "kind").as_deref(),
+        Some("agent")
+    );
+    stop(&f, &run_id);
+}
+
+/// Rewrites what the state of the run records, as a state from another build would.
+fn record(f: &Fixture, run_id: &str, change: impl FnOnce(&mut workflow_core::run::Run)) {
+    let state = f
+        .project
+        .path()
+        .join(".konductor/runs")
+        .join(run_id)
+        .join("state.json");
+    let mut run = workflow_core::run::Run::from_text(&fs::read_to_string(&state).unwrap()).unwrap();
+    change(&mut run);
+    fs::write(&state, run.to_text()).unwrap();
+}
+
+#[test]
+fn what_the_state_records_decides_whether_the_saved_file_may_give_the_gate() {
+    let _serial = one_at_a_time();
+    // The copy is gone in every row. `gate` is whether the saved file, which hashes to the run, gives the gate.
+    type Change = fn(&mut workflow_core::run::Run);
+    let rows: [(&str, Change, bool); 4] = [
+        ("a place of this build", |_| {}, true),
+        ("no place, so a bare name", |run| run.scope = None, true),
+        ("no hash", |run| run.workflow_hash = None, false),
+        (
+            "a place a later build wrote",
+            |run| run.scope = Some("elsewhere".to_string()),
+            false,
+        ),
+    ];
+    for (label, change, gate) in rows {
+        let f = signed_in();
+        let run_id = start_at_gate(&f, REVIEW);
+        fs::remove_file(kept_copy(&f, &run_id)).unwrap();
+        record(&f, &run_id, change);
+        let seen = stage_of(&run_of(&f, &run_id), "approve");
+        assert_eq!(
+            text_of(&seen, "kind").as_deref(),
+            Some(if gate { "human_review" } else { "unknown" }),
+            "{label}"
+        );
+        let reply = answer(&f, &run_id, "approve", "{\"decision\":\"approve\"}");
+        if gate {
+            assert_eq!(reply.status, 200, "{label}: {}", reply.body);
+            wait_for_status(&f, &run_id, "passed");
+        } else {
+            assert_eq!(
+                code_of(&reply),
+                (409, "gate_unverified".to_string()),
+                "{label}"
+            );
+            stop(&f, &run_id);
+        }
+    }
+}
+
+#[test]
+fn a_saved_file_that_is_a_folder_gives_no_gate() {
+    let _serial = one_at_a_time();
+    let (f, run_id, kind, open, _) = gate_without_copy(Some(&|f| {
+        fs::remove_file(saved_file(f)).unwrap();
+        fs::create_dir(saved_file(f)).unwrap();
+    }));
+    assert_eq!(kind.as_deref(), Some("unknown"));
+    assert_eq!(open, Some(false));
+    stop(&f, &run_id);
+}
+
+#[test]
+fn a_kept_copy_is_used_for_a_run_that_recorded_no_hash() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = start_at_gate(&f, REVIEW);
+    record(&f, &run_id, |run| run.workflow_hash = None);
+    let gate = stage_of(&run_of(&f, &run_id), "approve");
+    assert_eq!(text_of(&gate, "kind").as_deref(), Some("human_review"));
+    stop(&f, &run_id);
+}
+
+#[test]
+fn a_kept_copy_that_does_not_name_the_waiting_stage_a_gate_reads_as_unknown_and_takes_no_answer() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = start_at_gate(&f, REVIEW);
+    // The run recorded no hash, so its copy is taken as it is, and this copy has an agent stage where the gate waits.
+    record(&f, &run_id, |run| run.workflow_hash = None);
+    fs::write(
+        kept_copy(&f, &run_id),
+        REVIEW.replace(
+            "    outcome: The change is read.\n    human_review: Look at it.\n    outputs: { note: NOTE.md }\n",
+            "    agent: k-developer\n",
+        ),
+    )
+    .unwrap();
+    let gate = stage_of(&run_of(&f, &run_id), "approve");
+    assert_eq!(text_of(&gate, "kind").as_deref(), Some("unknown"));
+    assert_eq!(gate.get("answer_open"), Some(&Json::Bool(false)));
+    assert!(gate.get("instruction").is_none());
+    assert!(text_of(&gate, "wait_ends_at").is_some_and(|at| at.ends_with('Z')));
+    let refused = answer(&f, &run_id, "approve", "{\"decision\":\"approve\"}");
+    assert_eq!(code_of(&refused), (409, "gate_unverified".to_string()));
+    stop(&f, &run_id);
+}
+
+#[test]
+fn a_saved_file_that_is_a_pipe_gives_no_gate_and_is_not_waited_on() {
+    let _serial = one_at_a_time();
+    let (f, run_id, kind, open, _) = gate_without_copy(Some(&|f| {
+        fs::remove_file(saved_file(f)).unwrap();
+        assert!(std::process::Command::new("mkfifo")
+            .arg(saved_file(f))
+            .status()
+            .unwrap()
+            .success());
+    }));
+    assert_eq!(kind.as_deref(), Some("unknown"));
+    assert_eq!(open, Some(false));
+    stop(&f, &run_id);
+}
+
+#[test]
+fn a_state_whose_workflow_is_not_a_name_gives_no_gate_though_a_file_there_hashes_to_the_run() {
+    let _serial = one_at_a_time();
+    for named in ["sub/hello", "../hello", "hello.yml"] {
+        let f = signed_in();
+        let run_id = start_at_gate(&f, REVIEW);
+        fs::remove_file(kept_copy(&f, &run_id)).unwrap();
+        // A file at the place that the name would reach, with the bytes the run hashed, so that only the name stops it.
+        let reached = f
+            .project
+            .path()
+            .join(".konductor/workflows")
+            .join(match named {
+                "sub/hello" => "sub/hello.yml",
+                "../hello" => "../hello.yml",
+                _ => "hello.yml.yml",
+            });
+        fs::create_dir_all(reached.parent().unwrap()).unwrap();
+        fs::write(&reached, REVIEW).unwrap();
+        record(&f, &run_id, |run| run.workflow = named.to_string());
+        let gate = stage_of(&run_of(&f, &run_id), "approve");
+        assert_eq!(
+            text_of(&gate, "kind").as_deref(),
+            Some("unknown"),
+            "{named}"
+        );
+        let refused = answer(&f, &run_id, "approve", "{\"decision\":\"approve\"}");
+        assert_eq!(
+            code_of(&refused),
+            (409, "gate_unverified".to_string()),
+            "{named}"
+        );
+        record(&f, &run_id, |run| run.workflow = "hello".to_string());
+        stop(&f, &run_id);
+    }
+}
+
+#[test]
+fn a_gate_that_waits_on_a_later_pass_of_a_loop_is_given_by_the_saved_file() {
+    let _serial = one_at_a_time();
+    const LOOP: &str = "format: konductor/1
+version: 0.1.0
+name: hello
+intent:
+  outcome: Do it.
+stages:
+  - name: write
+    agent: k-developer
+  - name: approve
+    outcome: The change is read.
+    human_review: Look at it.
+    on_fail: write
+    max_iterations: 2
+";
+    let f = signed_in();
+    let run_id = start_at_gate(&f, LOOP);
+    let rejected = answer(&f, &run_id, "approve", "{\"decision\":\"reject\"}");
+    assert_eq!(rejected.status, 200, "{}", rejected.body);
+    // The run goes back to `write` and comes to the gate again, on pass 2.
+    let again = (0..600)
+        .find_map(|_| {
+            let gate = stage_of(&run_of(&f, &run_id), "approve");
+            let second = text_of(&gate, "status").as_deref() == Some("waiting")
+                && matches!(gate.get("iteration"), Some(Json::Number(2)));
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            second.then_some(gate)
+        })
+        .expect("the gate waits again on pass 2");
+    assert_eq!(text_of(&again, "kind").as_deref(), Some("human_review"));
+    fs::remove_file(kept_copy(&f, &run_id)).unwrap();
+    let gate = stage_of(&run_of(&f, &run_id), "approve");
+    assert_eq!(text_of(&gate, "kind").as_deref(), Some("human_review"));
+    assert_eq!(gate.get("answer_open"), Some(&Json::Bool(true)));
+    stop(&f, &run_id);
+}
+
+#[test]
+fn the_gate_is_checked_after_the_stage_waits_and_before_the_shape_of_the_body() {
+    let _serial = one_at_a_time();
+    let (f, run_id, kind, _, _) = gate_without_copy(None);
+    assert_eq!(kind.as_deref(), Some("unknown"));
+    // A stage that does not wait is 409 `not_waiting`, not `gate_unverified`.
+    let not_waiting = answer(&f, &run_id, "write", "{\"decision\":\"approve\"}");
+    assert_eq!(code_of(&not_waiting), (409, "not_waiting".to_string()));
+    // A body of the wrong shape for the gate is `gate_unverified` before it is `bad_request`.
+    let wrong_shape = answer(&f, &run_id, "approve", "{\"answers\":{}}");
+    assert_eq!(code_of(&wrong_shape), (409, "gate_unverified".to_string()));
+    // A body that has neither shape is refused first, as the contract orders it.
+    let neither = answer(&f, &run_id, "approve", "{}");
+    assert_eq!(code_of(&neither), (400, "bad_request".to_string()));
+    stop(&f, &run_id);
+}
+
+#[test]
+fn the_log_of_a_gate_that_waited_needs_no_workflow_because_the_state_keeps_when_its_wait_ends() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = start_at_gate(&f, REVIEW);
+    let rejected = answer(&f, &run_id, "approve", "{\"decision\":\"reject\"}");
+    assert_eq!(rejected.status, 200, "{}", rejected.body);
+    wait_for_status(&f, &run_id, "halted");
+    // The log of the ended run is lost, as a crash between the state and the log leaves it, and so is every workflow
+    // that could name the gate: the kept copy is gone, and so is the saved file.
+    let folder = f.project.path().join(".konductor/runs").join(&run_id);
+    fs::remove_file(folder.join("events.jsonl")).unwrap();
+    fs::remove_file(kept_copy(&f, &run_id)).unwrap();
+    fs::remove_file(saved_file(&f)).unwrap();
+    let events = call(&f, "GET", &format!("/api/runs/{run_id}/events"), None).json();
+    let of_gate: Vec<Json> = events
+        .get("events")
+        .and_then(Json::as_array)
+        .unwrap()
+        .iter()
+        .filter(|event| text_of(event, "stage").as_deref() == Some("approve"))
+        .cloned()
+        .collect();
+    // The `waiting` event comes back, with the end of the wait that the state kept, and the gate logs no `running`.
+    let statuses: Vec<_> = of_gate
+        .iter()
+        .map(|event| text_of(event, "status").unwrap_or_default())
+        .collect();
+    assert_eq!(statuses, ["waiting", "blocked"], "{of_gate:?}");
+    assert!(text_of(&of_gate[0], "wait_ends_at").is_some_and(|at| at.ends_with('Z')));
+}
+
+#[test]
+fn a_kept_copy_that_does_not_hash_to_the_run_gives_no_gate_when_the_saved_file_is_gone_or_does_not_hash_either(
+) {
+    let _serial = one_at_a_time();
+    type Change = fn(&Fixture);
+    let rows: [(&str, Change); 2] = [
+        ("the saved file is gone", |f| {
+            fs::remove_file(saved_file(f)).unwrap();
+        }),
+        ("the saved file hashes to nothing the run has", |f| {
+            fs::write(saved_file(f), REVIEW.replace("Look at it.", "Another.")).unwrap();
+        }),
+    ];
+    for (label, change) in rows {
+        let f = signed_in();
+        let run_id = start_at_gate(&f, REVIEW);
+        fs::write(
+            kept_copy(&f, &run_id),
+            REVIEW.replace("Look at it.", "Something else."),
+        )
+        .unwrap();
+        change(&f);
+        let gate = stage_of(&run_of(&f, &run_id), "approve");
+        assert_eq!(
+            text_of(&gate, "kind").as_deref(),
+            Some("unknown"),
+            "{label}"
+        );
+        assert_eq!(gate.get("answer_open"), Some(&Json::Bool(false)), "{label}");
+        let refused = answer(&f, &run_id, "approve", "{\"decision\":\"approve\"}");
+        assert_eq!(
+            code_of(&refused),
+            (409, "gate_unverified".to_string()),
+            "{label}"
+        );
+        stop(&f, &run_id);
+    }
+}
+
+#[test]
+fn only_the_place_the_run_recorded_may_give_the_gate() {
+    let _serial = one_at_a_time();
+    // (what the state records, whether a project file hashes to the run, whether a user file does, whether a gate shows)
+    let rows: [(&str, &str, bool, bool, bool); 5] = [
+        ("a user place and its file", "user", false, true, true),
+        (
+            "a user place and only a project file",
+            "user",
+            true,
+            false,
+            false,
+        ),
+        (
+            "a project place and only a user file",
+            "project",
+            false,
+            true,
+            false,
+        ),
+        (
+            "a shipped place and only a project file",
+            "shipped",
+            true,
+            false,
+            false,
+        ),
+        (
+            "a shipped place and only a user file",
+            "shipped",
+            false,
+            true,
+            false,
+        ),
+    ];
+    for (label, place, project_file, user_file, gate) in rows {
+        let f = signed_in();
+        let run_id = start_at_gate(&f, REVIEW);
+        fs::remove_file(kept_copy(&f, &run_id)).unwrap();
+        if !project_file {
+            fs::remove_file(saved_file(&f)).unwrap();
+        }
+        if user_file {
+            let folder = f.home.path().join(".konductor/workflows");
+            fs::create_dir_all(&folder).unwrap();
+            fs::write(folder.join("hello.yml"), REVIEW).unwrap();
+        }
+        record(&f, &run_id, |run| run.scope = Some(place.to_string()));
+        let seen = stage_of(&run_of(&f, &run_id), "approve");
+        assert_eq!(
+            text_of(&seen, "kind").as_deref(),
+            Some(if gate { "human_review" } else { "unknown" }),
+            "{label}"
+        );
+        let reply = answer(&f, &run_id, "approve", "{\"decision\":\"approve\"}");
+        if gate {
+            assert_eq!(reply.status, 200, "{label}: {}", reply.body);
+            wait_for_status(&f, &run_id, "passed");
+        } else {
+            assert_eq!(
+                code_of(&reply),
+                (409, "gate_unverified".to_string()),
+                "{label}"
+            );
+            stop(&f, &run_id);
+        }
+    }
+}

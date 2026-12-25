@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { UNVERIFIED_KIND } from './gate-rules';
 import { timestampMs } from './timestamp';
 
 /*
@@ -302,7 +303,10 @@ function repeated(run: FollowedRun, event: LoopRepeatEvent): FollowedRun {
         status: 'pending',
         console: stage.console,
         dropped: stage.dropped,
-        ...(stage.kind === undefined ? {} : { kind: stage.kind }),
+        // Nor does it outlast the pass: the gate is read again on the next one.
+        ...(stage.kind === undefined || stage.kind === UNVERIFIED_KIND
+          ? {}
+          : { kind: stage.kind }),
         iteration: event.iteration,
         passes: [...(stage.passes ?? []), pass],
       };
@@ -399,7 +403,11 @@ function applyOne(run: FollowedRun, event: RunEvent): FollowedRun {
       dropped: stage.dropped,
       ...stageTimes(stage),
       ...time,
-      ...(stage.kind === undefined ? {} : { kind: stage.kind }),
+      // `unknown` is what the server said of one wait: it does not outlast the wait.
+      ...(stage.kind === undefined ||
+      (stage.kind === UNVERIFIED_KIND && event.waiting !== true)
+        ? {}
+        : { kind: stage.kind }),
       ...(event.waiting === true
         ? {
             // What a read gave the gate holds for the same pass only.
