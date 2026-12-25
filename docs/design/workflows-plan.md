@@ -1687,30 +1687,22 @@ of `preview-slice-7` and `STUB_BUILD` 7 and from the tests that assert them. The
 read, for the stub demos, Playwright and the screenshots. Tests, demos and CI jobs of the steps before 7k
 build with the feature, and the release-binary test asserts the released slice (5, or 6 if slice 6 ships first) until 7k.
 
-**Step size.** Each step changes one layer: the engine (the core crate, the adapters crate outside `src/canvas/`, and
+**Step size.** Each step changes the behavior of one layer: the engine (the core crate, the adapters crate outside `src/canvas/`, and
 the `flow` commands), the server (`workflow-engine/adapters/src/canvas/`), the stub and the contract, the canvas page, or the docs. It adds the behavior that its row of the rule-group table
 names, inside its one rule group (size rule 3), with the tests that name it. It is one pull
-request a reviewer can read in one sitting. These may cross a layer:
-
-- moving an existing test case that the step would break;
-- a guard that keeps another layer refusing the behavior until its own step lands;
-- the doc lines that describe the step's own behavior;
-- the contract's diagnostics rows and the stub build setting, in the step that adds them;
-- the stub constants, and the served entries of the stub and of the real server, wherever the code that serves
-  them sits: the `uses` entry of `STAGE_FIELDS` and `stage_fields`, the `with` key rows, and the `used` map of a
-  check answer, with the test filters that 7g puts in front of them;
-- the contract examples and the contract's key rows that a test compares with each other, with the contract version
-  that holds them;
-- the CI lines that build with the step's feature;
-- the real-server skip entries for the step's own stub cases;
-- the mechanical lines of size rule 2 and the corpus cases of size rule 5;
-- the lines that pass the resolver at the callers that Resolver callers names for the step.
+request a reviewer can read in one sitting. Lines in other layers are allowed when they only wire, serve, skip or
+test that step's own behavior, and they must be named in its Adds. Examples of such lines, not a list of them: a moved
+test case that the step would break, a guard that keeps another layer refusing the behavior until its own step lands,
+the doc lines of the step's behavior, the contract rows, examples and version of the step's keys and codes, the stub
+constants and setting a test compares, a served entry and the test filters in front of it, the CI lines that build with
+the step's feature, the real-server skip entries for the step's own stub cases, the mechanical lines of size rule 2,
+the corpus cases of size rule 5, and the lines that pass the resolver at the callers that Resolver callers names.
 
 The release step, 7k, raises the build slice in the engine and the stub together (D13) and is the one step that
 touches more than one layer; its guides are 7k2, in the same tagged release, the one exception to docs that ship in the
 same change as the feature. In this slice a tagged release is a version that is tagged; a merge of a step to main is
-not one. A step that changes more than one layer outside
-these exceptions is split (size rule 6).
+not one. A step whose lines in another layer do more than wire, serve,
+skip or test its own behavior is split (size rule 6).
 
 **CHANGELOG.** Slice 7 has one `CHANGELOG.md` line, which the release step 7k adds; no other step of the slice changes
 `CHANGELOG.md`, as in slices 4 and 5.
@@ -1745,7 +1737,8 @@ these exceptions is split (size rule 6).
    canvas group holds the run rules that its routes serve, under that one group. A field of a run or stage state, with its
    read and its replay, belongs to the step that adds it, and a later step whose behavior writes it holds only the
    write; the loaded bytes that a child run reads belong to the step that loads them. A code of
-   [Reuse codes](workflows-spec.md#reuse-codes) belongs to the step that adds it, with its row. A row whose group names no Reuse subsection (7b, 7k and 7k2) holds only what
+   [Reuse codes](workflows-spec.md#reuse-codes) belongs to the step that adds it, with its row. A row that is not a stub step of named engine steps and whose group names no Reuse subsection (7b, 7k and 7k2)
+   holds only what
    its cell names.
 4. **Limits.** A step has at most 400 lines of code, and at most 1000 lines of code, tests and mechanical lines
    together.
@@ -1992,7 +1985,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   `sendStageInput` and `stopRun` take a child run's id. A workflow document carries `scope`. `getRunWorkflow` of a child run serves its kept copy, with `changed`
   computed against its own hash. The contract takes three
   minor versions, or more if a release is tagged between two steps of one version: one that 7a1 opens and 7b completes,
-  one that 7g opens and 7g2 completes, and one in 7g3.
+  one that 7g opens and 7g2 completes, and one in 7g3, with a patch version in each of 7h and 7k.
 - **Not doing:** `extends` and layers (slice 8); `for_each` and conditions on a `uses` stage, an advisory failure that
   the parent reads as a value, and a budget for a tree (slice 12); a `uses` stage inside a parallel stage (slice 6
   decides; until slice 6 ships, `parallel` on a `uses` stage reports as a key of a later slice, and after, `INVALID_VALUE`, as the spec's
@@ -2081,7 +2074,8 @@ The rule-group table gives the rule group of each step, in the subsections of
     treats as not read and not as missing, and `check_text` takes the resolver as an `Option` argument.
   - **Adapter.** The resolver in the adapters, built on a sibling of `Lookup::find_in` that starts at a place and goes
     farther.
-  - **Callers.** The callers of 7a2 in [Resolver callers](#slice-7-reuse) pass the resolver here.
+  - **Callers.** The callers of 7a2 in [Resolver callers](#slice-7-reuse) pass the resolver here. Until 7a7 a stage
+    whose target is read counts 1 for each pass, as in 7a1.
 - **Needs:** 7a1.
 - **Tests:** its rows of [Corpus cases](#slice-7-reuse), on the resolver over place folders that the test builds in a temporary folder (the corpus cases
   come in 7a3), except the reads-nothing
