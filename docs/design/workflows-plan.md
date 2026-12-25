@@ -1719,7 +1719,8 @@ these exceptions is split (size rule 6).
    them checkable. A step that takes the cases of an earlier step counts them in its own sizes. When the cases would
    put the step over a limit of rule 4, all of them go into a corpus step of their own, except a case that a test of
    the step needs, such as the every-code test's case for a code the step adds, which stays in the step. The corpus
-   step comes after that step and holds only the cases that rule 5 put in that step. A corpus step adds no behavior and has the
+   step comes after that step and holds only those cases and the corpus reader lines that
+   load them. A corpus step adds no behavior and has the
    layer of the step whose rules it tests. A corpus step over a limit is split by the rules whose cases it holds, each
    part a corpus step of its own. 7a9 and 7a11 are corpus steps.
 6. **Other splits.** A step that holds more than one rule group, changes more than one layer outside the exceptions of
@@ -1870,7 +1871,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 - **Adds:** the corpus `workflow-canvas/api/corpus-uses/`, where a case is one `.yml` and one `.json`, with a case for
   each rule of 7a that a diagnostic or the view shows; `workflow-engine/adapters/tests/corpus.rs` reads
-  `corpus-uses/` too, with the `preview-slice-7` feature on, and its every-code test reads its `.json` files. The engine loader checks a case as the Resolver
+  `corpus-uses/` too, with the `preview-slice-7` feature on, and its every-code test reads its `.json` files in every build, since it reads
+  the files and checks no case. The engine loader checks a case as the Resolver
   callers paragraph says.
 - **Needs:** 7a.
 - **Tests:** the corpus suite, with a case for each rule of 7a that a diagnostic or the view shows.
