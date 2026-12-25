@@ -1716,10 +1716,21 @@ these exceptions is split (size rule 6).
    mechanical line is not also counted as a test line.
 3. **Rule group.** A step's rule group is the text before the colon in its row of the rule-group table, or the whole cell when it
    has no colon. A stub step that holds the rules of named engine steps holds each of their rule groups, so it holds one only
-   when those steps share one. A step holds one rule group. A rule belongs to the group of the spec subsection that
-   states it, so a step holds more than one rule group when it adds a rule that a
-   [Reuse](workflows-spec.md#reuse-slice-7) subsection other than its own states; a later step's test of an earlier rule
-   does not count.
+   when those steps share one. A step holds one rule group. A rule of a [Reuse](workflows-spec.md#reuse-slice-7)
+   subsection belongs to the group that names that subsection, and the three groups of Reuse keys split its bullets so:
+
+   | Group                         | Bullets of Reuse keys                                                                |
+   | ----------------------------- | ------------------------------------------------------------------------------------ |
+   | Reuse keys, one file          | Stage kind; Keys a `uses` stage takes; `with`, but its key rule; the loop keys and a  |
+   |                               | `uses` stage in a body (Loops); the count of a `uses` stage whose target is not read |
+   | Reuse keys, reach             | Where a name resolves; Which file a name finds; A used workflow checks clean; One    |
+   |                               | `USES_` code for a stage, but that count; Cycles and depth                           |
+   | Reuse keys, the used workflow | the key rule of `with`; The child's params; A run has a worst case; the reach of    |
+   |                               | gates (Loops)                                                                        |
+
+   A step holds more than one rule group when it adds a rule that belongs to a group other than its own; a later step's
+   test of an earlier rule does not count. A row whose group names no Reuse subsection (7b, 7k and 7k2) holds only what
+   its cell names.
 4. **Limits.** A step has at most 400 lines of code, and at most 1000 lines of code, tests and mechanical lines
    together.
 5. **Corpus steps.** The corpus cases of a rule go in the step of the rule, or in the first step after it that makes
@@ -1875,8 +1886,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   - the exit 64 of `flow run` of a `uses` file, with that message, and a runner below `flow run` that blocks the
     `uses` stage with `SESSION_FAILED` and that message;
   - the ambiguity check and the trust summary of a file with a `uses` stage, which flag and list no agent for it, and
-    the trust question of a `uses` stage, which names its `uses` value where an agent stage names its agent and shows no
-    prompt, and the hash scan, which reads no agent file for it.
+    the trust question of a `uses` stage, which names its `uses` value in place of an agent and shows no prompt, and
+    the hash scan, which reads no agent file for it.
 - **Demo:** in a build with `preview-slice-7`, `flow check` says ok on a file with a `uses` stage whose target it does
   not read, and `flow run` of it prints the refusal.
 

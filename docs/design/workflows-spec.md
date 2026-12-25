@@ -1364,8 +1364,8 @@ stages:
   stage: the evidence rule of [Stage result](#stage-result) holds for the declared outputs, and the `done_when` checks of
   this file run after the child run passes. `flow show` prints `uses` and `with` as written and does not expand the
   used workflow. The stage names no agent, so the ambiguity check and the hash scan skip it, the trust summary
-  lists no agent for it, and the trust question names its `uses` value where an agent
-  stage names its agent, and shows no prompt.
+  lists no agent for it, and the trust question names its `uses` value in place of an agent, and
+  shows no prompt.
 - **`with`.** `with` sets params of the used workflow. Its rules, in the order they are checked. An entry
   reports the first rule it fails and no other, so `with: { Bad: 5 }` is `WRONG_TYPE` only:
   - Shape: a value that is not a mapping, and an entry whose value is not a string, are `WRONG_TYPE`.
