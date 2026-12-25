@@ -216,6 +216,10 @@ test('rows 56a and 56-b1..b4 cover each skill once, run in order on the pinned m
   assert.match(r['56-b1'].approved, /owner 12-15: USD cap 85 -> 90/);
   assert.match(r['56-b1'].approved, /owner 12-16: USD cap 90 -> 97/);
   assert.match(r['56-b1'].note, /rep 1 spent \$33\.03.*expected end \$66\.80, p90 \$96\.43/);
+  // 12-25 20:58 UTC: the owner raised 56-b3's USD cap 70 -> 80 for its resume (435 grok items judgments left after
+  // the 12-23 10:17 stop; measured p90 takes its share to about $78).
+  assert.deepEqual(r['56-b3'].caps, [{ via: 'fixed', value: 1470, unit: 'credits' }, { via: 'fixed', value: 80, unit: 'USD' }]);
+  assert.match(r['56-b3'].approved, /owner 12-25 20:58 UTC: 'Raise 56-b3 to \$80 and run it' \(56-b3 USD cap 70 -> 80\)/);
   // 12-16 (owner): a partial judge stop (exit 3, a judgment that failed every try) does not end the row, as on row 57;
   // the next pass tries it again and the row ends with 3, so the gap still shows. No other exit is let through.
   for (const id of ids) assert.deepEqual(r[id].continueOnExit, [3], `${id}: goes on past a partial judge job only`);
@@ -1074,7 +1078,8 @@ test('row 66 asks again only grok\'s cached judgments of rows 54, 56a and 56-b1,
     assert.deepEqual(e.slice(-8), ['--row-cap', '41', '--row-ledger', 'worktrees/r66-bench/bench/out/row66-ledger.jsonl', '--call-worst', '0.1105', '--redo-cached', 'grok'], JSON.stringify(e));
   // Its 56 stages book into the ledger 56-b2 and 56-b3 share: the 56 configs after it carry its whole 41 on top.
   const cap = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../ops/row56', name), 'utf8')).total_cap_usd;
-  assert.deepEqual(['config-56-b2.json', 'config-66a.json', 'config-56-b3.json', 'config-56-b4.json'].map(cap), [157, 198, 268, 343]);
+  // 12-25: 56-b3's own USD cap 70 -> 80 (owner), so the configs from 56-b3 on carry 10 more.
+  assert.deepEqual(['config-56-b2.json', 'config-66a.json', 'config-56-b3.json', 'config-56-b4.json'].map(cap), [157, 198, 278, 353]);
   assert.deepEqual(r.caps, [{ via: 'fixed', value: 41, unit: 'USD' }]);
   assert.equal(r.checkout, 'r66-bench');
   assert.deepEqual(r.needs, ['56-b2']);
