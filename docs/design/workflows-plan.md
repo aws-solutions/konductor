@@ -1694,7 +1694,8 @@ request a reviewer can read in one sitting. These may cross a layer:
 - moving an existing test case that the step would break;
 - a guard that keeps another layer refusing the behavior until its own step lands;
 - the doc lines that describe the step's own behavior;
-- the stub constants and the served entries, a check answer of the stub among them;
+- the stub constants, and the served entries of the stub and of the real server, wherever the code that serves
+  them sits, a check answer among them, with the test filters that 7g puts in front of them;
 - the contract examples and the contract's key rows that a test compares with each other, with the contract version
   that holds them;
 - the CI lines that build with the step's feature;
@@ -1800,7 +1801,7 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
 **Stub corpus.** This table is the one place that says which `corpus-uses` cases the stub corpus test runs at each stub
 step; the steps name it and do not restate it. A skipped case names the step that runs it.
 
-| Stub step | Cases of 7a and 7a1   | Cases of 7a3, 7a4 and 7a13 | Cases of 7a5, 7a7 and 7a8 |
+| Stub step | Holds 7a or 7a1       | Holds 7a3, 7a4 or 7a13     | Holds 7a5, 7a7 or 7a8     |
 | --------- | ------------------- | ------------------------- | ------------------------- |
 | 7b2       | run                 | skipped (7b4)             | skipped (7b3)             |
 | 7b4       | run                 | run                       | skipped (7b3)             |
@@ -1815,9 +1816,9 @@ rule's Spec bullet is the bullet of Reuse keys that states it. One-file and fold
 `workflow-canvas/api/corpus-uses/` in the forms of 7a and 7a3. The other subsections of
 [Reuse](workflows-spec.md#reuse-slice-7) state rules of a run and have no corpus cases of their own, except the `used`
 map of Reuse canvas, which 7g7 adds to the folder cases. `Adds` is the step that adds the rule, and `Holds` is the step
-that adds its corpus case (size rule 5). For a folder case, `Targets` is its number of target files. `Outcome` is a check code with its position, or `clean` with the code it pins, and a case's answer holds exactly
-the codes its Outcome names; which the check would give if
-that rule were missing. A step's rows are the rows whose `Adds` is that step: its Tests check each, at the
+that adds its corpus case (size rule 5). For a folder case, `Targets` is its number of target files. `Outcome` is a check code with its position, or `clean` with the code it pins. A `clean` Outcome means the answer
+holds no code, and the pinned code is the one the check would give if the rule were missing. Any other Outcome means
+the answer holds exactly the codes it names. A step's rows are the rows whose `Adds` is that step: its Tests check each, at the
 position its Outcome gives, or as its Rule and case cell says when it has no Outcome, and its corpus suite runs the cases whose `Holds` is that step. A row whose `Holds` is its `Adds` step is checked by its corpus case; a unit-only row, and a row whose `Holds` is a
 later step, gets a test of its own in its `Adds` step. A row whose Outcome needs a code that a later step adds is
 checked at that Outcome from its `Holds` step.
@@ -1965,8 +1966,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   one that 7g opens and 7g2 completes, and one in 7g3.
 - **Not doing:** `extends` and layers (slice 8); `for_each` and conditions on a `uses` stage, an advisory failure that
   the parent reads as a value, and a budget for a tree (slice 12); a `uses` stage inside a parallel stage (slice 6
-  decides; until slice 6 ships, `parallel` on a `uses` stage reports as a key of a later slice, and after, as the Keys
-  rule says); calling the adversarial review from `library/k-code-review-workflow`, whose Step 6 stays out until a later
+  decides; until slice 6 ships, `parallel` on a `uses` stage reports as a key of a later slice, and after, `INVALID_VALUE`, as the spec's
+  Keys a `uses` stage takes bullet says); calling the adversarial review from `library/k-code-review-workflow`, whose Step 6 stays out until a later
   port decides what the call passes (slice 11b); outputs of a used workflow named by the parent in a reference (the parent declares the `outputs` it needs);
   editing a used workflow in place from the parent's canvas; a resume that continues a child run.
 
@@ -1988,8 +1989,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   `.github/workflows/workflow-canvas-real-server.yml` builds the binary with it. The corpus file
   `workflow-canvas/api/corpus/stage-kind-ambiguous.yml` and its `.json` move to `run` too. The mechanical lines
   of 7a are the 24 `uses: None` lines that the stage literals take, as its pull request measures. The corpus
-  `workflow-canvas/api/corpus-uses/` starts here, where a case is one `.yml` and one `.json`, with the cases that
-  the Corpus cases table gives 7a; `workflow-engine/adapters/tests/corpus.rs` reads `corpus-uses/` too, with the
+  `workflow-canvas/api/corpus-uses/` starts here, where a case is one `.yml` and one `.json`, with the cases whose `Holds` in the Corpus cases table is 7a; `workflow-engine/adapters/tests/corpus.rs` reads `corpus-uses/` too, with the
   `preview-slice-7` feature on, and its every-code test reads its `.json` files in every build, since it reads the
   files and checks no case. The engine loader checks a case as the Resolver callers section says.
 - **Needs:** 5n.
@@ -2031,8 +2031,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   stays the stage kind `stages[].uses` until 7g moves it, so the drift test counts each key once), and adds them to
   `workflow-canvas/stub-api/core/keys.ts` and `keys.test.ts`: constants a test compares. It sets `info.version` and
   writes the version paragraph. Row 7 of the Reserved keys
-  table in `docs/design/workflows-spec.md` gets the two keys. 7a1 adds the `corpus-uses` cases that the Corpus cases
-  table gives 7a1, in the form of 7a. Its mechanical lines are the `with` default in the same stage literals as the
+  table in `docs/design/workflows-spec.md` gets the two keys. 7a1 adds the `corpus-uses` cases whose `Holds` in the Corpus cases
+  table is 7a1, in the form of 7a. Its mechanical lines are the `with` default in the same stage literals as the
   `uses: None` of 7a.
 - **Needs:** 7a.
 - **Tests:** the one-slice-per-key test with the `with` and `with.<name>` rows, the drift test, `keys.test.ts`,
@@ -2068,7 +2068,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   subfolders `project/`, `user/` and `library/` for the files of each place, and its result `<case>/root.json` inside
   the folder. `workflow-engine/adapters/tests/corpus.rs` reads a folder case through a resolver over its place folders,
   and its every-code test reads each `<case>/root.json`. The resolver of a folder case finds `root.yml` as the project
-  workflow `root`. 7a3 adds the folder cases that the Corpus cases table gives 7a3. Where two places hold the name, the file that the
+  workflow `root`. 7a3 adds the folder cases whose `Holds` in the Corpus cases table is 7a3. Where two places hold the name, the file that the
   resolver must not find does not check clean, so a loader that finds it gives `USES_TARGET_INVALID` and fails the
   case. 7a3 also adds the spec's example pair as the project fixture
   `cli/konductor-rs/tests/fixtures/reuse/.konductor/workflows/`, with `ship-feature.yml` and `review-code.yml` as the
@@ -2082,8 +2082,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 - **Adds:** the code `USES_CYCLE`, and its place in the order of one `USES_` code for a stage. A cycle back to the
   root of a folder case is `USES_CYCLE` in the engine loader. `workflow-engine/core/tests/codes.rs` lists `USES_CYCLE`
-  after the codes of 7a3, in spec order, raised through a resolver-backed check. 7a4 adds the folder cases that the
-  Corpus cases table gives 7a4.
+  after the codes of 7a3, in spec order, raised through a resolver-backed check. 7a4 adds the folder cases whose `Holds` in the Corpus cases table is 7a4.
 - **Needs:** 7a3.
 - **Tests:** its rows of [Corpus cases](#slice-7-reuse); and the corpus suite, with the cases that Adds names.
 - **Demo:** `flow check` on a file that uses itself prints `USES_CYCLE`.
@@ -2092,7 +2091,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 - **Adds:** the code `USES_TOO_DEEP`, and its place in the order of one `USES_` code for a stage.
   `workflow-engine/core/tests/codes.rs` lists `USES_TOO_DEEP` after `USES_CYCLE`, raised through a resolver-backed
-  check. 7a13 adds the folder cases that the Corpus cases table gives 7a13.
+  check. 7a13 adds the folder cases whose `Holds` in the Corpus cases table is 7a13.
 - **Needs:** 7a4.
 - **Tests:** its rows of [Corpus cases](#slice-7-reuse); and the corpus suite, with the cases that Adds names.
 - **Demo:** `flow check` on a chain A to B to C to D to E prints `USES_TOO_DEEP` at A's stage.
@@ -2100,7 +2099,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 ### 7a5: The used workflow's `with` keys and params
 
 - **Adds:** the rules that read the params of the used workflow: the `with` keys and the params of the child, and
-  the `corpus-uses` cases that the Corpus cases table gives 7a5.
+  the `corpus-uses` cases whose `Holds` in the Corpus cases table is 7a5.
 - **Needs:** 7a13.
 - **Tests:** its rows of [Corpus cases](#slice-7-reuse); and the corpus suite, with the cases that Adds names.
 - **Demo:** `flow check` on a file whose `with` names a key the child has no param for prints `INVALID_VALUE` at the key.
@@ -2119,7 +2118,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7a7: The worst case
 
-- **Adds:** the worst case that counts used workflows, with the cases that the Corpus cases table gives 7a7.
+- **Adds:** the worst case that counts used workflows, with the cases whose `Holds` in the Corpus cases table is 7a7.
 - **Needs:** 7a5.
 - **Tests:** its rows of [Corpus cases](#slice-7-reuse); and the corpus suite, with the cases that Adds names.
 - **Demo:** `flow check` on a file whose used workflows make the worst case 101 prints `LOOP_TOO_LONG` at the
@@ -2127,7 +2126,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7a8: The reach of gates
 
-- **Adds:** the `human_input` and `human_review` reach, with the cases that the Corpus cases table gives 7a8.
+- **Adds:** the `human_input` and `human_review` reach, with the cases whose `Holds` in the Corpus cases table is 7a8.
 - **Needs:** 7a7.
 - **Tests:** its rows of [Corpus cases](#slice-7-reuse); and the corpus suite, with the cases that Adds names.
 - **Demo:** `flow check` on `ship-feature` says ok, and on each broken file prints its code.
@@ -2300,11 +2299,11 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** the end of a halted child run mapped to the stage by the table, with its `detail` line, and the outputs and
   `done_when` checks of the `uses` stage after a child that passed.
 - **Needs:** 7e2.
-- **Tests:** functional, on the fake harness: one case for each reason the second row of the mapping table lists
-  (`RESULT_INVALID`, `RESULT_FAILURE`, `OUTPUT_MISSING`, `OUTPUT_UNCHANGED` and the rest) inside the child, each giving
-  `CHILD_FAILED` and its `detail`; each reason of the first row of the mapping table and of its second (a missing result, a failed check that
-  ran, a check that cannot start, a rejected review, an exhausted loop in the child, `SESSION_FAILED`,
-  `NEEDS_PERSON`; `TIMEOUT` is in 7e6 and `STOPPED` in 7e8), and the `detail` line of each; a grandchild whose check cannot start, which halts the parent
+- **Tests:** functional, on the fake harness: one case inside the child for each reason of the second row of the
+  mapping table (`RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`, `OUTPUT_MISSING`, `OUTPUT_UNCHANGED`, a check
+  that ran and failed, `REJECTED`, `LOOP_EXHAUSTED` and `CHILD_FAILED`), each giving `CHILD_FAILED`; one for each reason
+  of the first row (a check that cannot start, `SESSION_FAILED` and `NEEDS_PERSON`; `TIMEOUT` is in 7e6 and `STOPPED`
+  in 7e8), each giving that reason with no repeat; and the `detail` line of each; a grandchild whose check cannot start, which halts the parent
   with no repeat; a child with an exhausted `continue` tail and a later stage blocked with `SESSION_FAILED`, which gives
   `SESSION_FAILED` and no repeat; a grandchild that fails, which gives `CHILD_FAILED` on the child's `uses` stage and
   again on the parent's; a declared output that the child did not leave (`OUTPUT_MISSING`), one it left as it was
@@ -2446,7 +2445,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   `child_run`, `CHILD_FAILED`, the `child_run` reason of `cannot_resume`, the 404 `no_output` of a `uses` stage, and
   the actions by a child run's id, `listRuns` without child runs, `GET /api/runs/{id}/workflow` of a child run, and the
   run and action passages that the spec lists to amend. `CHILD_FAILED` joins `STAGE_REASONS`, which the drift test
-  compares with the contract.
+  compares with the contract, and the `REASONS` list of `workflow-canvas/api/openapi.test.ts`, which pins the
+  `StageReason` enum and a description of each reason.
   `workflow-canvas/stub-api/test-support/real-server-skips.ts` gains an entry for `/^a run blocked for CHILD_FAILED > /`,
   because a fake reply cannot end a child run on the real server, as for `STOPPED`; 7j2 covers `CHILD_FAILED` there.
 - **Needs:** 7g2, 7c.
@@ -2520,8 +2520,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs` keeping the `uses` kind of the contract
   example under `preview-slice-7`, `servedFields` keeping the `uses` kind for the real server under `preview-slice-7`, and the place of `checkWorkflow`, with the `used` map that 7g7 puts in the check
   answer.
-  It adds the `POST /api/validate` and `GET /api/workflow` examples with a `uses` stage and its `used` map, in the
-  contract version that 7g opens with no version change, which `validate.test.ts` and `workflow.test.ts` answer on
+  It adds the `POST /api/validate` and `GET /api/workflow` examples with a `uses` stage and its `used` map, with no change
+  to the contract version, which `validate.test.ts` and `workflow.test.ts` answer on
   both servers.
 - **Needs:** 7a6, 7d, 7g4, 7g7.
 - **Tests:** the `uses` entry of `stage_fields` served by the stub and the real server and equal to the contract
@@ -2678,7 +2678,9 @@ The rule-group table gives the rule group of each step, in the subsections of
   - **Resolver.** `check_text` needs a resolver in every Rust caller; who passes which one is in
     [Resolver callers](#slice-7-reuse).
   - **Preview removed.** The `preview-slice-7` feature, the stub setting, the CI steps that use them and the
-    `stage_fields` filters of `servedFields` and `contract_stage_fields` go, and so do the feature and setting gates of
+    `stage_fields` filters of `servedFields` and `contract_stage_fields` go, with their call sites in
+    `stub-api/http/workflow.test.ts`, `stub-api/http/gates.test.ts`, `stub-api/http/ui-wire.test.ts` and
+    `workflow-engine/adapters/tests/canvas/workflow.rs`, and so do the feature and setting gates of
     the `corpus-uses` readers. The `BUILD_SLICE` paragraph of
     `workflow-engine/README.md` is updated, and the `STUB_BUILD=7` paragraph and the `preview-slice-7` line leave
     `workflow-canvas/README.md`.
