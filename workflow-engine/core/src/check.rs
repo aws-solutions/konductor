@@ -709,6 +709,9 @@ impl<'a> Checker<'a> {
         if let Some(kind) = gate_kind {
             return self.read_gate(kind, map, at, index, &entries, name);
         }
+        if let Some(entry) = entries.get("uses") {
+            return self.read_uses(entry, map, at, index, &entries, name);
+        }
         let agent = entries
             .get("agent")
             .and_then(|entry| self.name_of(entry, &child(at, "agent")).map(str::to_string));
@@ -800,6 +803,7 @@ impl<'a> Checker<'a> {
             typed_input: typed_input.flatten().unwrap_or(false),
             on_fail: on_fail.flatten(),
             gate: None,
+            uses: None,
         })
     }
 

@@ -77,13 +77,18 @@ pub fn workflow_view(workflow: &Workflow, text: &str) -> Json {
         .map(|(index, stage)| {
             let mut object = Json::object();
             object.insert("name", Json::str(&stage.name));
-            // The kind is the key that names it. A gate has no agent.
-            match &stage.gate {
-                Some(gate) => {
+            // The kind is the key that names it. A gate and a `uses` stage have no agent. The view of a `uses` stage is a
+            // preview shape outside the contract until step 7g of the plan.
+            match (&stage.gate, &stage.uses) {
+                (Some(gate), _) => {
                     object.insert("kind", Json::str(gate.kind.key()));
                     object.insert(gate.kind.key(), Json::str(&gate.instruction));
                 }
-                None => {
+                (None, Some(uses)) => {
+                    object.insert("kind", Json::str("uses"));
+                    object.insert("uses", Json::str(uses));
+                }
+                (None, None) => {
                     object.insert("kind", Json::str("agent"));
                     object.insert("agent", Json::str(&stage.agent));
                 }

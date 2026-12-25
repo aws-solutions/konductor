@@ -286,6 +286,7 @@ fn stage(name: &str, agent: &str) -> Stage {
         typed_input: false,
         on_fail: None,
         gate: None,
+        uses: None,
     }
 }
 
@@ -328,13 +329,21 @@ fn run_through(stage_names: &[&str], replies: &[(&str, Reply)]) -> (Run, MemoryS
 
 /// [`run_through`] with `store`, which holds no run yet.
 fn run_through_store(
-    mut store: MemoryStore,
+    store: MemoryStore,
     stage_names: &[&str],
+    replies: &[(&str, Reply)],
+) -> (Run, MemoryStore, Vec<String>) {
+    run_prepared(store, prepared(stage_names), replies)
+}
+
+/// [`run_through_store`] of a workflow already prepared.
+fn run_prepared(
+    mut store: MemoryStore,
+    prepared: Prepared,
     replies: &[(&str, Reply)],
 ) -> (Run, MemoryStore, Vec<String>) {
     let clock = FakeClock(Cell::new(T0));
     let mut lock = MemoryLock::default();
-    let prepared = prepared(stage_names);
     let started = start(
         &prepared,
         "fake",
@@ -551,6 +560,35 @@ fn a_session_that_does_not_start_is_session_failed() {
         statuses(&run),
         [StageStatus::Blocked(Reason::SessionFailed)]
     );
+}
+
+#[test]
+fn a_uses_stage_that_the_runner_reaches_is_blocked_with_no_session() {
+    let mut workflow = workflow(&["plan", "check", "ship"]);
+    workflow.stages[1].agent = String::new();
+    workflow.stages[1].prompt = None;
+    workflow.stages[1].uses = Some("review-code".to_string());
+    let prepared = prepare(workflow, Some("Ship it."), &BTreeMap::new()).expect("prepared");
+    // `check` has a reply that would pass, so only the guard can block it.
+    let (run, _, reported) = run_prepared(
+        MemoryStore::default(),
+        prepared,
+        &[("plan", reply(SUCCESS)), ("check", reply(SUCCESS))],
+    );
+    assert_eq!(run.status, RunStatus::Halted);
+    assert_eq!(
+        statuses(&run),
+        [
+            StageStatus::Passed,
+            StageStatus::Blocked(Reason::SessionFailed),
+            StageStatus::Pending
+        ]
+    );
+    assert_eq!(
+        run.stages[1].detail.as_deref(),
+        Some(workflow_core::USES_NOT_RUN)
+    );
+    assert_eq!(reported, ["plan:passed", "check:blocked"]);
 }
 
 // --- kept stage output ---------------------------------------------------------------------------------------------

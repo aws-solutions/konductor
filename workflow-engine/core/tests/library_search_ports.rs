@@ -179,6 +179,7 @@ fn stages_of(text: &str) -> Vec<Stage> {
             typed_input: false,
             on_fail: None,
             gate: None,
+            uses: None,
             template: None,
         })
         .collect()

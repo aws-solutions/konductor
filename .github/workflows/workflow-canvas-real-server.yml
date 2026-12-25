@@ -56,9 +56,11 @@ jobs:
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
 
+      # The reuse keys are read with the `preview-slice-7` feature, as the tests of slice 7 need. A release build leaves
+      # it off.
       - name: Build the konductor binary
         working-directory: cli/konductor-rs
-        run: cargo build --locked
+        run: cargo build --locked --features preview-slice-7
 
       - name: Upload the binary
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -76,6 +76,7 @@ fn workflow(accept: Vec<Check>, done_when: &[&str]) -> Workflow {
             typed_input: false,
             on_fail: None,
             gate: None,
+            uses: None,
         }],
     }
 }

@@ -453,6 +453,7 @@ fn with_effective_key(path: &str) -> String {
             "    agent: k-architect",
             "    human_input: What should the plan cover?\n    outputs: { scope: SCOPE.md }",
         ),
+        "stages[].uses" => edit("    agent: k-architect", "    uses: review-code"),
         "stages[].outputs" | "stages[].outputs.<name>" => {
             stage("    outputs:\n      design: DESIGN.md\n")
         }
@@ -505,7 +506,11 @@ fn every_key_this_build_honors_changes_the_resolved_workflow() {
 
 #[test]
 fn a_build_skips_the_slices_of_the_list_even_when_it_is_past_them() {
-    assert_eq!(SKIPPED_SLICES, [Slice::step(3, 'b')]);
+    if cfg!(feature = "preview-slice-7") {
+        assert_eq!(SKIPPED_SLICES, [Slice::step(3, 'b'), Slice::whole(6)]);
+    } else {
+        assert_eq!(SKIPPED_SLICES, [Slice::step(3, 'b')]);
+    }
     let at_four = Slice::whole(4);
     assert!(!is_honored(Slice::step(3, 'b'), at_four));
     assert_eq!(
@@ -520,7 +525,28 @@ fn a_build_skips_the_slices_of_the_list_even_when_it_is_past_them() {
     assert!(is_honored(Slice::step(3, 'a'), at_four));
 }
 
+/// The keys that no code of this build serves are not supported, whether or not the preview feature is on.
+#[test]
+fn this_build_does_not_support_the_keys_of_the_skipped_slices() {
+    for (prefix, name) in [
+        ("intent.", "writes"),
+        ("stages[].", "run"),
+        ("stages[].", "parallel"),
+    ] {
+        assert!(
+            matches!(status(prefix, name, BUILD_SLICE), KeyStatus::Later(_)),
+            "{prefix}{name}"
+        );
+    }
+}
+
+/// The release build is slice 5, and the `preview-slice-7` feature makes it 7.
 #[test]
 fn this_build_is_slice_5() {
-    assert_eq!(BUILD_SLICE, Slice::whole(5));
+    let expected = if cfg!(feature = "preview-slice-7") {
+        7
+    } else {
+        5
+    };
+    assert_eq!(BUILD_SLICE, Slice::whole(expected));
 }

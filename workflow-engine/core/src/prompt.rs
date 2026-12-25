@@ -216,17 +216,18 @@ fn render_authored(template: &Template, values: &Values<'_>) -> String {
     out
 }
 
-/// `name (agent-id)` for each agent stage and `name (human_review)` or `name (human_input)` for a gate, separated by
-/// `, `, or `none`.
+/// `name (agent-id)` for each agent stage, `name (human_review)` or `name (human_input)` for a gate and
+/// `name (uses <target>)` for a `uses` stage, with the target as written, separated by `, `, or `none`.
 fn stage_list(stages: &[Stage]) -> String {
     if stages.is_empty() {
         return "none".to_string();
     }
     stages
         .iter()
-        .map(|stage| match &stage.gate {
-            Some(gate) => format!("{} ({})", stage.name, gate.kind.key()),
-            None => format!("{} ({})", stage.name, stage.agent),
+        .map(|stage| match (&stage.gate, &stage.uses) {
+            (Some(gate), _) => format!("{} ({})", stage.name, gate.kind.key()),
+            (None, Some(uses)) => format!("{} (uses {uses})", stage.name),
+            (None, None) => format!("{} ({})", stage.name, stage.agent),
         })
         .collect::<Vec<_>>()
         .join(", ")

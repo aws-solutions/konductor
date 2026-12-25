@@ -310,7 +310,7 @@ fn check_of_broken_files_exits_65_with_the_expected_codes() {
             "ambiguous",
             good.replace(
                 "    agent: k-architect\n",
-                "    agent: k-architect\n    uses: other\n",
+                "    agent: k-architect\n    run: [make]\n",
             ),
             vec!["STAGE_KIND_AMBIGUOUS", "NOT_SUPPORTED_BY_THIS_BUILD"],
         ),
@@ -404,6 +404,31 @@ fn a_gate_file_checks_clean_and_flow_run_without_a_terminal_refuses_it() {
     assert_eq!(exit(&output), 64, "{}", stderr(&output));
     assert!(
         stderr(&output).contains("The stage ask waits for a person"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+/// A build with the reuse keys checks a `uses` file without reading its target, `flow show` prints `uses` and does not
+/// expand the used workflow, and `flow run` refuses the file as a usage error.
+#[cfg(feature = "preview-slice-7")]
+#[test]
+fn a_uses_file_checks_clean_shows_its_value_and_flow_run_refuses_it() {
+    let project = Project::new("uses");
+    let text = "format: konductor/1\nversion: 0.1.0\nname: parent\nintent:\n  outcome: Review.\nstages:\n  - name: check\n    uses: review-code\n";
+    project.write("parent.yml", text);
+    let output = project.flow(&["check", "parent", "--json"]);
+    assert_eq!(exit(&output), 0, "{}", stdout(&output));
+    let output = project.flow(&["show", "parent"]);
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    let shown = stdout(&output);
+    assert!(shown.contains("\"uses\": \"review-code\""), "{shown}");
+    assert!(!shown.contains("\"agent\""), "{shown}");
+    assert_eq!(shown.matches("\"name\":").count(), 2, "{shown}");
+    let output = project.flow(&["run", "parent", "--harness", "claude"]);
+    assert_eq!(exit(&output), 64, "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("does not run used workflows here"),
         "{}",
         stderr(&output)
     );

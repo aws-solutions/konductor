@@ -13,11 +13,11 @@
     {
       "code": "NOT_SUPPORTED_BY_THIS_BUILD",
       "column": 5,
-      "end_column": 9,
+      "end_column": 8,
       "end_line": 9,
       "file": "stage-kind-ambiguous.yml",
       "line": 9,
-      "path": "stages.write.uses",
+      "path": "stages.write.run",
       "severity": "error"
     }
   ],

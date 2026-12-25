@@ -38,11 +38,22 @@ impl fmt::Display for Slice {
 }
 
 /// Which slice this build is. Raising it is how a slice ships.
+#[cfg(not(feature = "preview-slice-7"))]
 pub const BUILD_SLICE: Slice = Slice::whole(5);
+
+/// With the `preview-slice-7` feature the build is slice 7, so the reuse keys can be tested before the canvas can edit
+/// them. No release build enables the feature.
+#[cfg(feature = "preview-slice-7")]
+pub const BUILD_SLICE: Slice = Slice::whole(7);
 
 /// The slices that a build skips even when its slice is at or above them, because no engine code or canvas control
 /// serves their keys. A key of a skipped slice is `NOT_SUPPORTED_BY_THIS_BUILD`.
+#[cfg(not(feature = "preview-slice-7"))]
 pub const SKIPPED_SLICES: &[Slice] = &[Slice::step(3, 'b')];
+
+/// With the `preview-slice-7` feature slice 6 is skipped too, because no engine code or canvas control serves its keys.
+#[cfg(feature = "preview-slice-7")]
+pub const SKIPPED_SLICES: &[Slice] = &[Slice::step(3, 'b'), Slice::whole(6)];
 
 /// Whether a build at slice `build` honors the keys of `slice`: the slice is at or below the build and not skipped.
 pub fn is_honored(slice: Slice, build: Slice) -> bool {

@@ -50,6 +50,7 @@ fn stage(name: &str) -> Stage {
         typed_input: false,
         on_fail: None,
         gate: None,
+        uses: None,
     }
 }
 

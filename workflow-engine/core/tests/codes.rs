@@ -92,7 +92,7 @@ fn every_code_is_raised_by_some_case() {
             Code::StageKindAmbiguous,
             edit(
                 "    agent: k-architect",
-                "    agent: k-architect\n    uses: x",
+                "    agent: k-architect\n    run: [make]",
             ),
         ),
         (
@@ -899,10 +899,8 @@ fn stage_kind_ambiguous_for_two_kind_keys() {
 
 #[test]
 fn a_stage_with_only_a_later_kind_key_is_reported_for_that_key_alone() {
-    for kind in ["run: [make]", "uses: other"] {
-        let checked = check(&edit("    agent: k-architect", &format!("    {kind}")));
-        assert_eq!(codes(&checked), ["NOT_SUPPORTED_BY_THIS_BUILD"], "{kind}");
-    }
+    let checked = check(&edit("    agent: k-architect", "    run: [make]"));
+    assert_eq!(codes(&checked), ["NOT_SUPPORTED_BY_THIS_BUILD"]);
 }
 
 // --- NOT_SUPPORTED_BY_THIS_BUILD -------------------------------------------------------------------------------------

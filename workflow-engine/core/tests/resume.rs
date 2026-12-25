@@ -206,6 +206,7 @@ fn workflow() -> Workflow {
         typed_input: false,
         on_fail: None,
         gate: None,
+        uses: None,
     };
     let params = BTreeMap::from([(
         "goal".to_string(),

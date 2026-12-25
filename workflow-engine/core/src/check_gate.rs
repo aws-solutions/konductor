@@ -106,6 +106,7 @@ impl<'a> Checker<'a> {
                 kind,
                 instruction: instruction?,
             }),
+            uses: None,
         })
     }
 

@@ -6,4 +6,4 @@ intent:
 stages:
   - name: write
     agent: k-developer
-    uses: other
+    run: [make]

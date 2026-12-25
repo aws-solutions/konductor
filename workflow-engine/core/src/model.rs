@@ -113,7 +113,13 @@ pub struct Stage {
     /// Set for a stage that waits for a person. A gate has no agent, so `agent` is empty, and it has no prompt, checks or
     /// typed input.
     pub gate: Option<Gate>,
+    /// Set for a stage that runs another workflow, to the `uses` value as written. Such a stage has no agent, so
+    /// `agent` is empty, and it has no prompt or typed input.
+    pub uses: Option<String>,
 }
+
+/// What a refusal says while no step runs a `uses` stage. Steps 7e and 7e9 of the plan lift it.
+pub const USES_NOT_RUN: &str = "This build does not run used workflows here.";
 
 /// The kind of a gate, the stage-kind key that names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -234,9 +240,11 @@ impl Workflow {
             .map(|stage| {
                 let mut object = Json::object();
                 object.insert("name", Json::str(&stage.name));
-                match &stage.gate {
-                    Some(gate) => object.insert(gate.kind.key(), Json::str(&gate.instruction)),
-                    None => object.insert("agent", Json::str(&stage.agent)),
+                // A `uses` stage shows its value as written, and the workflow it names is not expanded.
+                match (&stage.gate, &stage.uses) {
+                    (Some(gate), _) => object.insert(gate.kind.key(), Json::str(&gate.instruction)),
+                    (None, Some(uses)) => object.insert("uses", Json::str(uses)),
+                    (None, None) => object.insert("agent", Json::str(&stage.agent)),
                 }
                 if let Some(outcome) = &stage.outcome {
                     object.insert("outcome", Json::str(outcome));

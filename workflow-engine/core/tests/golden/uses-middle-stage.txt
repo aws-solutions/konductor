@@ -1,0 +1,10 @@
+Goal: g
+Workflow outcome: o
+
+You are stage 2 of 4: write.
+Earlier stages: scope (uses scope-it).
+Later stages: check (uses library/review-code), ship (uses ship-it).
+Anything earlier stages produced is in the workspace files.
+All file paths are relative to the project root.
+
+Do the part of this work that fits your role.

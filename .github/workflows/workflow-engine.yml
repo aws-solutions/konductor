@@ -58,8 +58,14 @@ jobs:
       - name: Lint
         run: cargo clippy --all-targets --locked -- -D warnings
 
+      - name: Lint with the reuse keys
+        run: cargo clippy --all-targets --locked --all-features -- -D warnings
+
       - name: Test
         run: cargo test --locked
+
+      - name: Test with the reuse keys
+        run: cargo test --locked --all-features
 
   minimum-rust-version:
     name: Test (Rust 1.89)
@@ -109,4 +115,10 @@ jobs:
         working-directory: cli/konductor-rs
         run: >-
           cargo test -- --exact
+          --skip cli::update::tests::update_finalize_index_reflects_a_concurrently_installed_other_strategy
+
+      - name: Test with the reuse keys
+        working-directory: cli/konductor-rs
+        run: >-
+          cargo test --features preview-slice-7 -- --exact
           --skip cli::update::tests::update_finalize_index_reflects_a_concurrently_installed_other_strategy

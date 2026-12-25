@@ -16,7 +16,7 @@ use crate::limits::{
     GATE_WAIT_MS, KEPT_STAGE_OUTPUT_RUNS, MAX_GOAL_CHARS, MAX_LOOP_PROMPT_BYTES, MAX_PARAM_CHARS,
     MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES, OUTPUT_HASH_FILE_BYTES, STAGE_TIME_LIMIT_MS,
 };
-use crate::model::{Gate, GateKind, OnExhausted, Stage, Workflow};
+use crate::model::{Gate, GateKind, OnExhausted, Stage, Workflow, USES_NOT_RUN};
 use crate::ports::{
     is_marker, Claim, Clock, GateAnswer, GateAnswers, GateAsk, GateOpen, GatePoll, GroupState,
     Harness, LockRecord, MemberEnd, NoAnswers, Owner, PortError, Probe, ProcessGroup,
@@ -908,7 +908,16 @@ pub fn execute_with_answers(
             return Ok(());
         }
         let iteration = run.stages[index].iteration;
-        let failure = if let Some(gate) = &stage.gate {
+        let failure = if stage.uses.is_some() {
+            // shortcut: a `uses` stage is blocked with no session and no repeat, for every caller below `flow run`,
+            // until step 7e of the plan runs the child run here.
+            Failure {
+                reason: Reason::SessionFailed,
+                detail: Some(USES_NOT_RUN.to_string()),
+                failed_checks: Vec::new(),
+                repeats: false,
+            }
+        } else if let Some(gate) = &stage.gate {
             // A gate starts no session: it asks a person, or reads a script, and its answer is the verdict.
             match ask_gate(
                 run,
