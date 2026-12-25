@@ -206,7 +206,7 @@ The stages above are the first and the last of the file.
   prompt and no agent.
 - `flow run` asks at the terminal, one question at a time, on standard error. An answer is one line of at most 2048
   characters. A run that `flow view` started takes its answers in the canvas, and there an answer can have several
-  lines. With no terminal to ask at, `flow run` exits `64` and names the first gate.
+  lines. With no terminal to ask at, `flow run` on a real harness exits `64` and names the first gate.
 - A gate waits at most 60 minutes. After that its stage is blocked with `TIMEOUT` and the run halts. `flow stop` ends
   the wait at once, and ending input (Ctrl-D) at a question blocks the stage with `NEEDS_PERSON`.
 - What you type goes to the files and nowhere else. It is not put in a prompt or a log.

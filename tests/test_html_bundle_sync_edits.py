@@ -64,3 +64,9 @@ def test_each_bundle_holds_the_workflows_pages_once():
         assert page.count(html_workflow_edits.PAGES_BEGIN) == 1, bundle
         assert page.count(html_workflow_edits.PAGES_END) == 1, bundle
         assert page.count('sec("wf-gates"') == 1, bundle
+
+
+def test_each_bundle_holds_one_stage_row_in_the_glossary():
+    for bundle in htmlbundle.bundles(REPO):
+        page = htmlbundle.load(bundle)
+        assert page.count('{ k: "Stage", v:') == 1, bundle

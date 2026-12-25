@@ -669,7 +669,7 @@ describe('a gate that a resume keeps', () => {
 describe('GET /api/workflow of the stub', () => {
   const stub = useStub(options(REVIEW));
 
-  it('reports the keys of both gate kinds, which a build below slice 5 leaves out', async () => {
+  it('reports the keys of both gate kinds', async () => {
     const reply = await stub().client.get('/api/workflow');
     expectContract(reply, 'GET', '/api/workflow');
     const fields = (reply.body as { stage_fields: Record<string, unknown[]> })
