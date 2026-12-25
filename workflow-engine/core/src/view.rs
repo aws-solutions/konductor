@@ -270,8 +270,8 @@ fn gate_fields(kind: &str, mut name: Json, outcome: Json) -> Json {
 }
 
 /// The contract's `stage_fields`: for each kind of stage, the keys a client may edit and what each takes, in the order
-/// of the table of stage keys. A build that reads the gate keys (slice 5) has the kinds `human_review` and `human_input`
-/// besides `agent`, and any other build has `agent` alone, so a client never offers a kind that the build refuses. The
+/// of the table of stage keys. The kinds are `agent` and, when the build reads the gate keys (slice 5, which every build of
+/// this version does), `human_review` and `human_input`, so a client never offers a kind that the build refuses. The
 /// values are the limits that the checker enforces, so a client builds its form from what the engine accepts. It is the
 /// same for every text.
 pub fn stage_fields() -> Json {

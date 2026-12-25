@@ -102,7 +102,7 @@ fn with_errors(line: String, errors: &str) -> String {
     }
 }
 
-/// Runs each stage in an ACP adapter.
+/// Runs each agent stage in an ACP adapter.
 pub struct AcpHarness<'a> {
     launcher: &'a SystemLauncher,
     catalog: &'a FileAgentCatalog,

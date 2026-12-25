@@ -3,7 +3,7 @@ import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { sharedSession } from '../support/session';
-import { stopLiveRuns } from '../support/stub-workflow';
+import { rootName, stopLiveRuns } from '../support/stub-workflow';
 import { WorkflowCanvasPage } from '../support/workflow-canvas-page';
 
 // A person at each gate of a run on the real server, through the page. The cases need a server that reads the gate keys
@@ -13,7 +13,6 @@ import { WorkflowCanvasPage } from '../support/workflow-canvas-page';
 //
 // Opening a recipe moves the root of the server's one session, so this runs with the saving specs, late, and puts the
 // root back on the recipe it found, where the specs after it expect it.
-test.describe.configure({ mode: 'serial' });
 
 const PROJECT = process.env['WC_REAL_PROJECT'] ?? '';
 if (PROJECT === '') {
@@ -58,17 +57,15 @@ async function runToReview(page: Page) {
   return canvas;
 }
 
-// The recipe the session is on when this file starts, which the cases put back, so the specs after them find the root
-// where they would on the stub.
+// The recipe that the server has open when this file starts, which the cases put back, so the specs after them find the
+// root where they would on the stub. The shared session names the recipe that the run began on, which an earlier spec may
+// have moved, so the name is read from the server.
 let rootBefore = 'hello';
 
-test.beforeAll(async ({ browser }) => {
-  const page = await browser.newPage();
-  await new WorkflowCanvasPage(page).openStartScreen();
-  const keep = page.getByRole('button', { name: /^Keep editing / });
-  await expect(keep).toBeVisible();
-  rootBefore = ((await keep.textContent()) ?? '').replace('Keep editing ', '');
-  await page.close();
+test.beforeAll(async ({ playwright }) => {
+  const request = await playwright.request.newContext();
+  rootBefore = await rootName(request);
+  await request.dispose();
 });
 
 test.beforeEach(() => {
@@ -77,14 +74,25 @@ test.beforeEach(() => {
 
 // A case that fails in the middle leaves its run at a gate, which the next case and the restore of the root cannot start
 // over, so every case ends by stopping what is left, through the API, and checking that no run goes.
-test.afterEach(async ({ request }) => {
+test.afterEach(async ({ request }, testInfo) => {
+  // The hook shares the 30 seconds of its case, which a case that failed on one of its own waits has used up, and the
+  // stop waits up to 30 seconds itself (the stop of a run, and then the lock of the workspace).
+  testInfo.setTimeout(testInfo.timeout + 30_000);
   await stopLiveRuns(request);
 });
 
-test.afterAll(async ({ browser }) => {
+test.afterAll(async ({ browser, playwright }) => {
+  // The restore is refused while a run goes, so what is left is stopped first.
+  const request = await playwright.request.newContext();
+  await stopLiveRuns(request);
+  const onRoot = await rootName(request);
+  await request.dispose();
   const page = await browser.newPage();
-  await openRecipe(page, rootBefore, 'gates');
-  await page.close();
+  try {
+    await openRecipe(page, rootBefore, onRoot);
+  } finally {
+    await page.close();
+  }
 });
 
 test('approves a review with a note, writes the note, and goes on to the input', async ({

@@ -116,8 +116,8 @@ that ships in lettered steps tags a key with the step (`3a`).
   no default and no value, and not `required`, renders as the empty string. An empty string is a value and satisfies
   `required`.
 - **Stage kind.** A stage has exactly one stage-kind key (`STAGE_KIND_MISSING`, `STAGE_KIND_AMBIGUOUS`). This release
-  knows one, `agent`, which names an installed Konductor agent and is required in that kind. [Slice
-  5](#human-gates-slice-5) adds `human_review` and `human_input`, and [slice 7](#reuse-slice-7) adds `uses`. A stage with no stage-kind
+  knows three: `agent`, which names an installed Konductor agent and is required in that kind, and `human_review` and
+  `human_input` ([slice 5](#human-gates-slice-5)). [Slice 7](#reuse-slice-7) adds `uses`. A stage with no stage-kind
   key, including one with no `agent`, is `STAGE_KIND_MISSING`, not `MISSING_KEY`. `flow check` does not require the
   agent to be installed; `flow run` does. A stage `name` is unique (`DUPLICATE_STAGE`), and `start`,
   `end`, `run` and `halt` are reserved (`RESERVED_NAME`) as canvas graph markers.
@@ -730,7 +730,8 @@ before the trust question, so a taken port costs no answer.
 `flow verify`, the run's workflow), and it permits that command only. A mismatch exits 77 and prints both hashes. The refusal for a run with no terminal does not carry the hash, in text or
 under `--json`, so a script cannot feed it back to `--trust` (D68).
 `flow check` prints the trust hash of the file it checked, in a `trust_hash` field of `--json`. Its `--json` also
-carries the `used` map of [Reuse canvas](#reuse-canvas) for a file with a `uses` stage. When the repo tool
+carries the `used` map of [Reuse canvas](#reuse-canvas), which is left out for a file with no `uses` stage
+and for a check that has no way to read other files; a check that reads them and finds no target keeps the map, with a `null` entry. When the repo tool
 configuration cannot be read in full, `flow check` prints "trust hash: none" with the reason, leaves `trust_hash` out of
 its `--json` output and keeps its normal exit code, because it is not a trust command, while `flow run` and `flow trust`
 still exit 77 with `tool_config_unreadable` (D26). The scan exists for `flow run` and `flow trust`, which need a project
@@ -1240,7 +1241,7 @@ prompt, because a reference may not name an output of a later stage.
 - The runs list shows a `waiting` run as waiting for a person and offers no Resume. Stop run stays in the header of the Run view.
 - The Execution tab marks a `waiting` stage with the waiting-for-you pattern of the page. It shows the `outcome`, with the characters that [Typed text](#typed-text) refuses removed, and the instruction as plain text and labels each question with its output name and its path. For a review it
   shows **Approve** and **Reject** with a note field and its path when the stage declares a note path. For an input it shows one field for each question. It shows the time
-  left of the 60 minutes, and a line that says where the run takes its answers when `answer_open` is false. A stage that waits and has the kind `unknown` shows no form: it shows that the form is not available and the time left, its notice in the floor bar and its mark on the card ask for no answer and open the stage, and the page keeps following the run and reads it again, so the form is drawn if a later read gives the gate. An answer refused with 409 `gate_unverified` ends the form for that pass in the same way. A page that has stopped following the run says that instead, and shows no note and no time. A stage blocked with `REJECTED` or `NEEDS_PERSON` shows one plain sentence. A gate blocked with `SESSION_FAILED`
+  left of the 60 minutes, and a line that says where the run takes its answers when `answer_open` is false. A stage that waits and has the kind `unknown` shows no form: it shows that the form is not available and the time left, its notice in the floor bar and its mark on the card ask for no answer and open the stage, and the page keeps following the run and reads it again, so the form is drawn if a later read gives the gate. An answer refused with 409 `gate_unverified` ends the form for that pass, and a later read does not bring it back. A page that has stopped following the run says that it is not following the run, in place of the form or either note, and shows no time. A stage blocked with `REJECTED` or `NEEDS_PERSON` shows one plain sentence. A gate blocked with `SESSION_FAILED`
   shows its `detail` when it has one, else one plain gate sentence, in place of the `SESSION_FAILED` sentence. A rejected
   earlier pass says so in its pass list.
 - **The answer route.** `answerStage` is `POST /api/runs/{id}/stages/{stage}/answer`. A review takes `{ decision, note? }`
@@ -1363,7 +1364,9 @@ stages:
   on a stage that has no `uses` is `INVALID_VALUE` at its value. `outputs` and `done_when` follow the rules of an agent
   stage: the evidence rule of [Stage result](#stage-result) holds for the declared outputs, and the `done_when` checks of
   this file run after the child run passes. `flow show` prints `uses` and `with` as written and does not expand the
-  used workflow.
+  used workflow. The stage names no agent, so the ambiguity check and the hash scan skip it, the trust summary
+  lists no agent for it, and the trust question names its `uses` value in place of an agent, and
+  shows no prompt.
 - **`with`.** `with` sets params of the used workflow. Its rules, in the order they are checked. An entry
   reports the first rule it fails and no other, so `with: { Bad: 5 }` is `WRONG_TYPE` only:
   - Shape: a value that is not a mapping, and an entry whose value is not a string, are `WRONG_TYPE`.
@@ -1412,7 +1415,9 @@ stages:
   chain that reaches it.
 - **One `USES_` code for a stage.** A stage reports `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else
   `USES_TARGET_INVALID`. A stage with a `USES_` code, or whose `uses` value is not a valid name (`WRONG_TYPE` or
-  `INVALID_NAME`), counts 1 for each pass in the worst case (`max_iterations` in a body). The `with` key
+  `INVALID_NAME`), or whose target the check does not read because it has no way to read other files,
+  counts 1 for each pass in the worst case (`max_iterations`
+  in a body). The `with` key
   rule (a param of the used workflow, not `goal`), the param rule above and the `human_input` and `human_review` reach
   rules are not checked for it. The shape, key-pattern, value and reference rules of `with` are checked.
 - **Cycles and depth.** A workflow is told apart by its place and name. A level is one `uses` step to a target that
@@ -1610,7 +1615,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     left to the `used` view, sent only by a server whose build reads slice 7;
   - in the second version, a `used` map on the workflow documents of `getWorkflow`, `openWorkflow` and `createWorkflow`, on the
     `SaveResponse` of `saveWorkflow` and on the answer of `checkWorkflow`, beside the view and present when
-    the file has errors, and left out for a file with no `uses` stage. It has one entry for each `uses` stage by its
+    the file has errors, and left out for a file with no `uses` stage
+    and for a check that has no way to read other files; a check that reads them and finds no target keeps the map, with a `null` entry. It has one entry for each `uses` stage by its
     name: the first stage of a name only, and no entry for a stage whose `name` is missing or not a string or that
     has two stage-kind keys. An entry is a `used` view,
     `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, or `null` when the `uses` value is not

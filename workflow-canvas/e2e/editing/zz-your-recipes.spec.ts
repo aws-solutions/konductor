@@ -5,8 +5,8 @@ import { WorkflowCanvasPage } from '../support/workflow-canvas-page';
 // Opening a recipe moves the root of the server's one session, so this runs
 // with the saving specs, last, as the other start screen choices do.
 
-// The stub and the real server both list `hello` (this project) and
-// `weekly-notes` (all projects), so the Library test opens the one the page
+// The stub and the real server both list `hello` (this project, with `gates` beside it on a real server that
+// reads the gate keys) and `weekly-notes` (all projects), so the Library test opens the one the page
 // is not on.
 const HELLO = { name: 'hello', scope: 'this project' };
 const OTHER_THAN: Readonly<Record<string, typeof HELLO>> = {

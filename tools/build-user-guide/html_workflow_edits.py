@@ -15,12 +15,12 @@ import json
 
 # The Markdown links the screenshots by a path outside docs/, which GitHub Pages does
 # not serve. shortcut: pinned to a commit that holds these PNGs, so the pictures do not
-# move when the e2e captures are retaken. The Design, Library and gate captures of this release
-# are not on main, so this is the commit of the release PR that took them. Re-pin to a
+# move when the e2e captures are retaken. The Design, Library and gate captures are not on
+# main, so this is the commit of the release PR that took them. Re-pin to a
 # main commit once it merges.
 _SHOTS = (
     "https://raw.githubusercontent.com/aws-solutions/konductor/"
-    "fba8584b5029dd7b20750bb846abf91cfa2290e6/workflow-canvas/e2e/screenshots/"
+    "930531cfa8b9c7c4870d1dd4ad3aee389c5e22fa/workflow-canvas/e2e/screenshots/"
 )
 
 
@@ -35,8 +35,10 @@ def strip_pages(page):
     start = page.find(PAGES_BEGIN)
     if start < 0:
         return page
-    end = page.index(PAGES_END, start) + len(PAGES_END)
-    return page[:start] + page[end:]
+    end = page.find(PAGES_END, start)
+    if end < 0:
+        raise ValueError("the bundle has the begin marker of the Workflows pages and no end marker")
+    return page[:start] + page[end + len(PAGES_END) :]
 
 
 def _img(name, alt):
@@ -65,7 +67,7 @@ _WORKFLOWS = _page(
     [
         _sec("wf-words", "The words", "The words", h1="WORD", h2="WHAT IT IS", rows=[
             {"k": "Recipe", "v": "A YAML file that lists stages. The command line and the file paths call it a workflow."},
-            {"k": "Stage", "v": "One step of a recipe. Each stage hands its prompt to one Konductor agent, in a fresh session."},
+            {"k": "Stage", "v": "One step of a recipe. An agent stage hands its prompt to one Konductor agent, in a fresh session. A gate stage asks a person."},
             {"k": "Run", "v": "One start of a recipe, from its first stage, or the stage a resume starts at, to its end. Stages run one after the other. A blocked stage halts the run, unless a loop sends the run back."},
             {"k": "Goal and params", "v": "What you give a run when you start it. The goal says what the run should achieve. Params are the other values the recipe asks for."},
             {"k": "Trust", "v": "Your approval of a recipe before it runs. Konductor asks again when the recipe text changes."},
@@ -77,7 +79,7 @@ _WORKFLOWS = _page(
              h1="ROW", h2="SOP · RECIPE", rows=[
                  {"k": "Started by", "v": "SOP: you, in a Kiro CLI or Claude Code chat · Recipe: konductor flow run or the canvas"},
                  {"k": "Who keeps order", "v": "SOP: the agent, following the SOP text · Recipe: the konductor CLI, one stage at a time"},
-                 {"k": "Sessions", "v": "SOP: one chat · Recipe: one fresh session per stage"},
+                 {"k": "Sessions", "v": "SOP: one chat · Recipe: one fresh session per agent stage"},
                  {"k": "Pages", "v": "SOP: SOP workflows · Recipe: this chapter"},
              ],
              note="Each Library recipe has the name of an SOP, such as library/k-plan. It is that SOP's job, written as stages the CLI runs."),
@@ -93,7 +95,7 @@ _WORKFLOWS = _page(
                       "Harness. If you installed Konductor for both Kiro CLI and Claude Code, or for neither, add --harness kiro-cli or --harness claude. With one install, that one is used."],
              note="To write your own recipe, follow Your first workflow (docs/guides/your-first-workflow.md in the repository). It walks through a small one with no AI first."),
         _sec("wf-trust", "Trust", "Trust",
-             paras=["A stage runs an agent with your rights. So some recipes run only after you approve them:"],
+             paras=["An agent stage runs an agent with your rights. So some recipes run only after you approve them:"],
              bullets=["every recipe in the project's .konductor/workflows/",
                       "every recipe with a run check, which starts a program",
                       "every recipe with a stage that sets typed_input: true",
@@ -133,7 +135,7 @@ _WORKFLOWS = _page(
                       "A stage with human_input must declare outputs. Each answer is written to its file, and a later stage can read it. A human_review stage may declare one output, which holds your note.",
                       "Reject blocks a human_review stage with REJECTED, which halts the run. Add on_fail and the run goes back to the stage it names, up to max_iterations passes, and asks again on each pass. human_input takes no loop keys and cannot sit inside a loop.",
                       "A gate takes only name, its kind key, outcome, outputs and, for human_review, the loop keys. A review's on_exhausted must be halt. A gate has no prompt and no agent.",
-                      "flow run asks at the terminal, one question at a time, on standard error. An answer is one line of at most 2048 characters. A run that flow view started takes its answers in the canvas, and there an answer can have several lines. With no terminal to ask at, flow run exits 64 and names the first gate.",
+                      "flow run asks at the terminal, one question at a time, on standard error. An answer is one line of at most 2048 characters. A run that flow view started takes its answers in the canvas, and there an answer can have several lines. With no terminal to ask at, flow run on a real harness exits 64 and names the first gate.",
                       "A gate waits at most 60 minutes. After that its stage is blocked with TIMEOUT and the run halts. flow stop ends the wait at once, and ending input (Ctrl-D) at a question blocks the stage with NEEDS_PERSON.",
                       "What you type goes to the files and nowhere else. It is not put in a prompt or a log.",
                       "To watch a gate with no AI and no typing, copy hello-gate.yml into .konductor/workflows/ of a new, empty git project and hello-gate.fake.json into its root, then run there. The script answers the question, rejects the first draft and approves the second: konductor flow run hello-gate --harness fake --fake-script hello-gate.fake.json"],
@@ -220,8 +222,8 @@ _CANVAS = _page(
              imgs=[_img("next-run-trust-required.png", "The trust dialog")],
              note="After a timeout, press Run again to be asked again. Or run the konductor flow trust <name> command in a terminal, answer its question, and press Run again. Copy copies the command. The page itself cannot trust a recipe. If you close the dialog, Trust this recipe on the page opens it again. If you save a change, you are asked again."),
         _sec("cv-watch", "Watch a run", "Watch a run",
-             paras=["Each stage card shows its state and its latest lines. Pick a card to see that stage in the Agent view on the side: what it is doing now, how long it has taken, and what its agent prints.",
-                    "When a stage has passed or is blocked, Kept output shows what its session gave back."],
+             paras=["Each stage card shows its state and its latest lines. Pick a card to see that stage in the Agent view on the side: what it is doing now, how long it has taken, and what its agent prints. A gate stage has no agent, so its panel shows the gate while it waits.",
+                    "When an agent stage has passed or is blocked, Kept output shows what its session gave back."],
              imgs=[_img("next-run-running.png", "An active run")]),
         _sec("cv-answer", "Answer a gate", "Answer a gate",
              paras=["A run that reaches a gate shows a notice that says the run is waiting for a person, with an Open the gate button. The stage reads waiting for you, and shows the instruction and the time left of the 60 minutes. For a review, press Approve or Reject, and type a note if the stage has a note file. For an input, fill in one box for each question and press Send. An answer can have several lines. A refused answer, such as one with a control character, says why and leaves the gate waiting.",
@@ -256,7 +258,7 @@ _CANVAS = _page(
              note="Open the printed address in the browser on your own machine. Open the tunnel first, because the code in the address lasts 60 seconds. A tunnel with two different numbers is refused. A port someone else holds makes flow view exit 74."),
         _sec("cv-safe", "Keep it safe", "Keep it safe",
              bullets=["The address is a key. Anyone who opens it within 60 seconds gets the page and can run recipes. Do not paste it anywhere others can read.",
-                      "A stage runs with your rights. Read a recipe before you trust it, as you would a script.",
+                      "An agent stage runs with your rights. Read a recipe before you trust it, as you would a script.",
                       "Secrets. Kept output hides values that look like secrets. This is best effort, and it can miss one. Do not type secrets into a goal, a param or a message.",
                       "The page folder. flow view will not serve a page folder it found itself when every user can write to it. A folder you name with KONDUCTOR_CANVAS_DIR is not checked, so keep it writable by you only."],
              note="When flow view stops with an error, see Troubleshooting, section 10."),
@@ -346,7 +348,7 @@ WORKFLOW_EDITS = [
     ("home: recipes line",
      "<div>Editable — routing rules and quality gates are files you can read and change.</div>",
      "<div>Recipes the CLI runs (Preview). A recipe is a YAML file of stages. " + _HOME_MONO.format("konductor flow run")
-     + " runs each stage in a fresh agent session, in order, and the canvas shows it in a browser.</div>\n"
+     + " runs each agent stage in a fresh agent session and asks you at a gate, in order, and the canvas shows it in a browser.</div>\n"
      "                <div>Editable — routing rules and quality gates are files you can read and change.</div>"),
     # ---- concepts --------------------------------------------------------------
     ("concepts: CLI command list",
@@ -355,7 +357,7 @@ WORKFLOW_EDITS = [
     ("concepts: CLI does not run SOPs",
      "It does <strong style=\"color:var(--tx);font-weight:600\">not</strong> run SDLC workflows. Running a workflow means talking to an agent, not typing a " + _m("konductor") + " subcommand.",
      "It does not run SOPs. Running an SOP means talking to an agent, not typing a " + _m("konductor")
-     + " subcommand. " + _m("konductor flow run") + " runs recipes (Preview): a YAML file of stages, one fresh agent session per stage. See <a href=\"#/workflows\">Workflows</a>."),
+     + " subcommand. " + _m("konductor flow run") + " runs recipes (Preview): a YAML file of stages, one fresh agent session per agent stage. See <a href=\"#/workflows\">Workflows</a>."),
     # ---- prerequisites ---------------------------------------------------------
     ("prerequisites: Rust row",
      _PREREQ_ROW.format(border=";border-bottom:1px solid var(--bd)", k="A Rust toolchain",
@@ -479,7 +481,7 @@ WORKFLOW_EDITS = [
      '        { k: "Runtime", v: "The program that executes'),
     ("glossary: Stage",
      '        { k: "STRIDE", v:',
-     '        { k: "Stage", v: "One step of a recipe. Each stage hands its prompt to one agent, in a fresh session." },\n'
+     '        { k: "Stage", v: "One step of a recipe. An agent stage hands its prompt to one agent, in a fresh session. A gate stage asks a person." },\n'
      '        { k: "STRIDE", v:'),
     ("glossary: Trust",
      '        { k: "tmux / zellij", v: "Terminal multiplexers supported by konductor-mux-orchestrator, which auto-detects whichever is active and dispatches specialists into separate panes." }\n',

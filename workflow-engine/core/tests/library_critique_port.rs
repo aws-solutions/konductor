@@ -75,8 +75,8 @@ const CRITIQUE_TEMPLATE: &[&str] = &[
 ];
 
 /// What `k-pre-cr-critique` leaves out, and the words its header uses to say so. The SOP's `interactive` mode needs
-/// a human-input stage and per-stage conditions, both of later slices, and its own parameter section defaults away
-/// from it, so leaving it out drops no gate.
+/// per-stage conditions, which are a later slice, and its own parameter section defaults away from it, so leaving it
+/// out drops no gate.
 const CRITIQUE_LEFT_OUT: &str = "Left out: `mode: interactive`.";
 
 /// The parameter the critique port must not declare. A declared param the port ignored would promise a resolution

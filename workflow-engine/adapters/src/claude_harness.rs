@@ -723,7 +723,7 @@ fn skip_value(bytes: &[u8], at: &mut usize) -> Option<()> {
     Some(())
 }
 
-/// Runs each stage in a headless Claude Code session.
+/// Runs each agent stage in a headless Claude Code session.
 pub struct ClaudeHarness<'a> {
     launcher: &'a mut dyn ProcessLauncher,
     catalog: &'a FileAgentCatalog,
