@@ -58,7 +58,7 @@ Claude native files. Those exports are slice 14.
 | 5m   | End to end on the real server                                                      | Run a workflow with gates from the canvas                                                               | 5h, 5j, 5k2, 5l3                |
 | 5n   | The slice 5 release                                                                | Pause for approval or an answer                                                                         | 5g, 5m                                   |
 | 6    | Parallel stages                                                                    | Run review passes at the same time                                                                      | 1g                                   |
-| 7a   | The `uses` stage kind and the `flow run` refusal                                   | Run `flow check` on a file with a `uses` stage, and read the `flow run` refusal                         | 5n                                   |
+| 7a   | The `uses` stage kind, its trust checks and the `flow run` refusal                 | Run `flow check` on a file with a `uses` stage, and read the `flow run` refusal                         | 5n                                   |
 | 7a9  | The corpus of the stage kind                                                       | Compare the engine with a corpus case of an ambiguous stage kind                                        | 7a                                   |
 | 7a1  | The `with` values and the loop rules                                               | Run `flow check` on a file with a broken `with` value                                                   | 7a                                   |
 | 7a11 | The corpus of the `with` values and the loop rules                                 | Compare the engine with a corpus case of a broken `with` value                                          | 7a1, 7a9                             |
@@ -1748,7 +1748,7 @@ from every Rust caller: a test that does not test the reach, and the engine's co
 the empty resolver, which marks every target as not read rather than missing. 7k adds it to the core crate behind
 `cfg(any(test, feature = "test-support"))`, a feature that only dev-dependencies turn on: the core crate's dev-dependency
 on itself, and those of the adapters and the CLI, so tests that pass it get a check that does not read the target, and no other caller can check a `uses` file
-without a resolver that reads its target. The stub's loader passes none for a one-file case. A check that passes no resolver, or
+without a resolver that reads its target in a build that builds no tests. The stub's loader passes none for a one-file case. A check that passes no resolver, or
 the empty resolver, builds no `used` map.
 
 **Stub corpus.** This table is the one place that says which `corpus-uses` cases the stub corpus test runs at each stub
@@ -1835,7 +1835,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   port decides what the call passes (slice 11b); outputs of a used workflow named by the parent in a reference (the parent declares the `outputs` it needs);
   editing a used workflow in place from the parent's canvas; a resume that continues a child run.
 
-### 7a: The `uses` stage kind and the `flow run` refusal
+### 7a: The `uses` stage kind, its trust checks and the `flow run` refusal
 
 - **Adds:** the `preview-slice-7` feature and its skipped-slice list; the rules for the stage kind and the keys a `uses`
   stage takes, in the core types and in `flow check` and `flow show` output (`flow show` prints `uses` and does not
@@ -2072,7 +2072,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   the `startRun` guard, their validator test cases, and the corpus test's reader and skip lines.
 - **Needs:** 7b, 7a11.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders for the rules of 7a and
-  7a1, and the 422 `not_available` of the stub's `startRun` on a `uses` file.
+  7a1, the stub corpus test with the cases that the Stub corpus table runs at 7b2, and the 422 `not_available` of the
+  stub's `startRun` on a `uses` file.
 - **Demo:** the stub loader gives the engine's answer on each one-file case of 7a9 and 7a11.
 
 ### 7b4: The stub resolver and its codes
@@ -2086,7 +2087,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   loader of the stub corpus test, their validator test cases, and the corpus test's reader and skip lines.
 - **Needs:** 7b2.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders for the rules of 7a2, 7a3
-  and 7a4, with a folder case whose cycle goes back to `root.yml`, which is `USES_CYCLE` in the stub loader too.
+  and 7a4, with a folder case whose cycle goes back to `root.yml`, which is `USES_CYCLE` in the stub loader too, and the
+  stub corpus test with the cases that the Stub corpus table runs at 7b4.
 - **Demo:** the stub loader gives the engine's answer on each folder case of 7a3 and 7a4.
 
 ### 7b3: The stub reads the used workflow
