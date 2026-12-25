@@ -1696,12 +1696,14 @@ touches more than one layer; its guides are 7k2, in the same release. A step tha
 
 **Size rules.** These rules size and split every step of this slice; the rest of the plan names them by number.
 
-1. **Lines.** A size counts changed lines, added plus removed, except that a mechanical line counts as 1.
+1. **Lines.** A size counts changed lines, added plus removed. A changed mechanical line counts once, not as an add and
+   a remove.
 2. **Columns.** The table below gives, for each step, the files touched and three counts of lines. Code is every
    changed line that is not a test line or a mechanical line, CI, Cargo, CHANGELOG and doc lines included. Tests are the
    lines of test files (under `tests/`, `*.test.ts` and `*.test.tsx`, `test-support/` and `e2e/`), of a test module in
    a source file, and of fixtures, golden files and corpus cases. Mechanical lines are one-line additions or changes
-   that a changed type or signature forces in code the step does not otherwise change, such as a field set to its
+   that a changed type or signature forces in code or test files the step does not otherwise change, and count as
+   mechanical in a test file too, such as a field set to its
    default in each struct literal or an argument passed at each call of a function.
 3. **Rule group.** A step's rule group is the text before the colon in its row of the table, or the whole cell when it
    has no colon. A stub step that holds the rules of named engine steps holds their rule groups as one. A step holds
@@ -1905,7 +1907,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   value in a shipped workflow is `USES_TARGET_MISSING`. 7a3 adds the folder case to the corpus of 7a9: a case that needs several
   files is a folder `<case>/` with the checked file `root.yml`, checked as a project file, the subfolders `project/`, `user/` and `library/` for
   the files of each place, and its result `<case>/root.json` inside the folder. `workflow-engine/adapters/tests/corpus.rs` reads
-  a folder case through a resolver over its place folders, and its every-code test reads each `<case>/root.json`. 7a3 adds a case for each rule of 7a3 except a skipped file (a link, a file over its size limit, a file
+  a folder case through a resolver over its place folders, and its every-code test reads each `<case>/root.json`. 7a3 adds a case for each rule of 7a3 that a diagnostic or the view shows and whose checked file is a project file,
+  except a skipped file (a link, a file over its size limit, a file
   that is not UTF-8, not a regular file or unreadable), whose cases are engine unit tests only because the stub's store holds no files to skip.
   The resolver of a folder case finds `root.yml` as the project workflow `root`. 7a3 also adds the spec's example pair as the
   project fixture `cli/konductor-rs/tests/fixtures/reuse/.konductor/workflows/`, with `ship-feature.yml` and
@@ -1927,8 +1930,9 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   places hold the name, the file that must not be found does not check clean, so a case that finds it gives
   `USES_TARGET_INVALID`.
 - **Needs:** 7a3.
-- **Tests:** the corpus suite, with a folder case for each rule of 7a2 that Adds names, each clean when the file it must find is found,
-  with `USES_TARGET_INVALID` when it finds the file that must not be found, or with `USES_TARGET_MISSING` when none is.
+- **Tests:** the corpus suite, with a folder case for each rule of 7a2 that Adds names, each `.json` clean, or with
+  `USES_TARGET_MISSING` for a name that matches no workflow; a loader that finds the file that must not be found gives
+  `USES_TARGET_INVALID` and fails the case.
 - **Demo:** the corpus suite passes with the folder case that finds a user file in front of a shipped one that does not
   check clean.
 
@@ -2355,7 +2359,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Adds:** the `used` map in `workflow-engine/core/src/view.rs`, one entry for each `uses` stage, built from the
   reach of 7a8 and present when the file has errors, in the check answer of the core, and with it in
   `flow check --json`, the stub's check answer and the `.json` files of the folder cases of `corpus-uses`, which both
-  loaders compare. A one-file case is checked with no resolver and has no reach, so its answer has no map.
+  loaders compare. A one-file case is checked with no resolver, which no route serves, so the spec's rule for the map
+  does not reach it, and its answer has no map.
 - **Needs:** 7a8, 7g4.
 - **Tests:** unit, on the core:
   - the `used` map: each field for a used workflow with a gate at depth 3; `params` in the order of the used
