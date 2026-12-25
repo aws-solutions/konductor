@@ -1752,7 +1752,7 @@ these exceptions is split (size rule 6).
 **Resolver callers.** This paragraph is the one place that says who passes a resolver to `check_text`; the steps name
 it and do not restate it. From 7a2 the resolver is an `Option` argument of `check_text`, and a caller that passes none
 gets the check of 7a1, which does not read the target. The callers outside tests are those of `check_text` and of the
-stub's `checkWorkflowText` (at `afd7b3949`), each named by its function, and each passes one from the step that names
+stub's `checkWorkflowText`, each named by its function, and each passes one from the step that names
 it: `run` of `cli/konductor-rs/src/cli/flow.rs` (`flow check` and `flow show`) in 7a2; `run_workflow` (`flow run`) and
 `trust_workflow` (`flow trust`) of `flow.rs` in 7d; `verify` of `cli/konductor-rs/src/cli/flow/verify.rs` in 7f;
 `named_root` of `cli/konductor-rs/src/cli/flow/view.rs` (the root of `flow view`), `check` of
@@ -1803,7 +1803,8 @@ cases of their own, except the `used` map of Reuse canvas, which 7g7 adds to the
 | Stage kind                  | a `uses` value that is not a name or `library/` and a name             | Reuse keys, one file          | 7a   | one-file   | 7a9   |                                                                             |
 | Keys a `uses` stage takes   | a key that only a session reads: `INVALID_VALUE`                      | Reuse keys, one file          | 7a   | one-file   | 7a9   |                                                                             |
 | Keys a `uses` stage takes   | `outcome`, `outputs` and `done_when` on a `uses` stage (clean)        | Reuse keys, one file          | 7a   | one-file   | 7a9   |                                                                             |
-| Keys a `uses` stage takes   | `flow show` prints `uses` and `with` as written                       | Reuse keys, one file          | 7a   | unit only  |       | `flow show` output is not a check answer                                    |
+| Keys a `uses` stage takes | `flow show` prints `uses` as written | Reuse keys, one file | 7a | unit only | | `flow show` output is not a check answer |
+| Keys a `uses` stage takes | `flow show` prints `with` as written | Reuse keys, one file | 7a1 | unit only | | `flow show` output is not a check answer |
 | Keys a `uses` stage takes   | the ambiguity check, the hash scan, the trust summary and question    | Reuse keys, one file          | 7a   | unit only  |       | trust output is not a check answer                                          |
 | Keys a `uses` stage takes   | `with` on a stage that has no `uses`                                  | Reuse keys, one file          | 7a1  | one-file   | 7a11  |                                                                             |
 | `with`                      | the shape of `with`: `WRONG_TYPE`                                     | Reuse keys, one file          | 7a1  | one-file   | 7a11  |                                                                             |
@@ -1827,6 +1828,7 @@ cases of their own, except the `used` map of Reuse canvas, which 7g7 adds to the
 | Cycles and depth            | A to B to C to D to E: `USES_TOO_DEEP`; A to B to C to D (clean); A to B to C to D to a missing E: `USES_TARGET_INVALID`   | Reuse keys, reach             | 7a4  | folder     | 7a4   |                                                                             |
 | Cycles and depth            | one workflow reached at two depths                                    | Reuse keys, reach             | 7a4  | unit only  |       | no check answer shows the depth found                                       |
 | `with`                      | a `with` key that is not a declared param, or is `goal`               | Reuse keys, the used workflow | 7a5  | folder     | 7a5   |                                                                             |
+| `with` | an undeclared key whose value holds a line feed: one `INVALID_VALUE` at the key | Reuse keys, the used workflow | 7a5 | folder | 7a5 | |
 | The child's params          | a required param of the used workflow with no value                   | Reuse keys, the used workflow | 7a5  | folder     | 7a5   |                                                                             |
 | The child's params | a same-name parent param with no `with` entry passes its value | Reuse keys, the used workflow | 7a5 | folder | 7a5 | |
 | The child's params | the child's default when the parent param has no value | Reuse keys, the used workflow | 7a5 | folder | 7a5 | |
