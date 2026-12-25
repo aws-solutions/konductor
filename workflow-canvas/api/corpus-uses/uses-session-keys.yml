@@ -1,0 +1,10 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A reuse case.
+stages:
+  - name: check
+    uses: review-code
+    prompt: Review it.
+    prompt_file: prompts/review.md
+    typed_input: true

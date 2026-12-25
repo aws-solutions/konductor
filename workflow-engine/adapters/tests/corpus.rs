@@ -264,10 +264,45 @@ fn every_gate_case_gives_its_expected_result() {
     assert!(wrong.is_empty(), "these gate cases differ: {wrong:?}");
 }
 
-/// A loop code is raised by a case of the loop folder, and every other code by a case of the main folder.
+fn uses_corpus_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../workflow-canvas/api/corpus-uses")
+}
+
+/// The reuse cases, in a folder of their own, checked only in a build that reads the `uses` stage kind.
+#[cfg(feature = "preview-slice-7")]
+#[test]
+fn every_uses_case_gives_its_expected_result() {
+    let update = std::env::var_os("UPDATE_CORPUS").is_some();
+    let mut cases: Vec<PathBuf> = fs::read_dir(uses_corpus_dir())
+        .expect("the reuse corpus folder")
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "yml"))
+        .collect();
+    cases.sort();
+    assert!(cases.len() >= 6, "the reuse corpus has {} cases", cases.len());
+    let mut wrong = Vec::new();
+    for path in cases {
+        let name = path.file_stem().unwrap().to_str().unwrap().to_string();
+        let actual = rust_answer(&name, &fs::read_to_string(&path).unwrap());
+        let expected_path = path.with_extension("json");
+        if update {
+            fs::write(&expected_path, format!("{}\n", actual.pretty())).unwrap();
+            continue;
+        }
+        let expected =
+            fs::read_to_string(&expected_path).unwrap_or_else(|_| panic!("{name}.json is missing"));
+        if json::parse(&expected).expect("expected JSON") != actual {
+            wrong.push(name);
+        }
+    }
+    assert!(wrong.is_empty(), "these reuse cases differ: {wrong:?}");
+}
+
+/// A loop code is raised by a case of the loop folder, and every other code by a case of the main folder. The reuse
+/// folder is read in every build: this test reads the files and checks no case.
 #[test]
 fn every_diagnostic_code_is_in_the_corpus() {
-    let folders = [corpus_dir(), loop_corpus_dir()];
+    let folders = [corpus_dir(), loop_corpus_dir(), uses_corpus_dir()];
     let mut seen = std::collections::BTreeSet::new();
     for entry in folders.iter().flat_map(|dir| fs::read_dir(dir).unwrap()) {
         let path = entry.unwrap().path();

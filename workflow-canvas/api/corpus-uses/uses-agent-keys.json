@@ -1,0 +1,42 @@
+{
+  "diagnostics": [],
+  "errors": 0,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 1
+    },
+    "valid": true
+  },
+  "view": {
+    "format": "konductor/1",
+    "intent": {
+      "accept": [
+        {
+          "id": "reviewed",
+          "run": ["test", "-f", "REVIEW.md"]
+        }
+      ],
+      "outcome": "A reuse case."
+    },
+    "name": "uses-agent-keys",
+    "stages": [
+      {
+        "done_when": ["reviewed"],
+        "kind": "uses",
+        "name": "check",
+        "outcome": "The review is written.",
+        "outputs": {
+          "review": "REVIEW.md"
+        },
+        "range": {
+          "end_line": 13,
+          "line": 9
+        },
+        "uses": "review-code"
+      }
+    ],
+    "version": "0.1.0"
+  },
+  "warnings": 0
+}
