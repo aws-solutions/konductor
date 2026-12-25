@@ -71,8 +71,8 @@ Claude native files. Those exports are slice 14.
 | 7a7  | The worst case                                                                     | Run `flow check` on a file that uses another workflow                                                   | 7a5                                  |
 | 7a8  | The reach of gates                                                                 | Run `flow check` on a loop over a `uses` stage that reaches a `human_input` stage                       | 7a7                                  |
 | 7b   | The stub build and the rest of the first contract version                          | Read the `with` key rows and the four codes in the contract                                             | 7a8                                  |
-| 7b2  | The stub validator                                                                 | See the stub and the engine agree on the one-file cases of 7a9 and 7a11                                 | 7b, 7a11                             |
-| 7b4  | The stub resolver and its codes                                                    | See the stub and the engine agree on the folder cases of 7a3, 7a10 and 7a4                              | 7b2, 7a10                            |
+| 7b2  | The stub validator                                                                 | See the stub and the engine agree on the one-file cases of 7a9 and 7a11                                 | 7b, 7a10                             |
+| 7b4  | The stub resolver and its codes                                                    | See the stub and the engine agree on the folder cases of 7a3, 7a10 and 7a4                              | 7b2                                  |
 | 7b3  | The stub reads the used workflow                                                   | See the stub and `flow check` agree on reuse files                                                      | 7b4                                  |
 | 7c   | Run state, events and the reason                                                   | Read a parent and its child run from run states                                                         | 7a                                   |
 | 7c2  | The lock and the folders of a tree                                                 | Read a child run as live under its parent's lock                                                        | 7c                                   |
@@ -177,8 +177,8 @@ flowchart LR
     s7a5 --> s7a7["7a7"]
     s7a7 --> s7a8["7a8"]
     s7a8 --> s7b["7b"]
-    s7b & s7a11 --> s7b2["7b2"]
-    s7b2 & s7a10 --> s7b4["7b4"]
+    s7b & s7a10 --> s7b2["7b2"]
+    s7b2 --> s7b4["7b4"]
     s7b4 --> s7b3["7b3"]
     s7a --> s7c["7c"]
     s7a4 --> s7d["7d"]
@@ -270,15 +270,15 @@ flowchart LR
 | 7a11 | 7a1, 7a9                             | The cases of the `with` values and the loop rules would put 7a1 over a limit (slice 7 size rule 5).                                                                    |
 | 7a2  | 7a1                                  | Cross-file reading is a step of its own, after the rules of one file.                                                                                          |
 | 7a3  | 7a2, 7a11                            | The target codes read what the resolver of 7a2 finds, and their cases join the corpus of 7a9 and 7a11.                                                         |
-| 7a10 | 7a3                                  | The resolution cases of 7a2 need the folder cases and the `USES_TARGET_MISSING` of 7a3.                                                                        |
+| 7a10 | 7a3                                  | The resolution cases of 7a2 need the folder cases and the `USES_TARGET_INVALID` of 7a3.                                                                        |
 | 7a4  | 7a3                                  | Cycles and depth walk the workflows that 7a2 finds.                                                                                                            |
 | 7a5  | 7a4                                  | The `with` keys and the child params read the used workflow that 7a2 finds.                                                                                    |
 | 7a6  | 7a                                   | The server refuses the `uses` files that 7a's rules read, as 5a's server refused gate files.                                                                   |
 | 7a7  | 7a5                                  | The worst case counts the used workflows whose params 7a5 reads.                                                                                               |
 | 7a8  | 7a7                                  | The reach of gates reads the same used workflows as the worst case.                                                                                            |
 | 7b   | 7a8                                  | The contract rows describe what the engine checks, through 7a8.                                                                                                |
-| 7b2  | 7b, 7a11                             | The stub checks one file under the stub build and the codes of 7b, against the cases of 7a9 and 7a11.                                                   |
-| 7b4  | 7b2, 7a10                            | The stub resolver serves the reach, against the corpus cases that 7a3, 7a10 and 7a4 hold.                                                               |
+| 7b2  | 7b, 7a10                             | The stub checks one file under the stub build and the codes of 7b, against the cases of 7a9 and 7a11, and its skips name the folder cases of 7a10.      |
+| 7b4  | 7b2                                  | The stub resolver serves the reach, against the corpus cases that 7a3, 7a10 and 7a4 hold.                                                               |
 | 7b3  | 7b4                                  | The stub reads the params and the worst case of the used workflow that 7b4 finds.                                                                              |
 | 7c   | 7a                                   | The state fields read the stage kind that 7a adds.                                                                                                             |
 | 7c2  | 7c                                   | The lock and the folders read the `parent` that 7c adds.                                                                                                       |
@@ -2050,7 +2050,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   test runs the cases of `corpus-uses` for the rules of 7a and 7a1 against the stub loader, and skips the rest, each
   skip naming 7b4 or 7b3. It checks a one-file case with no resolver, as 7a9 does. As a guard until 7g6, the stub's
   `startRun` answers 422 `not_available` for a `uses` file at `STUB_BUILD` 7, as the real server does until 7h3.
-- **Needs:** 7b, 7a11.
+- **Needs:** 7b, 7a10.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders for the rules of 7a and
   7a1, and the 422 `not_available` of the stub's `startRun` on a `uses` file.
 - **Demo:** the stub loader gives the engine's answer on each one-file case of 7a9 and 7a11.
@@ -2063,7 +2063,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   skip naming 7b3. For a folder case, the stub corpus test builds its resolver from the case's `project/`, `user/` and
   `library/` folders, with a test-only Library from `library/`, finds `root.yml` as the project workflow `root`, and
   compares with `<case>/root.json`.
-- **Needs:** 7b2, 7a10.
+- **Needs:** 7b2.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders for the rules of 7a2, 7a3
   and 7a4, with a folder case whose cycle goes back to `root.yml`, which is `USES_CYCLE` in the stub loader too.
 - **Demo:** the stub loader gives the engine's answer on each folder case of 7a3, 7a10 and 7a4.
@@ -2556,8 +2556,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
     at that point (3b, and 6 when slice 6 has not shipped). `workflow-engine/core/tests/keys.rs` and
     `workflow-canvas/stub-api/core/keys.test.ts` assert slice 7 and that skip list with no feature or setting, and drop
     the variants that 7a and 7b added.
-  - **Resolver.** The resolver becomes a required argument of `check_text` for every caller but the corpus loaders, which pass none for a one-file case as 7a9 says, so no other caller
-    can check a `uses` file without it.
+  - **Resolver.** Every caller of `check_text` passes a resolver except the corpus loaders, which pass none for a
+    one-file case as 7a9 says, so no other caller can check a `uses` file without it.
   - **Preview removed.** The `preview-slice-7` feature, the stub setting, the CI steps that use them and the
     `stage_fields` filters of `servedFields` and `contract_stage_fields` go. The `BUILD_SLICE` paragraph of
     `workflow-engine/README.md` is updated, and the `STUB_BUILD=7` paragraph and the `preview-slice-7` line leave
