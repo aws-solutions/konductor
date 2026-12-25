@@ -61,14 +61,16 @@ Claude native files. Those exports are slice 14.
 | 7a   | The `uses` stage kind and the `flow run` refusal                                   | Run `flow check` on a file with a `uses` stage, and read the `flow run` refusal                         | 5n                                   |
 | 7a1  | The `with` values and the loop rules                                               | Run `flow check` on a file with a broken `with` value                                                   | 7a                                   |
 | 7a2  | The resolver                                                                       | Resolve `review-code` from a project file in a test and read the place found                            | 7a1                                  |
-| 7a3  | Missing and broken targets                                                         | Run `flow check` on a file whose `uses` names a missing workflow                                        | 7a2                                  |
+| 7a9  | The corpus of the one-file rules                                                   | Compare the engine with a corpus case of a broken `with` value                                          | 7a1                                  |
+| 7a3  | Missing and broken targets                                                         | Run `flow check` on a file whose `uses` names a missing workflow                                        | 7a2, 7a9                             |
+| 7a10 | The corpus of where a name resolves                                                | Compare the engine with a corpus case that finds a user file                                            | 7a3                                  |
 | 7a4  | Cycles and depth                                                                   | Run `flow check` on a file that uses itself                                                             | 7a3                                  |
 | 7a5  | The used workflow's `with` keys and params                                         | Run `flow check` on a file whose `with` names a key the child has no param for                          | 7a4                                  |
 | 7a6  | The refusals on the real server                                                    | Read the 422 `not_available` of `startRun` on a file with a `uses` stage                                | 7a                                   |
 | 7a7  | The worst case                                                                     | Run `flow check` on a file that uses another workflow                                                   | 7a5                                  |
 | 7a8  | The reach of gates                                                                 | Run `flow check` on a loop over a `uses` stage that reaches a `human_input` stage                       | 7a7                                  |
 | 7b   | The stub build and the rest of the first contract version                          | Read the `with` key rows and the four codes in the contract                                             | 7a8                                  |
-| 7b2  | The stub validator                                                                 | See the stub and `flow check` agree on one file and its `USES_` codes                                   | 7b                                   |
+| 7b2  | The stub validator                                                                 | See the stub and `flow check` agree on one file and its `USES_` codes                                   | 7b, 7a10                             |
 | 7b3  | The stub reads the used workflow                                                   | See the stub and `flow check` agree on reuse files                                                      | 7b2                                  |
 | 7c   | Run state, events and the reason                                                   | Read a parent and its child run from run states                                                         | 7a                                   |
 | 7c2  | The lock and the folders of a tree                                                 | Read a child run as live under its parent's lock                                                        | 7c                                   |
@@ -163,14 +165,16 @@ flowchart LR
     s5n --> s7a["7a"]
     s7a --> s7a1["7a1"]
     s7a1 --> s7a2["7a2"]
-    s7a2 --> s7a3["7a3"]
+    s7a1 --> s7a9["7a9"]
+    s7a2 & s7a9 --> s7a3["7a3"]
+    s7a3 --> s7a10["7a10"]
     s7a3 --> s7a4["7a4"]
     s7a4 --> s7a5["7a5"]
     s7a --> s7a6["7a6"]
     s7a5 --> s7a7["7a7"]
     s7a7 --> s7a8["7a8"]
     s7a8 --> s7b["7b"]
-    s7b --> s7b2["7b2"]
+    s7b & s7a10 --> s7b2["7b2"]
     s7b2 --> s7b3["7b3"]
     s7a --> s7c["7c"]
     s7a4 --> s7d["7d"]
@@ -259,14 +263,16 @@ flowchart LR
 | 7a   | 5n                                   | The stage kind and the `flow run` refusal come first, as a gate's did in 5a.                                                                                   |
 | 7a1  | 7a                                   | The `with` values and the loop rules read the `uses` stage that 7a reads.                                                                                      |
 | 7a2  | 7a1                                  | Cross-file reading is a step of its own, after the rules of one file.                                                                                          |
-| 7a3  | 7a2                                  | The target codes read what the resolver of 7a2 finds.                                                                                                          |
+| 7a9  | 7a1                                  | The corpus starts with the rules of one file, which need no resolver.                                                                                          |
+| 7a3  | 7a2, 7a9                             | The target codes read what the resolver of 7a2 finds, and their cases join the corpus of 7a9.                                                                  |
+| 7a10 | 7a3                                  | The resolution cases of 7a2 need the folder cases and the `USES_TARGET_MISSING` of 7a3.                                                                        |
 | 7a4  | 7a3                                  | Cycles and depth walk the workflows that 7a2 finds.                                                                                                            |
 | 7a5  | 7a4                                  | The `with` keys and the child params read the used workflow that 7a2 finds.                                                                                    |
 | 7a6  | 7a                                   | The server refuses the `uses` files that 7a's rules read, as 5a's server refused gate files.                                                                   |
 | 7a7  | 7a5                                  | The worst case counts the used workflows whose params 7a5 reads.                                                                                               |
 | 7a8  | 7a7                                  | The reach of gates reads the same used workflows as the worst case.                                                                                            |
 | 7b   | 7a8                                  | The contract rows describe what the engine checks, through 7a8.                                                                                                |
-| 7b2  | 7b                                   | The stub checks one file and its reach, under the stub build and the codes that 7b adds.                                                                       |
+| 7b2  | 7b, 7a10                             | The stub checks one file and its reach, under the stub build and the codes that 7b adds, against the corpus of 7a9, 7a3 and 7a10.                                    |
 | 7b3  | 7b2                                  | The stub reads the params and the worst case of the used workflow that 7b2 finds.                                                                              |
 | 7c   | 7a                                   | The state fields read the stage kind that 7a adds.                                                                                                             |
 | 7c2  | 7c                                   | The lock and the folders read the `parent` that 7c adds.                                                                                                       |
@@ -1665,7 +1671,7 @@ the release-binary test asserts slice 4 until 5n.
 ## Slice 7: Reuse
 
 A stage can run another workflow as a child run. The rules are in the [spec](workflows-spec.md#reuse-slice-7). The
-slice has forty-six steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
+slice has forty-eight steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
 and `with` report as the spec's [Keys](workflows-spec.md#keys) rule says until 7k raises the constant in the engine
 (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine key
 and the canvas control reach a user in the same release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
@@ -1697,6 +1703,8 @@ default in each struct literal that builds it or an argument passed at each call
 counted in that column only, and once, as the line it adds or changes. A step over 400 changed lines of code, or one
 that holds more than one rule group, is split; test and mechanical lines do not count toward that limit. A size finding
 on a step under that limit is answered by its measured size once its pull request is open, and by its estimate before.
+A step whose changed lines of code, tests and mechanical lines come to over 1000 together is split by rule group too,
+each part with the corpus cases of its own rules.
 
 The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reuse-slice-7):
 
@@ -1705,7 +1713,9 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal | 45 / 245 / 325 / 24        |
 | 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 34 / 150 / 240 / 25        |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 35 / 160 / 180 / 69        |
-| 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 120 / 90 / 2000 / 0        |
+| 7a9  | engine         | Reuse keys, one file: the corpus cases of 7a and 7a1                                          | 58 / 1 / 900 / 0           |
+| 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 25 / 90 / 620 / 0          |
+| 7a10 | engine         | Reuse keys, reach: the corpus cases of where a name resolves                                  | 52 / 1 / 540 / 0           |
 | 7a4  | engine         | Reuse keys, reach: cycles and depth                                                           | 23 / 80 / 460 / 0          |
 | 7a5  | engine         | Reuse keys, the used workflow: the `with` keys and the child params                              | 35 / 60 / 610 / 0          |
 | 7a6  | server         | Reuse keys, one file: the real server's refusals of a `uses` file                                | 4 / 70 / 90 / 0            |
@@ -1863,26 +1873,43 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
     shipped workflow of that name (nothing found).
 - **Demo:** a test resolves `review-code` from a project file and reads the place found.
 
+### 7a9: The corpus of the one-file rules
+
+- **Adds:** the corpus `workflow-canvas/api/corpus-uses/`, where a case is one `.yml` and one `.json`, with a case for
+  each rule of 7a and 7a1; `workflow-engine/adapters/tests/corpus.rs` reads `corpus-uses/` too, and its every-code test
+  counts the folder.
+- **Needs:** 7a1.
+- **Tests:** the corpus suite, with a case for each rule of 7a and 7a1, each with its diagnostics and positions.
+- **Demo:** the corpus suite passes with the case of a broken `with` value.
+
 ### 7a3: Missing and broken targets
 
 - **Adds:** the codes `USES_TARGET_MISSING` and `USES_TARGET_INVALID` through the resolver of 7a2, which
   `workflow-engine/core/tests/codes.rs` lists in spec order, each raised through a resolver-backed check. A bare `uses`
-  value in a shipped workflow is `USES_TARGET_MISSING`. 7a3 adds the corpus `workflow-canvas/api/corpus-uses/`: a case is one `.yml` and one `.json`, and a case that needs several
+  value in a shipped workflow is `USES_TARGET_MISSING`. 7a3 adds the folder case to the corpus of 7a9: a case that needs several
   files is a folder `<case>/` with the checked file `root.yml`, checked as a project file, the subfolders `project/`, `user/` and `library/` for
-  the files of each place, and its result `<case>/root.json` inside the folder. It starts with a case for each rule of 7a, 7a1, 7a2 and 7a3 except a skipped file (a link, a file over its size limit, a file
-  that is not UTF-8, not a regular file or unreadable), whose cases are engine unit tests only because the stub's store holds no files to skip, and `workflow-engine/adapters/tests/corpus.rs` reads
-  `corpus-uses/` too, a folder case through a resolver over its place folders, and its every-code test counts the folder.
+  the files of each place, and its result `<case>/root.json` inside the folder. `workflow-engine/adapters/tests/corpus.rs` reads
+  a folder case through a resolver over its place folders. 7a3 adds a case for each rule of 7a3 except a skipped file (a link, a file over its size limit, a file
+  that is not UTF-8, not a regular file or unreadable), whose cases are engine unit tests only because the stub's store holds no files to skip.
   The resolver of a folder case finds `root.yml` as the project workflow `root`. 7a3 also adds the spec's example pair as the
   project fixture `cli/konductor-rs/tests/fixtures/reuse/.konductor/workflows/`, with `ship-feature.yml` and
   `review-code.yml` as the spec writes them: the fixture of every later demo and test that names `ship-feature` or
   `review-code`.
-- **Needs:** 7a2.
+- **Needs:** 7a2, 7a9.
 - **Tests:** unit, one for each rule and code of the spec, each with its position:
   - a workflow reached twice is read and checked once;
   - the resolution cases of 7a2 through `flow check`, each one that finds nothing giving `USES_TARGET_MISSING`, and the
     skipped file in front of a shipped one with the message that names `library/<name>`;
   - `USES_TARGET_INVALID` with the first code by position and its line in the message and no value from the file.
 - **Demo:** `flow check` on a file whose `uses` names a missing workflow prints `USES_TARGET_MISSING`.
+
+### 7a10: The corpus of where a name resolves
+
+- **Adds:** a folder case of `corpus-uses` for each rule of 7a2 except a skipped file, as 7a3 writes them.
+- **Needs:** 7a3.
+- **Tests:** the corpus suite, with a folder case for each rule of 7a2, each with the place found or
+  `USES_TARGET_MISSING`.
+- **Demo:** the corpus suite passes with the folder case that finds a user file.
 
 ### 7a4: Cycles and depth
 
@@ -1985,7 +2012,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `library/`, finds `root.yml` as the project workflow `root`, and compares with `<case>/root.json`. As a guard until
   7g6, the stub's `startRun` answers 422 `not_available` for a `uses` file at `STUB_BUILD` 7, as the real server does
   until 7h3.
-- **Needs:** 7b.
+- **Needs:** 7b, 7a10.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders, with a folder case
   whose cycle goes back to `root.yml`, which is `USES_CYCLE` in the stub loader too, and the 422 `not_available` of the stub's `startRun` on a
   `uses` file.
