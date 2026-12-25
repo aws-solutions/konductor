@@ -1737,7 +1737,8 @@ in 7f; the workflow routes (in `workflow-engine/adapters/src/canvas/`: `api.rs` 
 reach. The corpus loaders of both the engine and the stub pass none for a one-file case and one over the case's place
 folders for a folder case, so a one-file case keeps the answer it was written with, with no `used` map. In 7k `check_text` takes a resolver
 from every caller: a test that does not test the reach, and a corpus loader for a one-file case, pass the empty
-resolver, a test-support value that marks every target as not read rather than missing, so their check stays the check of 7a1, and no other caller can check a `uses` file
+resolver, which marks every target as not read rather than missing and sits behind a `test-support` cargo feature of
+the core crate that only dev-dependencies turn on, so their check stays the check of 7a1, and no other caller can check a `uses` file
 without a resolver that reads its target.
 
 The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reuse-slice-7):
@@ -1823,7 +1824,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `name (uses <target>)`, with golden cases for it in `<earlier>` and `<later>`. `flow run` of a file with a `uses`
   stage exits 64 with the message "this build does not run used workflows here" until 7e9 lifts it, and as a guard for
   every other caller the runner blocks a `uses` stage it reaches with `SESSION_FAILED` and that message until 7e. The agent checks,
-  the trust summary and the trust question treat a `uses` stage as the spec's Keys a `uses` stage takes says. This is one behavior, a `uses` file that checks and is refused at run, as 5a was for gates. The cases of
+  the trust summary and the trust question treat a `uses` stage as the spec's [Keys a `uses` stage takes](workflows-spec.md#reuse-keys) bullet says. This is one behavior, a `uses` file that checks and is refused at run, as 5a was for gates. The cases of
   `workflow-engine/core/tests/codes.rs` and `cli/konductor-rs/tests/flow_e2e.rs` that use `uses` as an unsupported key
   move to `run` (a case that lists `run` beside `uses` drops `uses`). `workflow-engine/core/tests/keys.rs` gets a `with_effective_key` value for `stages[].uses`, and
   `this_build_is_slice_5` and `a_build_skips_the_slices_of_the_list_even_when_it_is_past_them` assert slice 7 and the
@@ -1845,7 +1846,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   - the exit 64 of `flow run` of a `uses` file, with that message, and a runner below `flow run` that blocks the
     `uses` stage with `SESSION_FAILED` and that message;
   - `flow check` of a `uses` file, clean with no agent check run, and the trust question of a `uses` stage, which shows
-    its target and no prompt.
+    its target and no prompt, and the trust summary of a `uses` file, which lists no agent for the stage.
 - **Demo:** in a build with `preview-slice-7`, `flow check` says ok on a file with a `uses` stage whose target it does
   not read, and `flow run` of it prints the refusal.
 
