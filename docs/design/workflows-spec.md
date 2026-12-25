@@ -1363,7 +1363,8 @@ stages:
   on a stage that has no `uses` is `INVALID_VALUE` at its value. `outputs` and `done_when` follow the rules of an agent
   stage: the evidence rule of [Stage result](#stage-result) holds for the declared outputs, and the `done_when` checks of
   this file run after the child run passes. `flow show` prints `uses` and `with` as written and does not expand the
-  used workflow.
+  used workflow. The stage names no agent, so the agent checks and the trust summary leave it out, and the trust
+  question shows its `uses` value in place of a prompt.
 - **`with`.** `with` sets params of the used workflow. Its rules, in the order they are checked. An entry
   reports the first rule it fails and no other, so `with: { Bad: 5 }` is `WRONG_TYPE` only:
   - Shape: a value that is not a mapping, and an entry whose value is not a string, are `WRONG_TYPE`.
