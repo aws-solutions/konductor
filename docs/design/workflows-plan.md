@@ -1748,6 +1748,15 @@ on itself, and those of the adapters and the CLI, so tests that pass it get a ch
 without a resolver that reads its target. The stub's loader passes none for a one-file case. A check that passes no resolver, or
 the empty resolver, builds no `used` map.
 
+**Stub corpus.** This table is the one place that says which `corpus-uses` cases the stub corpus test runs at each stub
+step; the steps name it and do not restate it. A skipped case names the step that runs it.
+
+| Stub step | Cases of 7a and 7a1 | Cases of 7a2, 7a3 and 7a4 | Cases of 7a5, 7a7 and 7a8 |
+| --------- | ------------------- | ------------------------- | ------------------------- |
+| 7b2       | run                 | skipped (7b4)             | skipped (7b3)             |
+| 7b4       | run                 | run                       | skipped (7b3)             |
+| 7b3       | run                 | run                       | run                       |
+
 The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reuse-slice-7):
 
 | Step | Layer          | Rule group                                                                                    | Size: files / code / tests / mechanical |
@@ -1861,7 +1870,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 - **Adds:** the corpus `workflow-canvas/api/corpus-uses/`, where a case is one `.yml` and one `.json`, with a case for
   each rule of 7a that a diagnostic or the view shows; `workflow-engine/adapters/tests/corpus.rs` reads
-  `corpus-uses/` too, and its every-code test reads its `.json` files. The engine loader checks a case as the Resolver
+  `corpus-uses/` too, with the `preview-slice-7` feature on, and its every-code test reads its `.json` files. The engine loader checks a case as the Resolver
   callers paragraph says.
 - **Needs:** 7a.
 - **Tests:** the corpus suite, with a case for each rule of 7a that a diagnostic or the view shows.
@@ -2050,8 +2059,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `workflow-canvas/stub-api/core/model.ts` as a kind of its own so the validator reads a `uses` stage, the view of a
   `uses` stage as 7a and 7a1 give it, and both `uses` cases of `workflow-canvas/stub-api/core/validator.test.ts`
   changed as in 7a (the kind table row drops `uses`, and the `STAGE_KIND_AMBIGUOUS` case moves to `run`). The corpus
-  test runs the cases of `corpus-uses` for the rules of 7a and 7a1 against the stub loader, and skips the rest, each
-  skip naming 7b4 or 7b3. It checks a
+  test runs and skips the cases of `corpus-uses` at `STUB_BUILD` 7 as the Stub corpus table says. It checks a
   case as the Resolver callers paragraph says. As a guard until 7g6, the stub's
   `startRun` answers 422 `not_available` for a `uses` file at `STUB_BUILD` 7, as the real server does until 7h3.
   Its size is the stub ports of the kind, keys, `with` and loop rules of 7a and 7a1 in `validator.ts` and `model.ts`,
@@ -2065,8 +2073,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 - **Adds:** the rules of 7a2, 7a3 and 7a4 in the stub: a resolver from the place of the checked file and farther (a
   user root skips the project store), over the project store, then the user store, then the Library. The corpus test
-  runs the cases of `corpus-uses` for the rules of 7a2, 7a3 and 7a4 against the stub loader too, beside those that
-  7b2 runs, and the skips of 7b2 that name 7b4 go; the cases whose skip names 7b3 stay skipped. For a folder case, the stub corpus test builds its resolver from the case's `project/`, `user/` and
+  runs and skips cases as the Stub corpus table says. For a folder case, the stub corpus test builds its resolver from the case's `project/`, `user/` and
   `library/` folders, with a test-only Library from `library/`, finds `root.yml` as the project workflow `root`, and
   compares with `<case>/root.json`.
   Its size is the stub resolver over three stores, the target codes, cycles and depth of 7a3 and 7a4, the folder-case
@@ -2082,8 +2089,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   worst case that counts used workflows, and the `human_input` and `human_review` reach, and not the `used` view,
   which 7g4 adds.
 - **Needs:** 7b4.
-- **Tests:** the stub validator suite, with a case for each rule; the cases of `corpus-uses` whose skip names 7b3, with their
-  skips removed, against both loaders.
+- **Tests:** the stub validator suite, with a case for each rule; the cases of `corpus-uses` that the Stub corpus table runs at
+  7b3, against both loaders.
 - **Demo:** the stub refuses and accepts the same files as `flow check`.
 
 ### 7c: Run state, events and the reason
@@ -2567,7 +2574,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
     resolver and the `test-support` feature to the core crate, and turns the feature on in the dev-dependencies of the
     core crate itself, the adapters and the CLI.
   - **Preview removed.** The `preview-slice-7` feature, the stub setting, the CI steps that use them and the
-    `stage_fields` filters of `servedFields` and `contract_stage_fields` go. The `BUILD_SLICE` paragraph of
+    `stage_fields` filters of `servedFields` and `contract_stage_fields` go, and so do the feature and setting gates of
+    the `corpus-uses` readers. The `BUILD_SLICE` paragraph of
     `workflow-engine/README.md` is updated, and the `STUB_BUILD=7` paragraph and the `preview-slice-7` line leave
     `workflow-canvas/README.md`.
   - **Contract.** The next contract patch version, with a paragraph that says it changes descriptions only and that the
