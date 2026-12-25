@@ -1768,7 +1768,8 @@ keeps the answer it was written with, with no `used` map. In 7k `check_text` tak
 test that does not test the reach, and the engine's corpus loader for a one-file case, pass the empty resolver, which
 marks every target as not read rather than missing. The empty resolver is a few lines that implement the resolver port
 and read nothing. The core and adapters crates each define their own once in `tests/common/` and once in a `#[cfg(test)]`
-module, and the CLI once in a `#[cfg(test)]` module, so no code outside tests can reach it, with no Cargo change. The resolver port of 7a2 is a public
+module, and the CLI once in a `#[cfg(test)]` module, so no code outside tests can reach it, with no Cargo change. 7a2 adds the copy that its reads-nothing test
+uses, and 7k adds the others. The resolver port of 7a2 is a public
 trait of the core crate, as `WorkflowSource` is, so a crate outside the core can implement it, as
 `workflow-engine/adapters/tests/corpus.rs` implements `WorkflowSource` for its `NoFiles`. So the crates ship no empty
 resolver, and a caller outside tests passes the resolver of 7a2. The stub's loader passes none for a one-file case. In
@@ -2671,8 +2672,10 @@ The rule-group table gives the rule group of each step, in the subsections of
     at that point (3b, and 6 when slice 6 has not shipped). `workflow-engine/core/tests/keys.rs` and
     `workflow-canvas/stub-api/core/keys.test.ts` assert slice 7 and that skip list with no feature or setting, and drop
     the variants that 7a and 7b added.
-  - **Resolver.** The resolver becomes a required argument, and the shipped-store probes of
-    `workflow-engine/adapters/src/shipped.rs` take the resolver of 7a2, as the Resolver callers paragraph says.
+  - **Resolver.** `check_text` takes the resolver as a required argument in every Rust caller: each Rust test that
+    does not test the reach and the engine's one-file corpus loader change to the empty resolver, and the
+    shipped-store probes of `workflow-engine/adapters/src/shipped.rs` take the resolver of 7a2, as the Resolver
+    callers paragraph says. The stub keeps it optional.
   - **Preview removed.** The `preview-slice-7` feature, the stub setting, the CI steps that use them and the
     `stage_fields` filters of `servedFields` and `contract_stage_fields` go, and so do the feature and setting gates of
     the `corpus-uses` readers. The `BUILD_SLICE` paragraph of
