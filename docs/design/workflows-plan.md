@@ -352,9 +352,8 @@ it. A key belongs to a lettered step when the slice's keys arrive in more than o
 `intent.writes` is 3b.
 
 A step that is cut again takes a number after its letter, so 1f is 1f-1, 1f-2 and 1f-3. In slice 7 a step split from
-another takes the next number after its letter above every number the slice has given a step, so no number is given
-twice and the ids of open pull requests stay stable. The slice has given 7a numbers up to 7a13 and 7b numbers up to 7b4, so the next step split from a
-7a step is 7a14, and from a 7b step 7b5.
+another takes the next number above the highest its own letter has given, so no number is given twice and the ids of
+open pull requests stay stable: a split from a 7a step is 7a14, and from a 7b step 7b5.
 
 Slice 1 is cut into nine steps, an optional tenth, 1f-3, that the first release does not need, a second part of 1g,
 1g-2, that adds the later contract operations and fields (D47) and that the first release needs, 1h, the run
@@ -2027,7 +2026,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Not doing:** `extends` and layers (slice 8); `for_each` and conditions on a `uses` stage, an advisory failure that
   the parent reads as a value, and a budget for a tree (slice 12); a `uses` stage inside a parallel stage (slice 6
   decides; until slice 6 ships, `parallel` on a `uses` stage reports `NOT_SUPPORTED_BY_THIS_BUILD`, and after, `INVALID_VALUE`, as the spec's
-  Keys a `uses` stage takes bullet says); calling the adversarial review from `library/k-code-review-workflow`, whose Step 6 stays out until a later
+  Keys rule and its Keys a `uses` stage takes bullet say); calling the adversarial review from `library/k-code-review-workflow`, whose Step 6 stays out until a later
   port decides what the call passes (slice 11b); outputs of a used workflow named by the parent in a reference (the parent declares the `outputs` it needs);
   editing a used workflow in place from the parent's canvas; a resume that continues a child run.
 
@@ -2126,7 +2125,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 - **Adds:** the codes `USES_TARGET_MISSING` and `USES_TARGET_INVALID` through the resolver of 7a2, which
   `workflow-engine/core/tests/codes.rs` lists in spec order, each raised through a resolver-backed check. A bare `uses`
-  value in a shipped workflow is `USES_TARGET_MISSING`. 7a3 adds the folder form of a case to the corpus of 7a: a case
+  value in a shipped workflow is `USES_TARGET_MISSING`. Until 7a4, the check of a used workflow passes it no resolver,
+  so it reads no target of that workflow and no chain can loop. 7a3 adds the folder form of a case to the corpus of 7a: a case
   that needs several files is a folder `<case>/` with the checked file `root.yml`, checked as a project file, the
   subfolders `project/`, `user/` and `library/` for the files of each place, and its result `<case>/root.json` inside
   the folder. `workflow-engine/adapters/tests/corpus.rs` reads a folder case through a resolver over its place folders,
@@ -2145,7 +2145,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7a4: Cycles
 
-- **Adds:** the code `USES_CYCLE`, and its place in the order of one `USES_` code for a stage. A cycle back to the
+- **Adds:** the code `USES_CYCLE`, and its place in the order of one `USES_` code for a stage, with the check of a used
+  workflow passing the resolver on, so the check walks each chain and stops at a workflow already on its path. A cycle back to the
   root of a folder case is `USES_CYCLE` in the engine loader. `workflow-engine/core/tests/codes.rs` lists `USES_CYCLE`
   after the codes of 7a3, in spec order, raised through a resolver-backed check. 7a4 adds the folder cases whose `Holds` in the Corpus cases table is 7a4.
 - **Needs:** 7a3.
@@ -2297,8 +2298,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Needs:** 7a13.
 - **Tests:** unit: a file with no `uses` stage hashes to a digest fixed in the test from the layout of
   [Trust](workflows-spec.md#trust); a used workflow's bytes and its prompt file change the hash; a workflow reached
-  twice is one frame, and two workflows of one name found in two places are two; the order of frames is by path in
-  byte order, and a file with a prompt file, a used workflow and a tool configuration file hashes its frames as `w`,
+  twice is one frame, and two workflows of one name found in two places are two; the `u` frames are by path in byte order, then
+  the `q` frames by path, and a file with a prompt file, a used workflow and a tool configuration file hashes its frames as `w`,
   `p`, `u`, `q`, `c`, with a digest fixed in the test; a change to a workflow no file reaches changes nothing; a
   test-only shipped store whose text changes, which changes the hash of a file that reaches it; a
   grandchild's bytes and its prompt file change the hash; `flow check --json` of a file with a `uses` stage, whose
@@ -2794,7 +2795,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 ### 7k2: The release guides
 
 - **Adds:** the user guide takes reuse out of "Not in this build" and has a section and an example pair
-  (`workflow-engine/examples/hello-reuse.yml`, `hello-review.yml` and `hello-reuse.fake.json`), in the Markdown guide
+  (`workflow-engine/examples/hello-reuse.yml` and `hello-review.yml`) with its fake script `hello-reuse.fake.json`, in the Markdown guide
   and in `tools/build-user-guide/html_workflow_edits.py`, and `docs/guides/your-first-workflow.md` (the slice list and
   the reuse line). It updates `cli/README.md` and adds the sections Add a Workflow stage and Follow a child run to
   `docs/user-guide/workflows/use-the-canvas.md` with their screenshots. Do not tag a release between the merge of 7k and the merge of 7k2, so the tagged
