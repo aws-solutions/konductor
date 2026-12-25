@@ -30,6 +30,17 @@ export async function currentWorkflow(
   return (await reply.json()) as { text: string; hash: string };
 }
 
+/** The name of the workflow that the session has open, as the server holds it. */
+export async function rootName(request: APIRequestContext): Promise<string> {
+  const reply = await request.get(`${API_URL}/api/workflow`, {
+    headers: headers(),
+  });
+  if (!reply.ok()) {
+    throw new Error(`The server did not give the root (${reply.status()}).`);
+  }
+  return ((await reply.json()) as { name: string }).name;
+}
+
 /**
  * Writes `text` over the workflow as another program would, in the middle of
  * a test, so a save from the page finds the file changed.
@@ -61,7 +72,8 @@ export async function restoreSample(request: APIRequestContext): Promise<void> {
 }
 
 /**
- * Stops every run of the root workflow that goes or waits, through the API, and waits until none does, so a case that
+ * Stops every run of the root workflow that goes or waits (the list of runs holds those only), through the API, and
+ * waits until none does, so a case that
  * failed in the middle does not leave a run to hold the workspace for the cases after it.
  */
 export async function stopLiveRuns(request: APIRequestContext): Promise<void> {
@@ -80,7 +92,7 @@ export async function stopLiveRuns(request: APIRequestContext): Promise<void> {
       .map((run) => run.run_id);
   };
   // The stop is sent again on each look, because a run between two stage states can refuse it. A 409 says the run is
-  // over, and any other refusal fails the case with its status instead of a timeout.
+  // over. Any other refusal is thrown, and the poll retries it until its deadline and then reports it with its status.
   const stopAll = async (): Promise<string[]> => {
     const ids = await live();
     for (const id of ids) {
