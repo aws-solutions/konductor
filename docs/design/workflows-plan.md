@@ -310,7 +310,7 @@ flowchart LR
 | 7j   | 7g, 7h4, 7i2                          | The run view reads a child run from the real server and draws the node that 7i2 adds.                                                                           |
 | 7j2  | 7j                                   | The sentences show on the stages that 7j links.                                                                                                                |
 | 7k   | 7e9, 7i4, 7j2                        | The constant moves once, when the engine and the canvas honor the keys (D13).                                                                                  |
-| 7k2  | 7k                                   | The guides describe the build that 7k releases, and ship in the same cut release.                                                                                  |
+| 7k2  | 7k                                   | The guides describe the build that 7k releases, and ship in the same tagged release.                                                                                  |
 | 11a  | 2, 3a                                | The port uses params, outputs and checks.                                                                                                                  |
 | 14   | 2, 3a                                | An export states outputs and param defaults (slice 2) and renders the checks (3a).                                                                         |
 
@@ -1740,7 +1740,8 @@ these exceptions is split (size rule 6).
 
    A step holds more than one rule group when it adds a rule that belongs to a group other than its own; a later step's
    test of an earlier rule does not count. A reason's `repeats()` value belongs to the step that adds the reason, and the
-   `stage_state` events of a change belong to the step that makes the change. A field of a run or stage state, with its
+   `stage_state` events of a change belong to the step that makes the change. A stub step whose group is a Reuse
+   canvas group holds the run rules that its routes serve, under that one group. A field of a run or stage state, with its
    read and its replay, belongs to the step that adds it, and a later step whose behavior writes it holds only the
    write; the loaded bytes that a child run reads belong to the step that loads them. A code of
    [Reuse codes](workflows-spec.md#reuse-codes) belongs to the step that adds it, with its row. A row whose group names no Reuse subsection (7b, 7k and 7k2) holds only what
@@ -1750,9 +1751,8 @@ these exceptions is split (size rule 6).
 5. **Cases and their size.** The corpus cases of a rule go in the step of the rule, or in the first step after it that makes
    them checkable, as the Holds cell of Corpus cases says. A step counts the cases it holds in its own sizes; a step
    that runs cases another step added counts only its reader and skip lines. A row of Corpus cases is one case. A case
-   is about 45 lines and 2 files, near the mean `.yml` plus `.json` lines of the 154 cases of
-   `workflow-canvas/api/corpus/` at `74e2e051` (43: 6617 lines over the 154 pairs of a `.yml` and its `.json`, by `wc -l`, with the `.rust.json`
-   files left out), and a folder case adds about 15 lines and 1 file for
+   is about 45 lines and 2 files, near a mean of about 43 lines over the 154 case pairs of
+   `workflow-canvas/api/corpus/` at `74e2e051`, by `wc -l` on the `.yml` and `.json` files, and a folder case adds about 15 lines and 1 file for
    each target file in its Targets cell. A step's test estimate counts its Holds rows at that rate.
 6. **Other splits.** A step that holds more than one rule group, changes more than one layer outside the exceptions of
    Step size and the release step 7k, or is over a limit of rule 4, is split into steps that each add part of its rules, with their own tests.
@@ -1814,8 +1814,8 @@ asked the route for a `uses` run: it reads a `uses` file from 7b2 and holds chil
 route before the real server, because its steps come first, and it refuses the route from the step that reaches it
 until the step that serves it, so the stub answers a route for a `uses` run only from the step at which it can run
 one. A child run's id is never resumed: its row lifts to 409 `cannot_resume` with reason `child_run`, and
-the engine refuses it from 7f, which 7e9 needs, so no user can start a child run before that refusal exists. `getRun` and
-`listRuns` of a child run only read it.
+the engine refuses it from 7f, which 7e9 needs, so no user can start a child run before that refusal exists. `getRun` of a child run
+only reads it, and `listRuns` leaves child runs out.
 
 | Route                                | Server refuses | Server lifts | Stub reaches it | Stub refuses | Stub lifts |
 | ------------------------------------ | -------------- | ------------ | --------------- | ------------ | ---------- |
@@ -1963,7 +1963,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7g3  | contract       | Reuse canvas: the contract list, runs and actions                                             | 4 / 100 / 100 / 0          |
 | 7g4  | stub           | Reuse canvas: the contract list, workflow documents, served by the stub                       | 4 / 100 / 100 / 0          |
 | 7g5  | stub           | Reuse canvas: the contract list, child runs read, served by the stub                          | 3 / 100 / 100 / 0          |
-| 7g6  | stub           | Reuse canvas: the contract list, runs and actions by a child run's id, served by the stub     | 3 / 100 / 150 / 0          |
+| 7g6  | stub           | Reuse canvas: the contract list, runs and actions by a child run's id, served by the stub     | 3 / 150 / 250 / 0          |
 | 7g7  | engine         | Reuse canvas: the `used` map, built and in the check answer                                   | 40 / 150 / 650 / 0         |
 | 7h   | server         | Reuse canvas: the contract list, the workflow routes, served by the real server                  | 10 / 100 / 200 / 0         |
 | 7h2  | server         | Reuse canvas: the contract list, the read side of child runs, served by the real server          | 3 / 100 / 100 / 0          |
