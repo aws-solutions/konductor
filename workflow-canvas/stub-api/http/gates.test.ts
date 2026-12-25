@@ -666,7 +666,7 @@ describe('a gate that a resume keeps', () => {
   });
 });
 
-describe('GET /api/workflow of a stub that reads slice 5', () => {
+describe('GET /api/workflow of the stub', () => {
   const stub = useStub(options(REVIEW));
 
   it('reports the keys of both gate kinds, which a build below slice 5 leaves out', async () => {
