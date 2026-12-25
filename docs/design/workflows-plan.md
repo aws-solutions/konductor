@@ -267,7 +267,7 @@ flowchart LR
 | 7a1  | 7a                                   | The `with` values and the loop rules read the `uses` stage that 7a reads.                                                                                      |
 | 7a2  | 7a1                                  | Cross-file reading is a step of its own, after the rules of one file.                                                                                          |
 | 7a3  | 7a2                                  | The target codes read what the resolver of 7a2 finds, and their cases join the corpus of 7a.                                                                   |
-| 7a4  | 7a3                                  | Cycles walk the workflows that 7a2 finds.                                                                                                                      |
+| 7a4  | 7a3                                  | Cycles walk the workflows that 7a2 finds, in the folder-case form and target codes that 7a3 adds.                                                              |
 | 7a13 | 7a4                                  | Depth counts the levels of the chains that 7a4 walks, and 7a4 and depth together hold about 1100 test lines (450 + 650), over the 1000 of size rule 4.         |
 | 7a5  | 7a13                                 | The `with` keys and the child params read the used workflow that 7a2 finds, once 7a4 and 7a13 stop its cycles and depth.                                       |
 | 7a6  | 7a                                   | The server refuses the `uses` files that 7a's rules read, as 5a's server refused gate files.                                                                   |
@@ -281,7 +281,7 @@ flowchart LR
 | 7c2  | 7c                                   | The lock and the folders read the `parent` that 7c adds.                                                                                                       |
 | 7d   | 7a13                                 | The reach of a file is what 7a2 finds, with the cycles and the depth that 7a4 and 7a13 stop.                                                                    |
 | 7d2  | 7d, 7a12                             | The summary and the confirmation read the reach that 7d hashes, beside the line of a `uses` stage that 7a12 gives.                                              |
-| 7d3  | 7a5, 7d2                             | Start refusals read the reach that 7d hashes and the child params that 7a5 computes.                                                                           |
+| 7d3  | 7a5, 7d2                             | Start refusals read the reach and the summary lines of 7d2 and the child params that 7a5 computes.                                                             |
 | 7e   | 7a8, 7c2, 7d3                        | The runner needs the child's params, the lock and folders of a tree, refusals made before any session, and the reach of gates of 7a8, so a loop over a `uses` stage that reaches a gate never runs. |
 | 7e2  | 7e                                   | Params, bytes and outcome are read by the child run that 7e starts.                                                                                            |
 | 7e3  | 7e2                                  | The end of a child run needs a child run that starts.                                                                                                          |
@@ -302,11 +302,11 @@ flowchart LR
 | 7h   | 7a6, 7d, 7g4, 7g7                    | The workflow routes serve the `used` view that 7g7 builds and lift 7a6's refusal, as 7g4's stub cases show, with the trust hash of 7d behind the `trusted` flag of `getWorkflow`.|
 | 7h2  | 7e9, 7f, 7g5, 7h                     | The server serves real child runs, which `flow run` starts from 7e9, and the runs that resume reads, with the stub cases of 7g5.                               |
 | 7h3  | 7h2, 7g6                             | Starting and resuming read the child runs that 7h2 serves, and run the stub cases of 7g6.                                                                      |
-| 7h4  | 7g6, 7h3                             | Actions by a child run's id need the server to read child runs and the stub cases of 7g6.                                                                      |
+| 7h4  | 7g6, 7h3                             | Actions by a child run's id act on the child runs that 7h3 starts, against the stub cases of 7g6.                                                              |
 | 7i   | 7g2                                  | The parser reads the documents that the contract of 7g2 defines.                                                                                               |
 | 7i2  | 7g, 7h, 7i                           | The Designer reads the `used` view that the server gives.                                                                                                      |
 | 7i3  | 7i2                                   | The rows read the stage that 7i2 adds and its `used` entry.                                                                                                     |
-| 7i4  | 7i3                                  | The loop choices and the node read the stage that 7i2 adds.                                                                                                     |
+| 7i4  | 7i3                                  | The loop choices and the node read the stage that 7i2 adds, with the params that 7i3 shows.                                                                     |
 | 7j   | 7g, 7h4, 7i2                          | The run view reads a child run from the real server and draws the node that 7i2 adds.                                                                           |
 | 7j2  | 7j                                   | The sentences show on the stages that 7j links.                                                                                                                |
 | 7k   | 7e9, 7i4, 7j2                        | The constant moves once, when the engine and the canvas honor the keys (D13).                                                                                  |
@@ -382,8 +382,8 @@ later parts are not in the first release. Slice 14 is cut into 14a Kiro, 14b Cla
   key in the wire types with exactly one slice tag, and fails when a key has none, two, or a tag that no slice has.
 - **Tests per step.** Unit tests for the core, functional tests with the fake harness through the real adapters,
   and Playwright tests for any canvas change.
-- **A release is a merge to main** that passes CI. Slice 7 also uses the term tagged release, which its Step size
-  defines. The first step that adds a command a user can run (1c) adds a
+- **A release is a merge to main** that passes CI. A tagged release is a Konductor version with a git tag (`vX.Y.Z`); a
+  merge of a step to main is not one, and neither is a change of the contract version. The first step that adds a command a user can run (1c) adds a
   `CHANGELOG.md` entry. Docs and an example file ship in the same change as the feature.
 
 ## How slice 1 ships
@@ -1692,7 +1692,7 @@ the `flow` commands), the server (`workflow-engine/adapters/src/canvas/`), the s
 names, inside its one rule group (size rule 3), with the tests that name it. It is one pull
 request a reviewer can read in one sitting. Lines in other layers are allowed when they only wire, serve, skip or
 test that step's own behavior: each is in a file that its Adds names, and none adds a branch or a rule of that
-layer. Examples of such lines, not a list of them: a moved
+layer, other than a guard that refuses the step's behavior until that layer's own step lands. Examples of such lines, not a list of them: a moved
 test case that the step would break, a guard that keeps another layer refusing the behavior until its own step lands,
 the doc lines of the step's behavior, the contract rows, examples and version of the step's keys and codes, the stub
 constants and setting a test compares, a served entry and the test filters in front of it, the CI lines that build with
@@ -1700,9 +1700,9 @@ the step's feature, the real-server skip entries for the step's own stub cases, 
 the corpus cases of size rule 5, and the lines that pass the resolver at the callers that Resolver callers names.
 
 The release step, 7k, raises the build slice in the engine and the stub together (D13) and is the one step that
-changes the behavior of more than one layer; its guides are 7k2, in the same tagged release, the one exception to docs that ship in the
-same change as the feature. In this slice a tagged release is a Konductor version with a git tag (`vX.Y.Z`); a
-merge of a step to main is not one, and neither is a change of the contract version. A step whose lines in another layer do more than wire, serve,
+changes the behavior of more than one layer; its guides are 7k2, in the same
+[tagged release](#rules-for-every-slice), the one exception to docs that ship in the
+same change as the feature. A step whose lines in another layer do more than wire, serve,
 skip or test its own behavior is split (size rule 6).
 
 **CHANGELOG.** Slice 7 has one `CHANGELOG.md` line, which the release step 7k adds; no other step of the slice changes
@@ -1791,7 +1791,7 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
 - A test passes one when it tests the reach. Until 7k, the corpus loaders of both the engine and the stub pass none
   for a one-file case and one over the case's place folders for a folder case, so a one-file case keeps the answer it
   was written with.
-- In 7k `check_text` takes a resolver from every Rust caller. A test that does not test the reach, and the engine's
+- In 7k the resolver of `check_text` stops being an `Option`, and every Rust caller passes one. A test that does not test the reach, and the engine's
   corpus loader for a one-file case, pass the empty resolver, which marks every target as not read rather than
   missing. The stub keeps the resolver optional.
 - The empty resolver implements the resolver port and reads nothing. The core and adapters crates each define their
@@ -1816,10 +1816,10 @@ only reads it, and `listRuns` leaves child runs out.
 | ------------------------------------ | -------------- | ------------ | --------------- | ------------ | ---------- |
 | `startRun` of a `uses` file          | 7a6            | 7h3          | 7b2             | 7b2          | 7g6        |
 | `resumeRun` of a `uses` run          | 7a6            | 7h3          | 7b2             | 7b2          | 7g6        |
-| `resumeRun` by a child run's id      | 7h2            | 7h3          | 7g5             | 7g5          | 7g6        |
-| `answerStage` by a child run's id    | 7h2            | 7h4          | 7g5             | 7g5          | 7g6        |
-| `sendStageInput` by a child run's id | 7h2            | 7h4          | 7g5             | 7g5          | 7g6        |
-| `stopRun` by a child run's id        | 7h2            | 7h4          | 7g5             | 7g5          | 7g6        |
+| `resumeRun` by a child run's id      | 7e9            | 7h3          | 7g5             | 7g5          | 7g6        |
+| `answerStage` by a child run's id    | 7e9            | 7h4          | 7g5             | 7g5          | 7g6        |
+| `sendStageInput` by a child run's id | 7e9            | 7h4          | 7g5             | 7g5          | 7g6        |
+| `stopRun` by a child run's id        | 7e9            | 7h4          | 7g5             | 7g5          | 7g6        |
 
 **Stub corpus.** This table is the one place that says which `corpus-uses` cases the stub corpus test runs at each stub
 step; the steps name it and do not restate it. A skipped case names the step that runs it.
@@ -2399,13 +2399,15 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 - **Adds:** the console names `<stage>/<child stage>`, the terminal prompt of a child's gate, the lift of 7a's refusal
   on `flow run`, with the exit 64 for a reached gate and no terminal, and the matching lines of `cli/README.md` and
-  `workflow-engine/README.md`.
+  `workflow-engine/README.md`; and, as a guard in `workflow-engine/adapters/src/canvas/api.rs`, the refusals of
+  [Run guards](#slice-7-reuse) that name 7e9.
 - **Needs:** 7e8, 7f.
 - **Tests:** functional: the console names, a grandchild's as `a/b/c`; a gate in a child answered at the terminal prompt of `flow run`, which names
   it `<stage>/<child stage>`, and the child going on; a run whose child halts, which exits 1; a `flow run` with no terminal and gates in two children, which
   exits 64 with the path of the first in a depth-first walk; a parent gate after a `uses` stage whose child holds a
   gate, where the message names `<stage>/<gate>` of the child; and on the fake harness the same file runs with no exit 64;
-  the same file untrusted, with no terminal, which exits 77 and not 64.
+  the same file untrusted, with no terminal, which exits 77 and not 64; and the refusals of
+  [Run guards](#slice-7-reuse) that name 7e9, on the real server.
 - **Demo:** in a build with `preview-slice-7`, `flow run ship-feature` runs the used workflow.
 
 ### 7f: Resume and verify
@@ -2578,11 +2580,9 @@ The rule-group table gives the rule group of each step, in the subsections of
 ### 7h2: The real server reads child runs
 
 - **Adds:** `parent` and `child_run` in `getRun` and `getRunEvents`, the 404 `no_output` for a `uses` stage, a
-  `listRuns` that does not list a child run, and `GET /api/runs/{id}/workflow` of a child run, with the refusals of
-  [Run guards](#slice-7-reuse) that name 7h2.
+  `listRuns` that does not list a child run, and `GET /api/runs/{id}/workflow` of a child run.
 - **Needs:** 7e9, 7f, 7g5, 7h.
-- **Tests:** the cases of 7g5 against the real server, with their skips removed; real-server tests of its own for
-  the refusals of [Run guards](#slice-7-reuse) that name 7h2; the 404 `no_output` of a `uses`
+- **Tests:** the cases of 7g5 against the real server, with their skips removed; the 404 `no_output` of a `uses`
   stage; a `listRuns` that leaves out a child run; `getRun` of a child run after the parent ends, and of a `child_run`
   whose folder was discarded (404); `GET /api/runs/{child}/workflow` answering `changed` false, then true after the used
   workflow is edited.
@@ -2750,8 +2750,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   (`workflow-engine/examples/hello-reuse.yml`, `hello-review.yml` and `hello-reuse.fake.json`), in the Markdown guide
   and in `tools/build-user-guide/html_workflow_edits.py`, and `docs/guides/your-first-workflow.md` (the slice list and
   the reuse line). It updates `cli/README.md` and adds the sections Add a Workflow stage and Follow a child run to
-  `docs/user-guide/workflows/use-the-canvas.md` with their screenshots. No release is tagged between the merge of 7k and the merge of 7k2: it lands before the release is tagged, so the
-  release that holds 7k holds it too.
+  `docs/user-guide/workflows/use-the-canvas.md` with their screenshots. No release is tagged between the merge of 7k and the merge of 7k2, so the tagged
+  release that holds 7k holds it too; a main that holds 7k and not 7k2 is not tagged.
 - **Needs:** 7k.
 - **Checks:** the user guide builds, and the example pair runs on the fake harness with its fake script.
 - **Demo:** a person reads how to run one workflow from a stage of another, and runs the example.

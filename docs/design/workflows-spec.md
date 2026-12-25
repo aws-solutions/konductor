@@ -1605,7 +1605,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   `CHILD_FAILED` shows one plain sentence and its `detail`, and one blocked with any other reason shows its `detail` when it has one, else one
   plain sentence, in place of the sentence for an agent stage, as a gate does. A child run's view offers no Resume; the
   parent run is resumed.
-- The canvas API contract takes three minor versions, or more if a release falls between two steps of one version: the first for the `with` key rows and the four codes, the second
+- The canvas API contract takes three minor versions, or more if a release is tagged between two steps of one version, and two
+  patch versions, one for the examples with a `uses` stage and one for the release that reads the keys: the first for the `with` key rows and the four codes, the second
   for the workflow documents (the move of `stages[].uses` from the reserved-keys table to the key table, the stage
   kind, `stage_fields`, `scope`, the `used` map and the place of a text that `checkWorkflow` checks), and the third for runs (`parent`, `child_run`, `CHILD_FAILED`,
   the `cannot_resume` reason, `no_output` and the run and action passages). It carries:
