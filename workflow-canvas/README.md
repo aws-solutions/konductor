@@ -885,6 +885,7 @@ the script copies to the temporary project and trusts, and they read the files o
 `WC_REAL_PROJECT` names. The script turns them on with `WC_REAL_GATES=1` only when `flow check gates` takes the file,
 which needs a binary built with the `preview-slice-5` feature (`cargo build --features preview-slice-5` in
 `cli/konductor-rs`, as the real-server workflow does). With a release binary, or against the stub, they are left out of the list, not failed.
+`WC_REQUIRE_GATES=1` makes a server that does not take the workflow an error instead: the script exits 1 and prints what `flow check gates` said. The real-server workflow sets it.
 The stand-in `kiro-cli` is the same one: the agent stages of `gates` wait two seconds and report success, and the gates
 wait for the page, which is what the cases check.
 

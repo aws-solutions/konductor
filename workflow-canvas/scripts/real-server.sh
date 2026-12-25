@@ -65,6 +65,19 @@ SCRIPT
   fi
 }
 
+# Says what to do when the gates workflow was not taken: the gate cases are left out, and a job that expects them
+# (WC_REQUIRE_GATES=1) fails here, with what `flow check` said, so a build that stopped reading the gate keys is an error and
+# not a silent gap. Returns 1 for that failure.
+require_gates() {
+  [ "$gates_ready" = 1 ] && return 0
+  if [ "${WC_REQUIRE_GATES:-}" = 1 ]; then
+    echo "scripts/e2e-real.sh: WC_REQUIRE_GATES is 1, but \`flow check gates\` did not take e2e/real/gates.yml" >&2
+    cat "$work/gates-check.log" >&2
+    return 1
+  fi
+  echo "scripts/e2e-real.sh: the gate cases are left out, because the server does not take e2e/real/gates.yml" >&2
+}
+
 # Starts `flow view` on the project and waits for the launch address it prints. The launch code works once and for
 # 60 seconds, so whatever uses it starts at once.
 start_server() {
