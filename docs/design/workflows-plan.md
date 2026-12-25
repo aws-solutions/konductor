@@ -1726,7 +1726,7 @@ these exceptions is split (size rule 6).
    layer of the step whose rules it tests. A corpus step over a limit is split by the rules whose cases it holds, each
    part a corpus step of its own. 7a9 and 7a11 are corpus steps.
 6. **Other splits.** A step that holds more than one rule group, changes more than one layer outside the exceptions of
-   Step size, or is over a limit of rule 4 that rule 5 does not
+   Step size and the release step 7k, or is over a limit of rule 4 that rule 5 does not
    bring under it, is split into steps that each add part of its rules, with their own tests.
 7. **Estimates and findings.** Each estimate in the rule-group table is a guess written before the code exists. The step's own
    pull request measures its real size before its review, and a measured size that breaks rule 3 or 4 splits the step
@@ -1742,7 +1742,7 @@ and `flow trust` (`cli/konductor-rs/src/cli/flow.rs`) in 7d; `flow verify` (`cli
 in 7f; the workflow routes (in `workflow-engine/adapters/src/canvas/`: `api.rs` check and save, `local.rs`,
 `new_file.rs` and `library.rs`) and the root of `flow view` (`cli/konductor-rs/src/cli/flow/view.rs`) in 7h;
 `startRun` and `resumeRun` (`workflow-engine/adapters/src/canvas/api.rs`) in 7h3. A test passes one when it tests the
-reach. The corpus loaders of both the engine and the stub pass none for a one-file case and one over the case's place
+reach. Until 7k, the corpus loaders of both the engine and the stub pass none for a one-file case and one over the case's place
 folders for a folder case, so a one-file case keeps the answer it was written with, with no `used` map. In 7k `check_text` takes a resolver
 from every Rust caller: a test that does not test the reach, and the engine's corpus loader for a one-file case, pass
 the empty resolver, which marks every target as not read rather than missing. 7k adds it to the core crate behind
@@ -1765,7 +1765,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 | Step | Layer          | Rule group                                                                                    | Size: files / code / tests / mechanical |
 | ---- | -------------- | --------------------------------------------------------------------------------------------- | -------------------------- |
-| 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal | 45 / 245 / 325 / 24        |
+| 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal, the trust summary and question | 45 / 245 / 325 / 24        |
 | 7a9  | engine         | Reuse keys, one file: the corpus cases of 7a                                                  | 24 / 0 / 450 / 0           |
 | 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 34 / 150 / 240 / 25        |
 | 7a11 | engine         | Reuse keys, one file: the corpus cases of 7a1                                                                                    | 48 / 0 / 950 / 0           |
@@ -1867,19 +1867,19 @@ The rule-group table gives the rule group of each step, in the subsections of
     `uses` stage with `SESSION_FAILED` and that message;
   - the ambiguity check and the trust summary of a file with a `uses` stage, which flag and list no agent for it, and
     the trust question of a `uses` stage, which names its `uses` value where an agent stage names its agent and shows no
-    prompt.
+    prompt, and the hash scan, which reads no agent file for it.
 - **Demo:** in a build with `preview-slice-7`, `flow check` says ok on a file with a `uses` stage whose target it does
   not read, and `flow run` of it prints the refusal.
 
 ### 7a9: The corpus of the stage kind
 
 - **Adds:** the corpus `workflow-canvas/api/corpus-uses/`, where a case is one `.yml` and one `.json`, with a case for
-  each rule of 7a that a diagnostic or the view shows, except a case that stays in 7a (size rule 5); `workflow-engine/adapters/tests/corpus.rs` reads
+  each rule of 7a that a diagnostic or the view shows; 7a keeps none, since it adds no code (size rule 5); `workflow-engine/adapters/tests/corpus.rs` reads
   `corpus-uses/` too, with the `preview-slice-7` feature on, and its every-code test reads its `.json` files in every build, since it reads
   the files and checks no case. The engine loader checks a case as the Resolver
   callers paragraph says.
 - **Needs:** 7a.
-- **Tests:** the corpus suite, with a case for each rule of 7a that a diagnostic or the view shows, except a case that stays in 7a (size rule 5).
+- **Tests:** the corpus suite, with a case for each rule of 7a that a diagnostic or the view shows; 7a keeps none, since it adds no code (size rule 5).
 - **Demo:** the corpus suite passes with the case of an ambiguous stage kind.
 
 ### 7a1: The `with` values and the loop rules
@@ -1917,9 +1917,9 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7a11: The corpus of the `with` values and the loop rules
 
-- **Adds:** a case of `corpus-uses` for each rule of 7a1 that a diagnostic or the view shows, except a case that stays in 7a1 (size rule 5), in the form of 7a9.
+- **Adds:** a case of `corpus-uses` for each rule of 7a1 that a diagnostic or the view shows; 7a1 keeps none, since it adds no code (size rule 5), in the form of 7a9.
 - **Needs:** 7a1, 7a9.
-- **Tests:** the corpus suite, with a case for each rule of 7a1 that a diagnostic or the view shows, except a case that stays in 7a1 (size rule 5).
+- **Tests:** the corpus suite, with a case for each rule of 7a1 that a diagnostic or the view shows; 7a1 keeps none, since it adds no code (size rule 5).
 - **Demo:** the corpus suite passes with the case of a broken `with` value.
 
 ### 7a2: The resolver
