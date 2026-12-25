@@ -70,7 +70,7 @@ Claude native files. Those exports are slice 14.
 | 7a7  | The worst case                                                                     | Run `flow check` on a file that uses another workflow                                                   | 7a5                                  |
 | 7a8  | The reach of gates                                                                 | Run `flow check` on a loop over a `uses` stage that reaches a `human_input` stage                       | 7a7                                  |
 | 7b   | The stub build and the rest of the first contract version                          | Read the `with` key rows and the four codes in the contract                                             | 7a8                                  |
-| 7b2  | The stub validator                                                                 | See the stub and the engine agree on the one-file cases of 7a and 7a1                                   | 7b, 7a1                              |
+| 7b2  | The stub validator                                                                 | See the stub and the engine agree on the one-file cases of 7a and 7a1                                   | 7b, 7a1, 7a6                         |
 | 7b4  | The stub resolver and its codes                                                    | See the stub and the engine agree on the folder cases of 7a3, 7a4 and 7a13                              | 7b2                                  |
 | 7b3  | The stub reads the used workflow                                                   | See the stub corpus test and the engine agree on the cases of 7a5, 7a7 and 7a8                          | 7b4                                  |
 | 7c   | Run state, events and the reason                                                   | Read a parent and its child run from run states                                                         | 7a                                   |
@@ -175,7 +175,7 @@ flowchart LR
     s7a5 --> s7a7["7a7"]
     s7a7 --> s7a8["7a8"]
     s7a8 --> s7b["7b"]
-    s7b & s7a1 --> s7b2["7b2"]
+    s7b & s7a1 & s7a6 --> s7b2["7b2"]
     s7b2 --> s7b4["7b4"]
     s7b4 --> s7b3["7b3"]
     s7a --> s7c["7c"]
@@ -274,7 +274,7 @@ flowchart LR
 | 7a7  | 7a5                                  | The worst case counts the used workflows whose params 7a5 reads.                                                                                               |
 | 7a8  | 7a7                                  | The reach of gates reads the same used workflows as the worst case.                                                                                            |
 | 7b   | 7a8                                  | The contract rows describe what the engine checks, through 7a8.                                                                                                |
-| 7b2  | 7b, 7a1                              | The stub checks one file under the stub build and the codes of 7b, against the cases of 7a and 7a1.                                                     |
+| 7b2  | 7b, 7a1, 7a6                         | The stub checks one file under the stub build and the codes of 7b, against the cases of 7a and 7a1, with the refusals of 7a6 that its shared cases meet on the real server.|
 | 7b4  | 7b2                                  | The stub resolver serves the reach, against the corpus cases that 7a3, 7a4 and 7a13 hold.                                                               |
 | 7b3  | 7b4                                  | The stub reads the params and the worst case of the used workflow that 7b4 finds.                                                                              |
 | 7c   | 7a                                   | The state fields read the stage kind that 7a adds.                                                                                                             |
@@ -2177,7 +2177,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   of [Run guards](#slice-7-reuse) that name 7b2.
   Its size is the stub ports of the kind, keys, `with` and loop rules of 7a and 7a1 in `validator.ts` and `model.ts`,
   those refusals, their validator test cases, and the corpus test's reader and skip lines.
-- **Needs:** 7b, 7a1.
+- **Needs:** 7b, 7a1, 7a6.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders for the rules of 7a and
   7a1, the stub corpus test with the cases that the Stub corpus table runs at 7b2, and the refusals of
   Run guards that name 7b2.
@@ -2513,8 +2513,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   for a resume of a halted parent that starts a child run from its first stage, a run that starts a child run, a repeat that starts another child run, a
   waiting child answered by its id, typed input sent to a running child stage by its id, a stop by a child run's id and by a passed child's id (409 `not_running`), the 409 `gate_unverified` and `answer_open` false for a
   waiting `uses` stage, and the `child_run` reason of `cannot_resume` for a running child run's id, ahead of
-  `not_halted`. The cases for the real server are skipped against it, each skip naming 7h3 for the start, repeat
-  and `child_run` cases and 7h4 for the rest.
+  `not_halted`. The cases for the real server are skipped against it, each skip naming 7h3 for the start, resume,
+  repeat and `child_run` cases and 7h4 for the rest. The refusal cases of 7g5 become its lift cases.
 - **Demo:** `curl` on the stub answers a gate of a child run by its id.
 
 ### 7g7: The `used` map in the check answer
@@ -2565,8 +2565,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   `listRuns` that does not list a child run, and `GET /api/runs/{id}/workflow` of a child run, with the refusals of
   [Run guards](#slice-7-reuse) that name 7h2.
 - **Needs:** 7e9, 7f, 7g5, 7h.
-- **Tests:** the cases of 7g5 against the real server, with their skips removed, the refusals of
-  [Run guards](#slice-7-reuse) that name 7h2 among them; the 404 `no_output` of a `uses`
+- **Tests:** the cases of 7g5 against the real server, with their skips removed; real-server tests of its own for
+  the refusals of [Run guards](#slice-7-reuse) that name 7h2; the 404 `no_output` of a `uses`
   stage; a `listRuns` that leaves out a child run; `getRun` of a child run after the parent ends, and of a `child_run`
   whose folder was discarded (404); `GET /api/runs/{child}/workflow` answering `changed` false, then true after the used
   workflow is edited.
