@@ -79,7 +79,7 @@ Claude native files. Those exports are slice 14.
 | 7d2  | The trust summary and confirmation                                                 | Run `flow trust ship-feature` and read `review-code` and its agent                                      | 7d, 7a12                             |
 | 7d3  | Refusals over the reach                                                            | Refuse a run at the start for a problem in a used workflow                                              | 7a5, 7d2                             |
 | 7e   | The runner starts a child run                                                      | Read a parent and a passing child run from a test on the fake harness                                   | 7a8, 7c2, 7d3                        |
-| 7e2  | Params, bytes and outcome of a child run                                           | Read a `with` value in a child's prompt on the fake harness                                             | 7e                                   |
+| 7e2  | Params, output baseline and outcome of a child run                                 | Read a `with` value in a child's prompt on the fake harness                                             | 7e                                   |
 | 7e3  | How a child run ends                                                               | Read why a child run halted on the parent's stage                                                       | 7e2                                  |
 | 7e4  | A child run that cannot be made                                                    | Read `Child <name> could not be started` on a stage                                                     | 7e3                                  |
 | 7e5  | Repeats                                                                            | Repeat a child run under a parent loop                                                                  | 7e4                                  |
@@ -283,7 +283,7 @@ flowchart LR
 | 7d2  | 7d, 7a12                             | The summary and the confirmation read the reach that 7d hashes, beside the line of a `uses` stage that 7a12 gives.                                              |
 | 7d3  | 7a5, 7d2                             | Start refusals read the reach and the child params that 7a5 computes, after 7d2, because both change the start of `run_workflow`.                              |
 | 7e   | 7a8, 7c2, 7d3                        | The runner needs the child's params, the lock and folders of a tree, refusals made before any session, and the reach of gates of 7a8, so a loop over a `uses` stage that reaches a gate never runs. |
-| 7e2  | 7e                                   | Params, bytes and outcome are read by the child run that 7e starts.                                                                                            |
+| 7e2  | 7e                                   | Params, output baseline and outcome are read by the child run that 7e starts.                                                                                  |
 | 7e3  | 7e2                                  | The end of a child run needs a child run that starts.                                                                                                          |
 | 7e4  | 7e3                                  | The start failures read the stage state that 7e3 settles.                                                                                                      |
 | 7e5  | 7e4                                  | Repeats need a child run whose end maps to a reason.                                                                                                           |
@@ -1728,7 +1728,7 @@ skip or test its own behavior is split (size rule 6).
    when those steps share one. A step holds one rule group. A rule of a [Reuse](workflows-spec.md#reuse-slice-7)
    subsection belongs to the group that names that subsection; a rule that more than one subsection states belongs to
    the group of the step whose rule-group cell names it. The run-time parts of Reuse keys (the `outcome` not passed to
-   the child, the param values a child run gets, and the outputs and `done_when` checks after the child passes) belong
+   the child, and the outputs and `done_when` checks after the child passes) belong
    to What a used workflow does. [Why reuse takes this shape](workflows-spec.md#why-reuse-takes-this-shape) gives
    reasons and holds no rule of any group. The three groups of Reuse keys split its bullets so:
 
@@ -1736,7 +1736,7 @@ skip or test its own behavior is split (size rule 6).
    | ----------------------------- | ------------------------------------------------------------------------------------ |
    | Reuse keys, one file          | Stage kind; Keys a `uses` stage takes, but not its run-time parts; `with`, with the name pattern of its Key rule but not its declared-param part; the loop keys and a `uses` stage in a body (Loops); the count of a stage whose target the check does not read or whose `uses` value is not a valid name |
    | Reuse keys, reach             | Where a name resolves; Which file a name finds; A used workflow checks clean; One `USES_` code for a stage: the order of the codes, the `with` rules checked beside a code, and a target the check does not read, which is not missing; Cycles and depth |
-   | Reuse keys, the used workflow | the declared-param part of the Key rule of `with` (a param of the used workflow, not `goal`, and no such code for a key that breaks the name pattern); the required-param check of The child's params; A run has a worst case; the reach of gates (Loops); the rules not checked beside a `USES_` code, beside a `uses` value that is not a valid name, or beside a target the check does not read; the count of a stage with a `USES_` code (One `USES_` code) |
+   | Reuse keys, the used workflow | the declared-param part of the Key rule of `with` (a param of the used workflow, not `goal`, and no such code for a key that breaks the name pattern); The child's params; A run has a worst case; the reach of gates (Loops); the rules not checked beside a `USES_` code, beside a `uses` value that is not a valid name, or beside a target the check does not read; the count of a stage with a `USES_` code (One `USES_` code) |
 
    A step holds more than one rule group when it adds a rule that belongs to a group other than its own; a later step's
    test of an earlier rule does not count. A reason's `repeats()` value belongs to the step that adds the reason, and the
@@ -1764,7 +1764,8 @@ skip or test its own behavior is split (size rule 6).
    measured step that holds more than one rule group (rule 3), splits the step then, by rule 6. A size finding that
    would not move the step across a limit of rule 4 (400 lines of code, 1000 in all) is closed with a note that cites
    this rule. One that would is a should-fix, and the step is split by rule 6. The measured size of a step lives in
-   its own pull request body, from `git diff --numstat <base>...<branch>` against its base, not in the plan; when it
+   its own pull request body, from `git diff --numstat <base>...<branch>` against its base, with each changed mechanical line counted once
+   (rule 1) and the lines sorted into the columns of rule 2, not in the plan; when it
    breaks a limit, the step is split and the plan's rows are updated.
 
 **Resolver callers.** This section is the one place that says who passes a resolver to `check_text`; the steps name
@@ -1958,7 +1959,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7d2  | engine         | Resume, verify and trust: the summary and confirmation                                        | 4 / 150 / 250 / 0          |
 | 7d3  | engine         | What a used workflow does: refusals at the start                                              | 3 / 100 / 100 / 0          |
 | 7e   | engine         | What a used workflow does: starting a child run                                               | 5 / 200 / 200 / 0          |
-| 7e2  | engine         | What a used workflow does: params, bytes and outcome                                          | 3 / 100 / 150 / 0          |
+| 7e2  | engine         | What a used workflow does: params, output baseline and outcome                                | 3 / 100 / 150 / 0          |
 | 7e3  | engine         | What a used workflow does: how a child run ends                                               | 3 / 100 / 200 / 0          |
 | 7e4  | engine         | What a used workflow does: a child run that cannot be made                                    | 3 / 50 / 100 / 0           |
 | 7e5  | engine         | What a used workflow does: repeats                                                            | 3 / 50 / 150 / 0           |
@@ -2026,7 +2027,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   `.github/workflows/workflow-engine.yml` lints and tests with `preview-slice-7`, and
   `.github/workflows/workflow-canvas-real-server.yml` builds the binary with it. The corpus file
   `workflow-canvas/api/corpus/stage-kind-ambiguous.yml` and its `.json` move to `run` too. The mechanical lines
-  of 7a are the 24 `uses: None` lines that the stage literals take, as its pull request measures. The corpus
+  of 7a are the `uses: None` lines that the stage literals take. The corpus
   `workflow-canvas/api/corpus-uses/` starts here, where a case is one `.yml` and one `.json`, with the cases whose `Holds` in the Corpus cases table is 7a; `workflow-engine/adapters/tests/corpus.rs` reads `corpus-uses/` too, with the
   `preview-slice-7` feature on, and its every-code test reads its `.json` files in every build, since it reads the
   files and checks no case. The engine loader checks a case as the Resolver callers section says.
@@ -2048,7 +2049,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** the ambiguity check, the trust hash, the trust summary and the trust question treat a `uses` stage as the
   spec's [Keys a `uses` stage takes](workflows-spec.md#reuse-keys) bullet says, in `workflow-engine/core/src/trust.rs`,
   `cli/konductor-rs/src/cli/flow.rs` and `cli/konductor-rs/src/cli/flow/trust_ask.rs`; 7d2 adds the summary and
-  question lines of the used workflows, not the line of a `uses` stage. Split from 7a by size rule 7: the measured size
+  question lines of the used workflows, not the line of a `uses` stage. Split from 7a by size rules 7 and 6: the measured size
   of 7a with its trust checks is over 1000 (see the PR body of 7a).
 - **Needs:** 7a.
 - **Tests:** unit: the ambiguity check and the trust summary of a file with a `uses` stage, which flag and list no
@@ -2326,7 +2327,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   which take two script entries; every functional test asserts that the sessions started are at most the worst case.
 - **Demo:** a test runs `ship-feature` on the fake harness and leaves two runs in `.konductor/runs/`.
 
-### 7e2: Params, bytes and outcome of a child run
+### 7e2: Params, output baseline and outcome of a child run
 
 - **Adds:** the params and `with` values of a child run, the baseline of the stage's outputs, and the stage's
   `outcome`, which the child's prompts do not hold.
