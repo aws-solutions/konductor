@@ -1699,6 +1699,9 @@ The release step, 7k, raises the build slice in the engine and the stub together
 touches more than one layer; its guides are 7k2, in the same release. A step that changes more than one layer outside
 these exceptions is split (size rule 6).
 
+**CHANGELOG.** Slice 7 has one `CHANGELOG.md` line, which the release step 7k adds; no other step of the slice changes
+`CHANGELOG.md`, as in slices 4 and 5.
+
 **Size rules.** These rules size and split every step of this slice; the rest of the plan names them by number.
 
 1. **Lines.** A size counts changed lines, added plus removed. A changed mechanical line counts once, not as an add and
@@ -1713,8 +1716,10 @@ these exceptions is split (size rule 6).
    mechanical line is not also counted as a test line.
 3. **Rule group.** A step's rule group is the text before the colon in its row of the rule-group table, or the whole cell when it
    has no colon. A stub step that holds the rules of named engine steps holds each of their rule groups, so it holds one only
-   when those steps share one. A step holds one rule group. A step holds more than one rule group when it adds a rule
-   that the Adds of a step with another rule group names; a later step's test of an earlier rule does not count.
+   when those steps share one. A step holds one rule group. A rule belongs to the group of the spec subsection that
+   states it, so a step holds more than one rule group when it adds a rule that a
+   [Reuse](workflows-spec.md#reuse-slice-7) subsection other than its own states; a later step's test of an earlier rule
+   does not count.
 4. **Limits.** A step has at most 400 lines of code, and at most 1000 lines of code, tests and mechanical lines
    together.
 5. **Corpus steps.** The corpus cases of a rule go in the step of the rule, or in the first step after it that makes
@@ -1722,8 +1727,8 @@ these exceptions is split (size rule 6).
    that runs cases another step added counts only its reader and skip lines. When the cases would
    put the step over a limit of rule 4, all of them go into a corpus step of their own, except a case that a test of
    the step needs, such as the every-code test's case for a code the step adds, which stays in the step. The corpus
-   step comes after that step and holds only those cases, the corpus reader lines that
-   load them and its CHANGELOG line. A corpus step adds no behavior and has the
+   step comes after that step and holds only those cases and the corpus reader lines that
+   load them. A corpus step adds no behavior and has the
    layer of the step whose rules it tests. A corpus step over a limit is split by the rules whose cases it holds, each
    part a corpus step of its own. 7a9 and 7a11 are corpus steps.
 6. **Other splits.** A step that holds more than one rule group, changes more than one layer outside the exceptions of
@@ -1769,10 +1774,10 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 | Step | Layer          | Rule group                                                                                    | Size: files / code / tests / mechanical |
 | ---- | -------------- | --------------------------------------------------------------------------------------------- | -------------------------- |
-| 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal, the ambiguity check, the hash scan, the trust summary and question | 45 / 245 / 375 / 24        |
-| 7a9  | engine         | Reuse keys, one file: the corpus cases of 7a                                                  | 24 / 1 / 450 / 0           |
+| 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal, the ambiguity check, the hash scan, the trust summary and question | 44 / 244 / 375 / 24        |
+| 7a9  | engine         | Reuse keys, one file: the corpus cases of 7a                                                  | 24 / 0 / 450 / 0           |
 | 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 34 / 150 / 240 / 25        |
-| 7a11 | engine         | Reuse keys, one file: the corpus cases of 7a1                                                                                    | 48 / 1 / 950 / 0           |
+| 7a11 | engine         | Reuse keys, one file: the corpus cases of 7a1                                                                                    | 48 / 0 / 950 / 0           |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 35 / 178 / 180 / 51        |
 | 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 37 / 90 / 820 / 0          |
 | 7a4  | engine         | Reuse keys, reach: cycles and depth                                                           | 39 / 80 / 720 / 0          |
@@ -1848,7 +1853,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   `name (uses <target>)`, with golden cases for it in `<earlier>` and `<later>`. `flow run` of a file with a `uses`
   stage exits 64 with the message "this build does not run used workflows here" until 7e9 lifts it, and as a guard for
   every other caller the runner blocks a `uses` stage it reaches with `SESSION_FAILED` and that message until 7e. The ambiguity check, the hash scan,
-  the trust summary and the trust question treat a `uses` stage as the spec's [Keys a `uses` stage takes](workflows-spec.md#reuse-keys) bullet says. This is one behavior, a `uses` file that checks, shows in trust as a stage with no agent, and is refused at run, as 5a was for gates. The cases of
+  the trust summary and the trust question treat a `uses` stage as the spec's [Keys a `uses` stage takes](workflows-spec.md#reuse-keys) bullet says; 7d2 adds the summary and question lines of the used workflows, not the line of a `uses` stage. This is one behavior, a `uses` file that checks, shows in trust as a stage with no agent, and is refused at run, as 5a was for gates. The cases of
   `workflow-engine/core/tests/codes.rs` and `cli/konductor-rs/tests/flow_e2e.rs` that use `uses` as an unsupported key
   move to `run` (a case that lists `run` beside `uses` drops `uses`). `workflow-engine/core/tests/keys.rs` gets a `with_effective_key` value for `stages[].uses`, and
   `this_build_is_slice_5` and `a_build_skips_the_slices_of_the_list_even_when_it_is_past_them` assert slice 7 and the
