@@ -117,8 +117,8 @@ Claude native files. Those exports are slice 14.
 
 ## Order and dependencies
 
-The table above is one valid order. These are the dependencies; a Why that begins "Ordered after" fixes an order
-with no code dependency:
+The table above is one valid order. These are the dependencies. A Why sentence that begins "Ordered after X" marks X as an order
+choice, not a code dependency; the code the step reads comes in through X's own Needs:
 
 ```mermaid
 flowchart LR
@@ -282,7 +282,7 @@ flowchart LR
 | 7c2  | 7c                                   | The lock and the folders read the `parent` that 7c adds.                                                                                                       |
 | 7d   | 7a13                                 | The reach of a file is what 7a2 finds, with the cycles and the depth that 7a4 and 7a13 stop.                                                                    |
 | 7d2  | 7d, 7a12                             | The summary and the confirmation read the reach that 7d hashes, beside the line of a `uses` stage that 7a12 gives.                                              |
-| 7d3  | 7a5, 7d2                             | Start refusals read the reach and the child params that 7a5 computes; ordered after 7d2, because both change the start of `run_workflow`.                      |
+| 7d3  | 7a5, 7d2                             | Start refusals read the reach and the child params that 7a5 computes. Ordered after 7d2: both change the start of `run_workflow`.                              |
 | 7e   | 7a8, 7c2, 7d3                        | The runner needs the child's params, the lock and folders of a tree, refusals made before any session, and the reach of gates of 7a8, so a loop over a `uses` stage that reaches a gate never runs. |
 | 7e2  | 7e                                   | Params, output baseline and outcome are read by the child run that 7e starts.                                                                                  |
 | 7e3  | 7e2                                  | The end of a child run needs a child run that starts.                                                                                                          |
@@ -1837,15 +1837,15 @@ asked the route for a `uses` run: it reads a `uses` file from 7b2 and holds chil
 route before the real server, because its steps come first, and it refuses the route from the step that reaches it
 until the step that serves it, so the stub answers a route for a `uses` run only from the step at which it can run
 one. A child run's id is never resumed. The engine refuses a resume of a child run's id from 7f, which 7e9 needs, so no
-user can start a child run before that refusal exists. On the real server its rows below apply: 422 `not_available`
-from 7e9, then 409 `cannot_resume` with reason `child_run` from 7h3. `getRun` of a child run
+user can start a child run before that refusal exists. Its row below means, on both servers: 422 `not_available`
+until the lift, then 409 `cannot_resume` with reason `child_run`, from 7h3 on the real server and 7g6 in the stub. `getRun` of a child run
 only reads it, and `listRuns` leaves child runs out.
 
 | Route                                | Server refuses | Server lifts | Stub reaches it | Stub refuses | Stub lifts |
 | ------------------------------------ | -------------- | ------------ | --------------- | ------------ | ---------- |
 | `startRun` of a `uses` file          | 7a6            | 7h3          | 7b2             | 7b2          | 7g6        |
 | `resumeRun` of a `uses` run          | 7a6            | 7h3          | 7b2             | 7b2          | 7g6        |
-| `resumeRun` by a child run's id      | 7e9            | 7h3          | 7g5             | 7g5          | 7g6        |
+| `resumeRun` by a child run's id      | 7e9            | 7h3 (409 `child_run`) | 7g5             | 7g5          | 7g6 (409 `child_run`) |
 | `answerStage` by a child run's id    | 7e9            | 7h4          | 7g5             | 7g5          | 7g6        |
 | `sendStageInput` by a child run's id | 7e9            | 7h4          | 7g5             | 7g5          | 7g6        |
 | `stopRun` by a child run's id        | 7e9            | 7h4          | 7g5             | 7g5          | 7g6        |
@@ -2019,7 +2019,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   one that 7g opens and 7g2 completes, and one in 7g3, with a patch version in each of 7h and 7k.
 - **Not doing:** `extends` and layers (slice 8); `for_each` and conditions on a `uses` stage, an advisory failure that
   the parent reads as a value, and a budget for a tree (slice 12); a `uses` stage inside a parallel stage (slice 6
-  decides; until slice 6 ships, `parallel` on a `uses` stage reports as a key of a later slice, and after, `INVALID_VALUE`, as the spec's
+  decides; until slice 6 ships, `parallel` on a `uses` stage reports `NOT_SUPPORTED_BY_THIS_BUILD`, and after, `INVALID_VALUE`, as the spec's
   Keys a `uses` stage takes bullet says); calling the adversarial review from `library/k-code-review-workflow`, whose Step 6 stays out until a later
   port decides what the call passes (slice 11b); outputs of a used workflow named by the parent in a reference (the parent declares the `outputs` it needs);
   editing a used workflow in place from the parent's canvas; a resume that continues a child run.
@@ -3082,7 +3082,7 @@ Each stub gives Adds, Needs and Demo. A full section is written when the slice i
 - **6, parallel stages.** Adds `stages[].parallel`. Needs 1g. Demo: you can run the review passes at the same time.
   If it ships after 7a, its release step tests `parallel` on a `uses` stage (`INVALID_VALUE`, the row of slice 7's
   Corpus cases), and if it ships before, 7a tests it. If it ships while the steps of slice 7 before 7k are open, its
-  release step drops 6 from the skip lists of `preview-slice-7` and `STUB_BUILD` 7.
+  release step changes the skip lists as [Slice 7: Reuse](#slice-7-reuse) says.
 - **7, reuse.** Specified in [Slice 7: Reuse](#slice-7-reuse).
 - **8, layers and patches.** Adds `renamed_from` and `required` and the patch layers. Needs 7k. Demo: you can change a
   shipped workflow without copying it.
