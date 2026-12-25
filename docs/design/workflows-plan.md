@@ -1693,7 +1693,7 @@ request a reviewer can read in one sitting. These may cross a layer: moving an e
 another layer refusing the behavior until its own step lands, the doc lines that describe the step's own behavior,
 the stub constants, the served entries (a check answer of the stub among them), the contract examples and the contract's key rows that a test compares with
 each other, with the contract version that holds them, the CI lines that build with the step's
-feature, the mechanical lines of size rule 2, and the corpus cases of the step's own rules.
+feature, the mechanical lines of size rule 2, and the corpus cases that size rule 5 puts in the step.
 The release step, 7k, raises the build slice in the engine and the stub together (D13) and is the one step that
 touches more than one layer; its guides are 7k2, in the same release. A step that changes more than one layer outside
 these exceptions is split (size rule 6).
@@ -1719,7 +1719,7 @@ these exceptions is split (size rule 6).
    them checkable. A step that takes the cases of an earlier step counts them in its own sizes. When the cases would
    put the step over a limit of rule 4, all of them go into a corpus step of their own, except a case that a test of
    the step needs, such as the every-code test's case for a code the step adds, which stays in the step. The corpus
-   step comes after that step and holds the cases of that step's rules only. A corpus step adds no behavior and has the
+   step comes after that step and holds only the cases that rule 5 put in that step. A corpus step adds no behavior and has the
    layer of the step whose rules it tests. A corpus step over a limit is split by the rules whose cases it holds, each
    part a corpus step of its own. 7a9 and 7a11 are corpus steps.
 6. **Other splits.** A step that holds more than one rule group, changes more than one layer outside the exceptions of
@@ -1743,8 +1743,8 @@ reach. The corpus loaders of both the engine and the stub pass none for a one-fi
 folders for a folder case, so a one-file case keeps the answer it was written with, with no `used` map. In 7k `check_text` takes a resolver
 from every Rust caller: a test that does not test the reach, and the engine's corpus loader for a one-file case, pass
 the empty resolver, which marks every target as not read rather than missing. 7k adds it to the core crate behind
-`cfg(any(test, feature = "test-support"))`, a feature that only the dev-dependencies of the adapters and the CLI turn
-on, so their check stays the check of 7a1, and no other caller can check a `uses` file
+`cfg(any(test, feature = "test-support"))`, a feature that only dev-dependencies turn on: the core crate's dev-dependency
+on itself, and those of the adapters and the CLI, so tests that pass it get a check that does not read the target, and no other caller can check a `uses` file
 without a resolver that reads its target. The stub's loader keeps passing none. A check that passes no resolver, or
 the empty resolver, builds no `used` map.
 
@@ -1942,9 +1942,9 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   and a shipped workflow, a name that matches no workflow, and `USES_TARGET_INVALID`. Where two places hold the name,
   the file that the resolver must not find does not check clean, so a loader that finds it gives `USES_TARGET_INVALID`
   and fails the case. The rules that check from a user or shipped file or from a working folder outside a project are
-  engine unit tests only, because a folder case checks `root.yml` as a project file; a planned Library row and a
-  skipped file (a link, a file over its size limit, a file that is not UTF-8, not a regular file or unreadable) are too,
-  because the stub's store holds neither. 7a3 also adds the spec's example pair as the project fixture
+  engine unit tests only, because a folder case checks `root.yml` as a project file; a planned Library row is too,
+  because a folder case's `library/` folder holds files and no planned row; and a skipped file (a link, a file over its
+  size limit, a file that is not UTF-8, not a regular file or unreadable) is too, because the stub's store holds none. 7a3 also adds the spec's example pair as the project fixture
   `cli/konductor-rs/tests/fixtures/reuse/.konductor/workflows/`, with `ship-feature.yml` and `review-code.yml` as the
   spec writes them: the fixture of every later demo and test that names `ship-feature` or `review-code`.
 - **Needs:** 7a2, 7a9.
@@ -2565,7 +2565,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
     the variants that 7a and 7b added.
   - **Resolver.** The resolver becomes a required argument, as the Resolver callers paragraph says. 7k adds the empty
     resolver and the `test-support` feature to the core crate, and turns the feature on in the dev-dependencies of the
-    adapters and the CLI.
+    core crate itself, the adapters and the CLI.
   - **Preview removed.** The `preview-slice-7` feature, the stub setting, the CI steps that use them and the
     `stage_fields` filters of `servedFields` and `contract_stage_fields` go. The `BUILD_SLICE` paragraph of
     `workflow-engine/README.md` is updated, and the `STUB_BUILD=7` paragraph and the `preview-slice-7` line leave
