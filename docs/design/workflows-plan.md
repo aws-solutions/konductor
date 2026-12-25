@@ -1693,9 +1693,10 @@ request a reviewer can read in one sitting. These may cross a layer: moving an e
 another layer refusing the behavior until its own step lands, the doc lines that describe the step's own behavior,
 the stub constants, the served entries (a check answer of the stub among them), the contract examples and the contract's key rows that a test compares with
 each other, with the contract version that holds them, the CI lines that build with the step's
-feature, and the mechanical lines of size rule 2.
+feature, the mechanical lines of size rule 2, and the corpus cases of the step's own rules.
 The release step, 7k, raises the build slice in the engine and the stub together (D13) and is the one step that
-touches more than one layer; its guides are 7k2, in the same release. A step that breaks the rule is split.
+touches more than one layer; its guides are 7k2, in the same release. A step that changes more than one layer outside
+these exceptions is split (size rule 6).
 
 **Size rules.** These rules size and split every step of this slice; the rest of the plan names them by number.
 
@@ -1715,10 +1716,11 @@ touches more than one layer; its guides are 7k2, in the same release. A step tha
 4. **Limits.** A step has at most 400 lines of code, and at most 1000 lines of code, tests and mechanical lines
    together.
 5. **Corpus steps.** The corpus cases of a rule go in the step of the rule, or in the first step after it that makes
-   them checkable. When they would put that step over a limit of rule 4, they go into a corpus step of their own after
-   that step, which holds the cases of the rules of one step only. A corpus step adds no behavior, has the layer of the step whose rules it tests, and a corpus step
+   them checkable. When the cases of a step's rules would put it over a limit of rule 4, all of them go into a corpus
+   step of their own after that step, except a case that a test of the step needs, such as the every-code test's case
+   for a code the step adds, which stays in the step. The corpus step comes after that step, which holds the cases of the rules of one step only. A corpus step adds no behavior, has the layer of the step whose rules it tests, and a corpus step
    over a limit is split by the rules whose cases it holds, each part a corpus step of its own. 7a9 and 7a11 are corpus steps.
-6. **Other splits.** A step that holds more than one rule group, or is over a limit of rule 4 that rule 5 does not
+6. **Other splits.** A step that holds more than one rule group, changes more than one layer, or is over a limit of rule 4 that rule 5 does not
    bring under it, is split into steps that each add part of its rules, with their own tests.
 7. **Estimates and findings.** Each estimate in the table is a guess written before the code exists. The step's own
    pull request measures its real size before its review, and a measured size that breaks rule 3 or 4 splits the step
@@ -1737,8 +1739,8 @@ in 7f; the workflow routes (in `workflow-engine/adapters/src/canvas/`: `api.rs` 
 reach. The corpus loaders of both the engine and the stub pass none for a one-file case and one over the case's place
 folders for a folder case, so a one-file case keeps the answer it was written with, with no `used` map. In 7k `check_text` takes a resolver
 from every Rust caller: a test that does not test the reach, and the engine's corpus loader for a one-file case, pass
-the empty resolver, which marks every target as not read rather than missing and sits behind a `test-support` cargo feature of
-the core crate that only dev-dependencies turn on, so their check stays the check of 7a1, and no other caller can check a `uses` file
+the empty resolver, which marks every target as not read rather than missing and sits behind `cfg(any(test, feature = "test-support"))`
+in the core crate, a feature that only tests turn on, so their check stays the check of 7a1, and no other caller can check a `uses` file
 without a resolver that reads its target. The stub's loader keeps passing none.
 
 The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reuse-slice-7):
