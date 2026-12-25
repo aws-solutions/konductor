@@ -97,7 +97,7 @@ Claude native files. Those exports are slice 14.
 | 7g7  | The `used` map in the check answer                                                 | Read the `used` map in `flow check --json ship-feature`                                                 | 7a8, 7g4                             |
 | 7h   | The real server's workflow routes                                                  | Read the `used` view of a `uses` stage from `flow view`                                                 | 7a6, 7d, 7g4, 7g7                    |
 | 7h2  | The real server reads child runs                                                   | Read a child run from `flow view`                                                                       | 7e9, 7f, 7g5, 7h                     |
-| 7h3  | The real server starts and resumes reuse runs                                      | Start a run of a workflow that uses another from `flow view`                                            | 7h2                                  |
+| 7h3  | The real server starts and resumes reuse runs                                      | Start a run of a workflow that uses another from `flow view`                                            | 7h2, 7g6                             |
 | 7h4  | The real server acts on child runs                                                 | Answer and stop a child run by its id from `flow view`                                                  | 7g6, 7h3                             |
 | 7i   | The page reads reuse documents                                                     | Read a `uses` stage and its `used` entry in a unit test of the page                                     | 7g2                                  |
 | 7i2  | The Workflow stage and its picker                                                  | Add a Workflow stage in the canvas                                                                      | 7g, 7h, 7i                           |
@@ -202,7 +202,7 @@ flowchart LR
     s7a8 & s7g4 --> s7g7["7g7"]
     s7a6 & s7d & s7g4 & s7g7 --> s7h["7h"]
     s7e9 & s7f & s7g5 & s7h --> s7h2["7h2"]
-    s7h2 --> s7h3["7h3"]
+    s7h2 & s7g6 --> s7h3["7h3"]
     s7g6 & s7h3 --> s7h4["7h4"]
     s7g2 --> s7i["7i"]
     s7g & s7h & s7i --> s7i2["7i2"]
@@ -301,7 +301,7 @@ flowchart LR
 | 7g7  | 7a8, 7g4                             | 7g7 builds the map from the reach of 7a8 and puts it in the check answer, with the stub of 7g4 to compare.                                                     |
 | 7h   | 7a6, 7d, 7g4, 7g7                    | The workflow routes serve the `used` view that 7g7 builds and lift 7a6's refusal, as 7g4's stub cases show, with the trust hash of 7d behind the `trusted` flag of `getWorkflow`.|
 | 7h2  | 7e9, 7f, 7g5, 7h                     | The server serves real child runs, which `flow run` starts from 7e9, and the runs that resume reads, with the stub cases of 7g5.                               |
-| 7h3  | 7h2                                  | Starting and resuming read the child runs that 7h2 serves.                                                                                                     |
+| 7h3  | 7h2, 7g6                             | Starting and resuming read the child runs that 7h2 serves, and run the stub cases of 7g6.                                                                      |
 | 7h4  | 7g6, 7h3                             | Actions by a child run's id need the server to read child runs and the stub cases of 7g6.                                                                      |
 | 7i   | 7g2                                  | The parser reads the documents that the contract of 7g2 defines.                                                                                               |
 | 7i2  | 7g, 7h, 7i                           | The Designer reads the `used` view that the server gives.                                                                                                      |
@@ -1687,8 +1687,8 @@ read, for the stub demos, Playwright and the screenshots. Tests, demos and CI jo
 build with the feature, and the release-binary test asserts the released slice (5, or 6 if slice 6 ships first) until 7k.
 
 **Step size.** Each step changes one layer: the engine (the core crate, the adapters crate outside `src/canvas/`, and
-the `flow` commands), the server (`workflow-engine/adapters/src/canvas/`), the stub and the contract, the canvas page, or the docs. It adds the behavior its title names, which is
-its one rule group (size rule 3), with the tests that name it. It is one pull
+the `flow` commands), the server (`workflow-engine/adapters/src/canvas/`), the stub and the contract, the canvas page, or the docs. It adds the behavior that its row of the rule-group table
+names, inside its one rule group (size rule 3), with the tests that name it. It is one pull
 request a reviewer can read in one sitting. These may cross a layer:
 
 - moving an existing test case that the step would break;
@@ -1803,8 +1803,8 @@ run, and which step lifts the refusal, on the real server and in the stub; the s
 refusal is 422 `not_available` with the message of 7a. `Stub reaches it` is the first step at which the stub can be
 asked the route for a `uses` run: it reads a `uses` file from 7b2 and holds child runs from 7g5. The stub serves a
 route before the real server, because its steps come first, and it refuses the route from the step that reaches it
-until the step that serves it, so at no step does the stub answer a `uses` run that the real server refuses and the
-stub cannot run.
+until the step that serves it, so the stub answers a route for a `uses` run only from the step at which it can run
+one.
 
 | Route                                | Server refuses | Server lifts | Stub reaches it | Stub refuses | Stub lifts |
 | ------------------------------------ | -------------- | ------------ | --------------- | ------------ | ---------- |
@@ -1901,7 +1901,7 @@ checked at that Outcome from its `Holds` step.
 | One `USES_` code for a stage              | `with: { x: y }` on a stage whose target the check does not read                                                                                                                                                                                                                                         | Reuse keys, the used workflow | 7a5  | unit only |       |         | clean, pins `INVALID_VALUE`                                                                                                               | a folder case's resolver reads every target                                                                                         |
 | A run has a worst case, with its children | a `uses` stage outside a body, in a body of 3 passes and as a tail, and a used workflow that has a loop, each counted with its child, at a total of exactly 100                                                                                                                                          | Reuse keys, the used workflow | 7a7  | folder    | 7a7   | 2       | clean, pins `LOOP_TOO_LONG`                                                                                                               |                                                                                                                                     |
 | A run has a worst case, with its children | the same at a total of 101                                                                                                                                                                                                                                                                               | Reuse keys, the used workflow | 7a7  | folder    | 7a7   | 2       | `LOOP_TOO_LONG` at the `uses` value                                                                                                       |                                                                                                                                     |
-| One `USES_` code for a stage              | a stage with a `USES_` code in a body of 3 passes, which takes the total to 101 only at 1 for each pass                                                                                                                                                                                                  | Reuse keys, the used workflow | 7a7  | folder    | 7a7   | 1       | `LOOP_TOO_LONG` at the `uses` value                                                                                                       |                                                                                                                                     |
+| One `USES_` code for a stage              | a stage with a `USES_` code in a body of 3 passes, which takes the total to 101 only at 1 for each pass                                                                                                                                                                                                  | Reuse keys, the used workflow | 7a7  | folder    | 7a7   | 1       | `USES_TARGET_INVALID` at the `uses` value, and `LOOP_TOO_LONG` at the `uses` value                                                        |                                                                                                                                     |
 | Loops                                     | a `uses` stage that reaches a `human_input` stage at depth 1 and at depth 3, in a body and as a tail                                                                                                                                                                                                     | Reuse keys, the used workflow | 7a8  | folder    | 7a8   | 4       | `INVALID_VALUE` at the `on_fail` value                                                                                                    |                                                                                                                                     |
 | Loops                                     | a `uses` stage in a body that reaches only a `human_review` stage                                                                                                                                                                                                                                        | Reuse keys, the used workflow | 7a8  | folder    | 7a8   | 1       | clean, pins `INVALID_VALUE`                                                                                                               |                                                                                                                                     |
 | Loops                                     | `on_exhausted: continue` on a `uses` stage that reaches a `human_review` stage at depth 1 and at depth 3                                                                                                                                                                                                 | Reuse keys, the used workflow | 7a8  | folder    | 7a8   | 4       | `INVALID_VALUE` at the `on_exhausted` value                                                                                               |                                                                                                                                     |
@@ -2070,7 +2070,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Needs:** 7a1.
 - **Tests:** its rows of [Corpus cases](#slice-7-reuse), on the resolver over place folders that the test builds in a temporary folder (the corpus cases
   come in 7a3), but the reads-nothing
-  row, a check in the core crate. Its two folder rows are checked here at the resolver, and at their Outcome by the
+  row, a check in the core crate. Its folder rows are checked here at the resolver, and at their Outcome by the
   corpus suite of 7a3.
 - **Demo:** a test resolves `review-code` from a project file and reads the place found.
 
@@ -2517,7 +2517,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   reach of 7a8 and present when the file has errors, in the check answer of the core, and with it in
   `flow check --json`, the stub's check answer and the `.json` files of the folder cases of `corpus-uses`, which both
   loaders compare; a one-file case has no map, as the Resolver callers section says. 7g7 adds about 15 lines of
-  `used` map to each of the 30 folder cases, about 450 test lines.
+  `used` map to each folder case of Corpus cases.
 - **Needs:** 7a8, 7g4.
 - **Tests:** unit, on the core:
   - the `used` map: each field for a used workflow with a gate at depth 3; `params` in the order of the used
@@ -2570,7 +2570,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** the callers of 7h3 in [Resolver callers](#slice-7-reuse), so the check of `startRun` and `resumeRun` and their trust state read the reach,
   the lifts and refusals of [Run guards](#slice-7-reuse) that name 7h3, and the 409 `cannot_resume` reason
   `child_run`.
-- **Needs:** 7h2.
+- **Needs:** 7h2, 7g6.
 - **Tests:** the shared stub suite against the real server, with the 7g6 skips that name 7h3 removed; a resume by a child run's id (409 `cannot_resume`), and an unknown id (404, not `child_run`); a used
   workflow broken between run and resume, where `resumeRun` answers 422 `invalid_workflow` with its diagnostic;
   `startRun` of a trusted project workflow whose used workflow was edited, which answers 409 `trust_required`, with
@@ -3015,8 +3015,9 @@ Each stub gives Adds, Needs and Demo. A full section is written when the slice i
 - **4, loops.** Specified in [Slice 4: Loops](#slice-4-loops).
 - **5, human gates.** Specified in [Slice 5: Human gates](#slice-5-human-gates).
 - **6, parallel stages.** Adds `stages[].parallel`. Needs 1g. Demo: you can run the review passes at the same time.
-  Its release step tests `parallel` on a `uses` stage (`INVALID_VALUE`, the row of slice 7's Corpus cases) and, while
-  the steps of slice 7 before 7k are open, drops 6 from the skip lists of `preview-slice-7` and `STUB_BUILD` 7.
+  If it ships after 7a, its release step tests `parallel` on a `uses` stage (`INVALID_VALUE`, the row of slice 7's
+  Corpus cases), and if it ships before, 7a tests it. If it ships while the steps of slice 7 before 7k are open, its
+  release step drops 6 from the skip lists of `preview-slice-7` and `STUB_BUILD` 7.
 - **7, reuse.** Specified in [Slice 7: Reuse](#slice-7-reuse).
 - **8, layers and patches.** Adds `renamed_from` and `required` and the patch layers. Needs 7k. Demo: you can change a
   shipped workflow without copying it.
