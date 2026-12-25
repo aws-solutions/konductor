@@ -131,7 +131,7 @@ In the components tray, drag **Human review** or **Human input** onto the drawin
 the end. To change the kind of a stage that is there, pick it and choose **Agent**, **Human review** or **Human input**
 in the side panel. The change asks first, and clears the keys that the new kind does not take. A gate has a box for the
 instruction the person reads, and a person mark on its card. A review has an optional note file. An input has a list of
-questions, each with a name and a file, up to 8. **Human input** is not offered for a stage that is in a loop or has one, because a
+questions, each with a name and a file, up to 8. **Human input** is turned off, with the reason, for a stage that is in a loop or has one, because a
 repeat would ask the same questions again. [Human gates](README.md#human-gates) says what each kind does.
 
 ---

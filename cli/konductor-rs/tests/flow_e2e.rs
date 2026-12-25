@@ -375,7 +375,7 @@ fn a_release_build_reads_the_gate_keys() {
     assert!(codes_of(&output).is_empty(), "{}", stdout(&output));
 }
 
-/// With no terminal to ask at, `flow run` refuses it as a usage error that
+/// A gate file checks clean, and with no terminal to ask at `flow run` refuses it as a usage error that
 /// names the first gate.
 #[cfg(unix)]
 #[test]

@@ -193,7 +193,10 @@ to cover, has an agent write about it, and asks you to approve the result:
       note: REVIEW-NOTES.md
     on_fail: write
     max_iterations: 3
+    on_exhausted: halt
 ```
+
+The stages above are the first and the last of the file.
 
 - A stage with `human_input` must declare `outputs`. Each answer is written to its file, and a later stage can read it.
   A `human_review` stage may declare one output, which holds your note.

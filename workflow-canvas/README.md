@@ -878,7 +878,8 @@ a review is rejected and the run repeats its draft and asks again on pass 2, an 
 file is read from the project, and a run is stopped while it waits. They run the workflow `e2e/real/gates.yml`, which
 the script copies to the temporary project and trusts, and they read the files of the gates from the folder that
 `WC_REAL_PROJECT` names. The script turns them on with `WC_REAL_GATES=1` only when `flow check gates` takes the file,
-which every build of this version does. Against the stub, or a binary of an older version, they are left out of the list, not failed.
+which every build of this version does. Against the stub, or a binary that does not read the gate keys, they are left out of the list, not failed.
+`WC_REQUIRE_GATES=1` makes a server that does not take the workflow an error instead: the script exits 1 and prints what `flow check gates` said. The real-server workflow sets it.
 The stand-in `kiro-cli` is the same one: the agent stages of `gates` wait two seconds and report success, and the gates
 wait for the page, which is what the cases check.
 
