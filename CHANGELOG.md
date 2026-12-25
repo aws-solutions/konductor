@@ -20,7 +20,6 @@ reference.
 ### Changed
 
 - Design docs specify workflow reuse (`uses`, `with`). This build does not run them.
-- The `preview-slice-7` cargo feature checks and shows `uses` stages and refuses to run them. Release builds leave it off.
 
 ## [2.2.1] - 2026-12-17
 
