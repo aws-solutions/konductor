@@ -1721,14 +1721,9 @@ these exceptions is split (size rule 6).
 
    | Group                         | Bullets of Reuse keys                                                                |
    | ----------------------------- | ------------------------------------------------------------------------------------ |
-   | Reuse keys, one file          | Stage kind; Keys a `uses` stage takes; `with`, with the name pattern of its Key rule  |
-   |                               | but not its declared-param part; the loop keys and a `uses` stage in a body (Loops); |
-   |                               | the count of a stage whose target is not read or not valid                           |
-   | Reuse keys, reach             | Where a name resolves; Which file a name finds; A used workflow checks clean; One    |
-   |                               | `USES_` code for a stage, its order only; Cycles and depth                           |
-   | Reuse keys, the used workflow | the declared-param part of the Key rule of `with` (a param of the used workflow, not |
-   |                               | `goal`); The child's params; A run has a worst case; the reach of gates (Loops); the |
-   |                               | rules not checked beside a `USES_` code                                              |
+   | Reuse keys, one file          | Stage kind; Keys a `uses` stage takes; `with`, with the name pattern of its Key rule but not its declared-param part; the loop keys and a `uses` stage in a body (Loops); the count of a stage whose target is not read or not valid |
+   | Reuse keys, reach             | Where a name resolves; Which file a name finds; A used workflow checks clean; One `USES_` code for a stage, its order only; Cycles and depth |
+   | Reuse keys, the used workflow | the declared-param part of the Key rule of `with` (a param of the used workflow, not `goal`); The child's params; A run has a worst case; the reach of gates (Loops); the rules not checked beside a `USES_` code |
 
    A step holds more than one rule group when it adds a rule that belongs to a group other than its own; a later step's
    test of an earlier rule does not count. A row whose group names no Reuse subsection (7b, 7k and 7k2) holds only what
