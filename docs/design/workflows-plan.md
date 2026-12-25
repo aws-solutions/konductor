@@ -2039,7 +2039,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   spec's [Keys a `uses` stage takes](workflows-spec.md#reuse-keys) bullet says, in `workflow-engine/core/src/trust.rs`,
   `cli/konductor-rs/src/cli/flow.rs` and `cli/konductor-rs/src/cli/flow/trust_ask.rs`; 7d2 adds the summary and
   question lines of the used workflows, not the line of a `uses` stage. It is split from 7a by size rule 7: 7a with
-  the trust checks measured 1019 changed lines, over a limit of rule 4.
+  the trust checks measured 1019 changed lines, more than size rule 4 allows.
 - **Needs:** 7a.
 - **Tests:** unit: the ambiguity check and the trust summary of a file with a `uses` stage, which flag and list no
   agent for it, also through `flow trust`; the trust question of a `uses` stage, which names its `uses` value in place
