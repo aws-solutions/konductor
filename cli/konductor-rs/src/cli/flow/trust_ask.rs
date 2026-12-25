@@ -249,11 +249,9 @@ pub(super) fn page_block(
     let unfilled = unfilled_prompts(&prepared.workflow);
     for (position, stage) in prepared.workflow.stages.iter().enumerate() {
         text.push('\n');
-        // A `uses` stage names the workflow it runs, as written, and has no text of its own.
-        let kind = match (&stage.gate, &stage.uses) {
-            (Some(gate), _) => gate.kind.key().to_string(),
-            (None, Some(uses)) => format!("uses '{uses}'"),
-            (None, None) => format!("agent '{}'", stage.agent),
+        let kind = match &stage.gate {
+            Some(gate) => gate.kind.key().to_string(),
+            None => format!("agent '{}'", stage.agent),
         };
         text.push_str(&quoted(&escape_text(&format!(
             "--- stage '{}' ({kind}) ---",
@@ -264,10 +262,9 @@ pub(super) fn page_block(
             text.push_str(&quoted(&escape_text(&format!("Outcome: {outcome}"))));
             text.push('\n');
         }
-        let prompt = match (&stage.gate, &stage.uses) {
-            (Some(gate), _) => gate.instruction.as_str(),
-            (None, Some(_)) => "",
-            (None, None) => unfilled.get(position).map_or("", String::as_str),
+        let prompt = match &stage.gate {
+            Some(gate) => gate.instruction.as_str(),
+            None => unfilled.get(position).map_or("", String::as_str),
         };
         text.push_str(&quoted(&escape_text(prompt)));
         text.push('\n');
@@ -1553,23 +1550,6 @@ mod tests {
             "{block}"
         );
         assert!(block.contains("| Read <the> plan."), "{block}");
-        assert!(!block.contains("agent ''"), "{block}");
-        assert!(!block.contains("Do the part of this work"), "{block}");
-    }
-
-    #[cfg(feature = "preview-slice-7")]
-    #[test]
-    fn a_uses_stage_is_shown_with_its_target_and_no_runner_prompt() {
-        let text = TWO_STAGES.replace(
-            "    agent: k-quality-assurance\n    prompt_file: review.md\n",
-            "    uses: library/review-code\n",
-        );
-        let prepared = prepared_with(&[], &text);
-        let block = page_block("plan", None, "Workflow: plan\n", &prepared).unwrap();
-        assert!(
-            block.contains("| --- stage 'review' (uses 'library/review-code') ---"),
-            "{block}"
-        );
         assert!(!block.contains("agent ''"), "{block}");
         assert!(!block.contains("Do the part of this work"), "{block}");
     }
