@@ -1705,8 +1705,9 @@ corpus case. Any other kind of line in another layer splits the step (size rule 
   feature, the doc lines of the step's behavior, and the contract rows, examples and version of the step's keys and
   codes.
 - **Serve:** answers with the step's own entry, and a condition that only chooses whether to serve it (a build check
-  or a presence check) is serving, not a branch. For example, a served entry and the test filters in front of it, and
-  the stub constants and setting a test compares.
+  or a presence check) is serving, not a branch, and so is the lift of a Run guards refusal whose route then answers
+  with that entry. For example, a served entry and the test filters in front of it, the stub constants and setting a
+  test compares, and 7g7's lift of the stub's refusal on `checkWorkflow` and `saveWorkflow`.
 - **Skip:** leaves out a case of the step's own behavior that another layer serves only from its own step. For example, the
   real-server skip entries for the step's own stub cases.
 - **Test:** tests the step's own behavior in another layer's tests. For example, a moved test case that the step
@@ -2237,7 +2238,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   case as the Resolver callers section says. At `STUB_BUILD` 7 the stub has the refusals
   of [Run guards](#slice-7-reuse) that name 7b2, on a `uses` file that checks clean.
   Its size is the stub ports of the kind, keys, `with` and loop rules of 7a and 7a1 in `validator.ts` and `model.ts`,
-  those refusals and the workflow-route refusal, their validator test cases, and the corpus test's reader and skip lines.
+  those refusals, their validator test cases, and the corpus test's reader and skip lines.
 - **Needs:** 7b, 7a1, 7a6.
 - **Tests:** the test files that Adds names (`validator.test.ts`); the stub validator suite and the shared conformance files against both loaders for the rules of 7a and
   7a1, the stub corpus test with the cases that the Stub corpus table runs at 7b2, and the refusals of
@@ -2554,7 +2555,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Tests:** the stub suite, with one case for each: the lifts of [Run guards](#slice-7-reuse) that name 7g4, each place
   rule of `checkWorkflow` on the stub's `check` function (the route test is 7g7's, since Run guards refuses the route
   until then), `scope` on a project root, a
-  user root and a root with no file, a `used` view with each field, its `params` in the order of the used workflow's file, and the views of `uses: a/b` and of a
+  user root and a root with no file, a `used` view with each field, its `params` in the order of the used workflow's file, and the entries of `uses: a/b` and of a
   stage with a `USES_` code, as the [`used` map](workflows-spec.md#reuse-canvas) gives them. The cases for the real server are skipped against it, each skip naming 7h.
 - **Demo:** `curl` on the stub answers a workflow document with a `uses` stage, its `used` map and its `scope`.
 
@@ -2626,7 +2627,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Tests:** the test files that Adds names (`harness.ts`, `openapi.test.ts`, `real-server-skips.ts`, `validate.test.ts`, `workflow.rs` and `workflow.test.ts`); the lifts of
   [Run guards](#slice-7-reuse) that name 7h; the `uses` entry of `stage_fields` served by the stub and the real server and equal to the contract
   example at build 7, and absent at the released build (5, or 6 if slice 6 ships first); the workflow-route cases of
-  7g4 against the real server, with their skips removed; the `used` views of `uses: a/b` and of a stage
+  7g4 against the real server, with their skips removed; the `used` entries of `uses: a/b` and of a stage
   with `USES_TARGET_INVALID`, as the [`used` map](workflows-spec.md#reuse-canvas) gives them, and one with each field for a used workflow that holds a gate at depth 3 (`asks_input` and `asks_review` true,
   `params` without `goal`); `scope` on a project root, a user root and a root with no file; `checkWorkflow` of an unsaved text, where a
   user-place root reaches user and shipped workflows and not a project one, a root with no file, checked as a project
