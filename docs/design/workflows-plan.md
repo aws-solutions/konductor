@@ -59,10 +59,10 @@ Claude native files. Those exports are slice 14.
 | 5n   | The slice 5 release                                                                | Pause for approval or an answer                                                                         | 5g, 5m                                   |
 | 6    | Parallel stages                                                                    | Run review passes at the same time                                                                      | 1g                                   |
 | 7a   | The `uses` stage kind and the `flow run` refusal                                   | Run `flow check` on a file with a `uses` stage, and read the `flow run` refusal                         | 5n                                   |
-| 7a1  | The `with` values and the loop rules                                               | Run `flow check` on a file with a broken `with` value                                                   | 7a                                   |
+| 7a9  | The corpus of the stage kind                                                       | Compare the engine with a corpus case of an ambiguous stage kind                                        | 7a                                   |
+| 7a1  | The `with` values and the loop rules                                               | Run `flow check` on a file with a broken `with` value                                                   | 7a9                                  |
 | 7a2  | The resolver                                                                       | Resolve `review-code` from a project file in a test and read the place found                            | 7a1                                  |
-| 7a9  | The corpus of the one-file rules                                                   | Compare the engine with a corpus case of a broken `with` value                                          | 7a1                                  |
-| 7a3  | Missing and broken targets                                                         | Run `flow check` on a file whose `uses` names a missing workflow                                        | 7a2, 7a9                             |
+| 7a3  | Missing and broken targets                                                         | Run `flow check` on a file whose `uses` names a missing workflow                                        | 7a2                                  |
 | 7a10 | The corpus of where a name resolves                                                | Compare the engine with a corpus case that finds a user file                                            | 7a3                                  |
 | 7a4  | Cycles and depth                                                                   | Run `flow check` on a file that uses itself                                                             | 7a3                                  |
 | 7a5  | The used workflow's `with` keys and params                                         | Run `flow check` on a file whose `with` names a key the child has no param for                          | 7a4                                  |
@@ -163,10 +163,10 @@ flowchart LR
     s5g & s5m --> s5n["5n"]
     s1g --> s6["6"]
     s5n --> s7a["7a"]
-    s7a --> s7a1["7a1"]
+    s7a --> s7a9["7a9"]
+    s7a9 --> s7a1["7a1"]
     s7a1 --> s7a2["7a2"]
-    s7a1 --> s7a9["7a9"]
-    s7a2 & s7a9 --> s7a3["7a3"]
+    s7a2 --> s7a3["7a3"]
     s7a3 --> s7a10["7a10"]
     s7a3 --> s7a4["7a4"]
     s7a4 --> s7a5["7a5"]
@@ -261,10 +261,10 @@ flowchart LR
 | 5m   | 5h, 5j, 5k2, 5l3                     | It runs the whole slice through the real server.                                                                               |
 | 5n   | 5g, 5m                               | The constant moves once, when the engine, the terminal and the canvas all honor the keys (D13).                                                            |
 | 7a   | 5n                                   | The stage kind and the `flow run` refusal come first, as a gate's did in 5a.                                                                                   |
-| 7a1  | 7a                                   | The `with` values and the loop rules read the `uses` stage that 7a reads.                                                                                      |
+| 7a9  | 7a                                   | The corpus starts with the cases of the stage kind, which would put 7a over the limits (size rule 5).                                                          |
+| 7a1  | 7a9                                  | The `with` values and the loop rules read the `uses` stage that 7a reads, and their cases join the corpus of 7a9.                                              |
 | 7a2  | 7a1                                  | Cross-file reading is a step of its own, after the rules of one file.                                                                                          |
-| 7a9  | 7a1                                  | The corpus starts with the rules of one file, which need no resolver.                                                                                          |
-| 7a3  | 7a2, 7a9                             | The target codes read what the resolver of 7a2 finds, and their cases join the corpus of 7a9.                                                                  |
+| 7a3  | 7a2                                  | The target codes read what the resolver of 7a2 finds.                                                                                                          |
 | 7a10 | 7a3                                  | The resolution cases of 7a2 need the folder cases and the `USES_TARGET_MISSING` of 7a3.                                                                        |
 | 7a4  | 7a3                                  | Cycles and depth walk the workflows that 7a2 finds.                                                                                                            |
 | 7a5  | 7a4                                  | The `with` keys and the child params read the used workflow that 7a2 finds.                                                                                    |
@@ -272,7 +272,7 @@ flowchart LR
 | 7a7  | 7a5                                  | The worst case counts the used workflows whose params 7a5 reads.                                                                                               |
 | 7a8  | 7a7                                  | The reach of gates reads the same used workflows as the worst case.                                                                                            |
 | 7b   | 7a8                                  | The contract rows describe what the engine checks, through 7a8.                                                                                                |
-| 7b2  | 7b, 7a10                             | The stub checks one file and its reach, under the stub build and the codes that 7b adds, against the corpus cases that 7a9, 7a3, 7a10 and 7a4 hold. |
+| 7b2  | 7b, 7a10                             | The stub checks one file and its reach, under the stub build and the codes that 7b adds, against the corpus cases that 7a9, 7a1, 7a3, 7a10 and 7a4 hold.|
 | 7b3  | 7b2                                  | The stub reads the params and the worst case of the used workflow that 7b2 finds.                                                                              |
 | 7c   | 7a                                   | The state fields read the stage kind that 7a adds.                                                                                                             |
 | 7c2  | 7c                                   | The lock and the folders read the `parent` that 7c adds.                                                                                                       |
@@ -1685,41 +1685,48 @@ build with the feature, and the release-binary test asserts the released slice (
 
 **Step size.** Each step changes one layer: the engine (the core crate, the adapters crate outside `src/canvas/`, and
 the `flow` commands), the server (`workflow-engine/adapters/src/canvas/`), the stub and the contract, the canvas page, or the docs. It adds one behavior, which its title names and which
-is one rule group of the spec, with the tests that name it, and it is one pull request a reviewer can read in one
+is one rule group of the spec (size rule 3), with the tests that name it, a corpus step of size rule 5 aside, and it is one pull request a reviewer can read in one
 sitting. Six things may cross a layer: moving an existing test case that the step would break, a guard that keeps
 another layer refusing the behavior until its own step lands, the doc lines that describe the step's own behavior,
 the stub constants, the served entries (a check answer of the stub among them), the contract examples and the contract's key rows that a test compares with
 each other, with the contract version that holds them, the CI lines that build with the step's
-feature, and the mechanical lines that a changed signature forces.
+feature, and the mechanical lines of size rule 2.
 The release step, 7k, raises the build slice in the engine and the stub together (D13) and is the one step that
 touches more than one layer; its guides are 7k2, in the same release. A step that breaks the rule is split.
 
-The table below gives each step's estimated size in changed lines, added plus removed. Its columns are the files
-touched; lines of code, which are the lines of every file that is not a test file, with CI, Cargo, CHANGELOG and doc
-lines counted here; lines of tests, which are the lines of test files (under `tests/`, `*.test.ts` and `*.test.tsx`,
-`test-support/` and `e2e/`), of a test module inside a source file, and of fixtures, golden files and corpus cases; and
-mechanical lines, which are one-line additions or changes that a change forces elsewhere, such as a field set to its
-default in each struct literal that builds it or an argument passed at each call of a function. A mechanical line is
-counted in that column only, and once, as the line it adds or changes. A step over 400 changed lines of code, or one
-that holds more than one rule group, is split; test and mechanical lines do not count toward that limit. A step whose
-changed lines of code, tests and mechanical lines come to over 1000 together keeps the corpus cases of its own rules and
-moves the corpus cases of earlier steps' rules into steps of their own, one for each rule group, which add no behavior
-and need the step that makes those cases checkable, as 7a9 and 7a10 do; any other step over 1000 lines, or one still
-over 1000 after its earlier cases move, is split into steps that each add part of its rules, with their own tests. A
-step's rule group is the text before the colon in its row of the table below; a stub step that holds the rules of
-named engine steps holds the rule groups of those steps as one. A size finding on a step under the 400 and 1000 limits that holds one rule group is answered by its measured size
-once its pull request is open, and by its estimate before.
+**Size rules.** These rules size and split every step of this slice; the rest of the plan names them by number.
+
+1. **Lines.** A size counts changed lines, added plus removed, except that a mechanical line counts as 1.
+2. **Columns.** The table below gives, for each step, the files touched and three counts of lines. Code is every
+   changed line that is not a test line or a mechanical line, CI, Cargo, CHANGELOG and doc lines included. Tests are the
+   lines of test files (under `tests/`, `*.test.ts` and `*.test.tsx`, `test-support/` and `e2e/`), of a test module in
+   a source file, and of fixtures, golden files and corpus cases. Mechanical lines are one-line additions or changes
+   that a changed type or signature forces in code the step does not otherwise change, such as a field set to its
+   default in each struct literal or an argument passed at each call of a function.
+3. **Rule group.** A step's rule group is the text before the colon in its row of the table, or the whole cell when it
+   has no colon. A stub step that holds the rules of named engine steps holds their rule groups as one. A step holds
+   one rule group.
+4. **Limits.** A step has at most 400 lines of code, and at most 1000 lines of code, tests and mechanical lines
+   together.
+5. **Corpus steps.** The corpus cases of a rule go in the step of the rule, or in the first step after it that makes
+   them checkable. When they would put that step over a limit of rule 4, they go into a corpus step of their own, one
+   for each rule group, after that step. A corpus step adds no behavior, and a corpus step over a limit is split by the
+   steps whose rules it holds. 7a9 and 7a10 are corpus steps.
+6. **Other splits.** A step over a limit of rule 4 that rule 5 does not bring under it is split into steps that each
+   add part of its rules, with their own tests.
+7. **Findings.** A size finding on a step that meets rules 3 and 4 is answered by its size: measured once its pull
+   request is open, and estimated before. A measured size that breaks rule 3 or 4 splits the step by rules 5 and 6.
 
 The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reuse-slice-7):
 
 | Step | Layer          | Rule group                                                                                    | Size: files / code / tests / mechanical |
 | ---- | -------------- | --------------------------------------------------------------------------------------------- | -------------------------- |
 | 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal | 45 / 245 / 325 / 24        |
-| 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 34 / 150 / 240 / 25        |
+| 7a9  | engine         | Reuse keys, one file: the corpus cases of 7a                                                  | 24 / 0 / 450 / 0           |
+| 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 62 / 150 / 770 / 25        |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 35 / 160 / 180 / 69        |
-| 7a9  | engine         | Reuse keys, one file: the corpus cases of 7a and 7a1                                          | 58 / 1 / 900 / 0           |
 | 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 25 / 90 / 620 / 0          |
-| 7a10 | engine         | Reuse keys, reach: the corpus cases of where a name resolves                                  | 52 / 1 / 540 / 0           |
+| 7a10 | engine         | Reuse keys, reach: the corpus cases of where a name resolves                                  | 25 / 0 / 350 / 0           |
 | 7a4  | engine         | Reuse keys, reach: cycles and depth                                                           | 23 / 80 / 460 / 0          |
 | 7a5  | engine         | Reuse keys, the used workflow: the `with` keys and the child params                              | 35 / 60 / 610 / 0          |
 | 7a6  | server         | Reuse keys, one file: the real server's refusals of a `uses` file                                | 4 / 70 / 90 / 0            |
@@ -1819,6 +1826,16 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Demo:** in a build with `preview-slice-7`, `flow check` says ok on a file with a `uses` stage whose target it does
   not read, and `flow run` of it prints the refusal.
 
+### 7a9: The corpus of the stage kind
+
+- **Adds:** the corpus `workflow-canvas/api/corpus-uses/`, where a case is one `.yml` and one `.json`, with a case for
+  each rule of 7a that a diagnostic or the view shows; `workflow-engine/adapters/tests/corpus.rs` reads
+  `corpus-uses/` too, and its every-code test reads its `.json` files. The engine loader checks a one-file case with no
+  resolver, and 7b2 gives the stub loader the same rule, so later steps leave its results as 7a9 writes them.
+- **Needs:** 7a.
+- **Tests:** the corpus suite, with a case for each rule of 7a that a diagnostic or the view shows.
+- **Demo:** the corpus suite passes with the case of an ambiguous stage kind.
+
 ### 7a1: The `with` values and the loop rules
 
 - **Adds:** the keys `stages[].with` and `stages[].with.<name>` in the key table and in `keys::find` (tag 7, a sub-key
@@ -1834,7 +1851,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `workflow-canvas/stub-api/core/keys.ts` and `keys.test.ts`: constants a test compares. It sets `info.version` and
   writes the version paragraph. Row 7 of the Reserved keys
   table in `docs/design/workflows-spec.md` gets the two keys.
-- **Needs:** 7a.
+  7a1 adds a `corpus-uses` case for each rule of 7a1 that a diagnostic or the view shows.
+- **Needs:** 7a9.
 - **Tests:** the one-slice-per-key test with the `with` and `with.<name>` rows, the drift test, `keys.test.ts`,
   `npm run api:lint` and the `openapi.test.ts` cases for the version paragraph and `info.version`; and unit, one for each rule, each with
   its position:
@@ -1880,16 +1898,6 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
     shipped workflow of that name (nothing found).
 - **Demo:** a test resolves `review-code` from a project file and reads the place found.
 
-### 7a9: The corpus of the one-file rules
-
-- **Adds:** the corpus `workflow-canvas/api/corpus-uses/`, where a case is one `.yml` and one `.json`, with a case for
-  each rule of 7a and 7a1; `workflow-engine/adapters/tests/corpus.rs` reads `corpus-uses/` too, and its every-code test
-  counts the folder. Both loaders check a one-file case with no resolver, so 7a3 and 7b2 leave its results as 7a9
-  writes them.
-- **Needs:** 7a1.
-- **Tests:** the corpus suite, with a case for each rule of 7a and 7a1, each with its diagnostics and positions.
-- **Demo:** the corpus suite passes with the case of a broken `with` value.
-
 ### 7a3: Missing and broken targets
 
 - **Adds:** the codes `USES_TARGET_MISSING` and `USES_TARGET_INVALID` through the resolver of 7a2, which
@@ -1903,7 +1911,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   project fixture `cli/konductor-rs/tests/fixtures/reuse/.konductor/workflows/`, with `ship-feature.yml` and
   `review-code.yml` as the spec writes them: the fixture of every later demo and test that names `ship-feature` or
   `review-code`.
-- **Needs:** 7a2, 7a9.
+- **Needs:** 7a2.
 - **Tests:** unit, one for each rule and code of the spec, each with its position:
   - a workflow reached twice is read and checked once;
   - the resolution cases of 7a2 through `flow check`, each one that finds nothing giving `USES_TARGET_MISSING`, and the
@@ -1919,7 +1927,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   places hold the name, the file that must not be found does not check clean, so a case that finds it gives
   `USES_TARGET_INVALID`.
 - **Needs:** 7a3.
-- **Tests:** the corpus suite, with a folder case for each rule of 7a2, each clean when the file it must find is found,
+- **Tests:** the corpus suite, with a folder case for each rule of 7a2 that Adds names, each clean when the file it must find is found,
   with `USES_TARGET_INVALID` when it finds the file that must not be found, or with `USES_TARGET_MISSING` when none is.
 - **Demo:** the corpus suite passes with the folder case that finds a user file in front of a shipped one that does not
   check clean.
