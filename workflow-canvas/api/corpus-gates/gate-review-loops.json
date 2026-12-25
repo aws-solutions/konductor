@@ -1,0 +1,51 @@
+{
+  "diagnostics": [],
+  "errors": 0,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 3
+    },
+    "valid": true
+  },
+  "view": {
+    "format": "konductor/1",
+    "intent": {
+      "outcome": "A gate case."
+    },
+    "name": "gate-review-loops",
+    "stages": [
+      {
+        "human_review": "Look.",
+        "kind": "human_review",
+        "name": "solo",
+        "on_fail": "solo",
+        "range": {
+          "end_line": 8,
+          "line": 6
+        }
+      },
+      {
+        "human_review": "Look.",
+        "kind": "human_review",
+        "name": "first",
+        "range": {
+          "end_line": 10,
+          "line": 9
+        }
+      },
+      {
+        "human_review": "Look again.",
+        "kind": "human_review",
+        "name": "second",
+        "on_fail": "first",
+        "range": {
+          "end_line": 13,
+          "line": 11
+        }
+      }
+    ],
+    "version": "0.1.0"
+  },
+  "warnings": 0
+}

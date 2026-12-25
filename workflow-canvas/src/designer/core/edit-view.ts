@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { withInstruction } from '../../api/types';
 import type { EditableDocument, EditState } from './edit-state';
 import { gateKindOf, isGate, type GateKind } from '../../api/types';
 import {
@@ -423,7 +424,9 @@ function writtenDraft(state: EditState): Written {
       const keys = {
         name,
         agent,
-        ...(kind === undefined ? {} : { kind, [kind]: instruction ?? '' }),
+        ...(kind === undefined
+          ? {}
+          : { kind, ...withInstruction(kind, instruction) }),
       };
       // A stage of the file asks for a prompt only when it was typed over; a new
       // stage asks for its own, which may take the item of a deleted one.
@@ -507,6 +510,9 @@ export function dataLinkStructureBlocker(
   const source = state.draft.stages.find(({ id }) => id === sourceId);
   const target = state.draft.stages.find(({ id }) => id === targetId);
   if (!source || !target) return 'The output link does not fit these stages.';
+  if (target.kind !== undefined) {
+    return 'A gate has no prompt, so it cannot take a data link.';
+  }
   const sourceNameError = linkSourceNameError(state.draft, sourceId);
   if (sourceNameError) return sourceNameError;
   const prompt = promptFieldOf(state, target);

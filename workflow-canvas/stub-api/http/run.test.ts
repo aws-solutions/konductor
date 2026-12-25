@@ -545,19 +545,24 @@ describe('a run that ends with a blocked stage', () => {
   });
 });
 
-describe.each(STAGE_REASONS)('a run blocked for %s', (reason) => {
-  const stub = useStub({ behavior: { blocks: { stage: 0, reason } } });
+// `LOOP_EXHAUSTED` comes only from a loop that runs out of passes, which no
+// one fake reply gives: the loop cases in `loops.test.ts` cover it.
+describe.each(STAGE_REASONS.filter((r) => r !== 'LOOP_EXHAUSTED'))(
+  'a run blocked for %s',
+  (reason) => {
+    const stub = useStub({ behavior: { blocks: { stage: 0, reason } } });
 
-  it('shows the reason, and the answer matches the contract', async () => {
-    const runId = await start(stub());
-    stub().clock.advance(DEFAULT_STAGE_MS);
-    const reply = await stub().client.get(`/api/runs/${runId}`);
-    expectContract(reply, 'GET', RUNS);
-    expect(reply.body).toMatchObject({
-      run: { stages: { draft: { status: 'blocked', reason } } },
+    it('shows the reason, and the answer matches the contract', async () => {
+      const runId = await start(stub());
+      stub().clock.advance(DEFAULT_STAGE_MS);
+      const reply = await stub().client.get(`/api/runs/${runId}`);
+      expectContract(reply, 'GET', RUNS);
+      expect(reply.body).toMatchObject({
+        run: { stages: { draft: { status: 'blocked', reason } } },
+      });
     });
-  });
-});
+  },
+);
 
 describe('POST /api/run after a save', () => {
   const stub = useStub();

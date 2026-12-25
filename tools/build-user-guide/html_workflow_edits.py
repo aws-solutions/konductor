@@ -20,7 +20,7 @@ import json
 # main commit once it merges.
 _SHOTS = (
     "https://raw.githubusercontent.com/aws-solutions/konductor/"
-    "e4f277a14cd1073542273a2af02ab765f0e99e4d/workflow-canvas/e2e/screenshots/"
+    "fba8584b5029dd7b20750bb846abf91cfa2290e6/workflow-canvas/e2e/screenshots/"
 )
 
 
@@ -51,7 +51,7 @@ _WORKFLOWS = _page(
         _sec("wf-words", "The words", "The words", h1="WORD", h2="WHAT IT IS", rows=[
             {"k": "Recipe", "v": "A YAML file that lists stages. The command line and the file paths call it a workflow."},
             {"k": "Stage", "v": "One step of a recipe. Each stage hands its prompt to one Konductor agent, in a fresh session."},
-            {"k": "Run", "v": "One start of a recipe, from its first stage to its end. Stages run one after the other. A blocked stage halts the run, unless a loop sends the run back."},
+            {"k": "Run", "v": "One start of a recipe, from its first stage, or the stage a resume starts at, to its end. Stages run one after the other. A blocked stage halts the run, unless a loop sends the run back."},
             {"k": "Goal and params", "v": "What you give a run when you start it. The goal says what the run should achieve. Params are the other values the recipe asks for."},
             {"k": "Trust", "v": "Your approval of a recipe before it runs. Konductor asks again when the recipe text changes."},
             {"k": "Library", "v": "The recipes that ship inside konductor. You name one as library/<name>."},
@@ -455,7 +455,7 @@ WORKFLOW_EDITS = [
      '        { k: "RFC 2119", v:'),
     ("glossary: Run",
      '        { k: "Runtime", v: "The program that executes',
-     '        { k: "Run", v: "One start of a recipe, from its first stage to its end. Its state is kept in .konductor/runs/<run-id>/." },\n'
+     '        { k: "Run", v: "One start of a recipe, from its first stage, or the stage a resume starts at, to its end. Its state is kept in .konductor/runs/<run-id>/." },\n'
      '        { k: "Runtime", v: "The program that executes'),
     ("glossary: Stage",
      '        { k: "STRIDE", v:',
