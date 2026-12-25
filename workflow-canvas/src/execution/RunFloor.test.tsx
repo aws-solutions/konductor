@@ -677,6 +677,52 @@ describe('RunFloor', () => {
     );
   });
 
+  it('asks for no answer in its notice when a run read gives a gate as unknown after a note was typed, with another stage open', () => {
+    const waiting = applyRunEvents(startFollowing(['draft', 'review']), [
+      { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
+      {
+        seq: 2,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: '2026-10-24T05:12:05Z',
+      },
+    ]);
+    const asKind = (kind: string) => ({
+      ...waiting,
+      stages: waiting.stages.map((stage) =>
+        stage.name === 'review'
+          ? {
+              ...stage,
+              kind,
+              answerOpen: kind !== 'unknown',
+              ...(kind === 'unknown'
+                ? {}
+                : { instruction: 'Look.', notePath: 'NOTE.md' }),
+            }
+          : stage,
+      ),
+    });
+    const gate = {
+      answer: vi.fn(() => Promise.resolve()),
+      readRunState: vi.fn(() => new Promise<never>(() => undefined)),
+      scheduler: { wait: () => new Promise<void>(() => undefined) },
+    };
+    const { rerender } = render(floor(asKind('human_review'), { gate }));
+    fireEvent.change(screen.getByLabelText('Note'), {
+      target: { value: 'Kept.' },
+    });
+    fireEvent.click(card('draft'));
+    expect(screen.queryByTestId('run-gate-form')).toBeNull();
+
+    rerender(floor(asKind('unknown'), { gate }));
+
+    expect(screen.getByTestId('attention-notice').textContent).toContain(
+      'this page has no form for it',
+    );
+  });
+
   it('leaves the past runs to the Runs place', () => {
     renderFloor(RUNNING);
 

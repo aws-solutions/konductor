@@ -23,6 +23,10 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 cd "$here"
 npm run build >/dev/null
 make_project
+# The gate cases are left out when the server does not take the gates workflow, unless WC_REQUIRE_GATES=1 says the job
+# expects them (see `require_gates` in real-server.sh). It is decided before the server starts, so a job that fails here
+# does not spend the launch code.
+require_gates || exit 1
 start_server
 
 # A case that the real server cannot run is left out here, one whole title per entry, checked against the sources
@@ -39,9 +43,6 @@ for title in ${skips[@]+"${skips[@]}"}; do
     exit 1
   fi
 done
-# The gate cases are left out when the server does not take the gates workflow, unless WC_REQUIRE_GATES=1 says the job
-# expects them (see `require_gates` in real-server.sh).
-require_gates || exit 1
 # WC_REAL_GATES is 1 when the server reads the gate keys, and WC_REAL_PROJECT is the folder the cases read the files of the gates from.
 WC_REAL_GATES="$gates_ready" WC_REAL_PROJECT="$work/project" \
   WC_API_TARGET="$origin" WC_LAUNCH_CODE="$code" WC_SCRATCH_PROJECT=1 WC_E2E_SKIP="$(printf '%s\n' ${skips[@]+"${skips[@]}"})" \
