@@ -1795,10 +1795,10 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
 | `checkText`             | `workflow-canvas/stub-api/core/workflow-api.ts`   | check, save, create                                           | 7g4             |
 | `invalidReady`          | `workflow-canvas/stub-api/core/library.ts`        | the Library ready probe                                       | none            |
 
-- Until 7k the shipped-store probes pass none. From 7k they pass the resolver of 7a2 from the shipped place, which
+- Until 7k the engine's shipped-store probes pass none. From 7k they pass the resolver of 7a2 from the shipped place, which
   finds nothing to read, because no shipped text holds a `uses` stage in slice 7.
 - Each caller that passes one resolves from the place of the text it checks, in the engine and the stub: the shipped place for the
-  Library get route, a Library run of `startRun` and the shipped-store probes, the destination for Library copy and
+  Library get route, a Library run of `startRun` and the engine's shipped-store probes, the destination for Library copy and
   `createWorkflow` (the stub's Library copy checks the copy again at its destination, from 7g4), and the root's place (the place rule of `checkWorkflow`) for the rest. `startRun` and `resumeRun` go through the stub's
   `check`, so 7g4 wires them; their refusals are in Run guards.
 - A test passes one when it tests the reach. Until 7k, the corpus loaders of both the engine and the stub pass none
@@ -1941,7 +1941,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | Step | Layer          | Rule group                                                                                    | Size: files / code / tests / mechanical |
 | ---- | -------------- | --------------------------------------------------------------------------------------------- | -------------------------- |
 | 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal                                                                      | 55 / 200 / 600 / 24        |
-| 7a12 | engine         | Reuse keys, one file: the ambiguity check, the trust hash, the trust summary and question of a `uses` stage                                                                                           | 4 / 50 / 100 / 0           |
+| 7a12 | engine         | Reuse keys, one file: the ambiguity check of a `uses` stage, its share of the trust hash (no agent, no file), and its trust summary and question                                                      | 4 / 50 / 100 / 0           |
 | 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 62 / 150 / 700 / 24        |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 35 / 200 / 200 / 70        |
 | 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 21 / 100 / 400 / 0         |
@@ -2516,7 +2516,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** in the stub, the lift of 7b2's workflow-route refusal, the `uses` entry that 7g puts in `STAGE_FIELDS`, which `stageFieldsOf` serves from here at
   `STUB_BUILD` 7, the place rule of `checkWorkflow` (the root's place, a project file for a root with no file), the callers of 7g4 in
   [Resolver callers](#slice-7-reuse), `scope` on a workflow
-  document, and the `used` map on the workflow routes, kept out of the stub's check answer until 7g7.
+  document, and the `used` map on the answers of `getWorkflow`, `openWorkflow` and `createWorkflow`; the answers of
+  `checkWorkflow` and `saveWorkflow` get it in 7g7.
 - **Needs:** 7g2.
 - **Tests:** the stub suite, with one case for each: each place rule of `checkWorkflow`, `scope` on a project root, a
   user root and a root with no file, a `used` view with each field, its `params` in the order of the used workflow's file, and the views of `uses: a/b` and of a
@@ -2772,8 +2773,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   (`workflow-engine/examples/hello-reuse.yml`, `hello-review.yml` and `hello-reuse.fake.json`), in the Markdown guide
   and in `tools/build-user-guide/html_workflow_edits.py`, and `docs/guides/your-first-workflow.md` (the slice list and
   the reuse line). It updates `cli/README.md` and adds the sections Add a Workflow stage and Follow a child run to
-  `docs/user-guide/workflows/use-the-canvas.md` with their screenshots. No release is tagged between the merge of 7k and the merge of 7k2, so the tagged
-  release that holds 7k holds it too; a main that holds 7k and not 7k2 is not tagged.
+  `docs/user-guide/workflows/use-the-canvas.md` with their screenshots. Do not tag a release between the merge of 7k and the merge of 7k2, so the tagged
+  release that holds 7k holds it too.
 - **Needs:** 7k.
 - **Checks:** the user guide builds, and the example pair runs on the fake harness with its fake script.
 - **Demo:** a person reads how to run one workflow from a stage of another, and runs the example.
