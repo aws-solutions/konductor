@@ -80,7 +80,7 @@ pub(crate) fn tell(
     notes.push(line);
 }
 
-/// Runs each stage in a headless Kiro CLI session.
+/// Runs each agent stage in a headless Kiro CLI session.
 pub struct KiroHarness<'a> {
     launcher: &'a mut dyn ProcessLauncher,
     catalog: &'a FileAgentCatalog,

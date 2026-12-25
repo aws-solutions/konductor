@@ -448,7 +448,7 @@ info:
     `POST /api/run` was called. The stages run one at a time, in the order of
     the file. Each agent stage is a fresh session of the harness of the run
     (`kiro-cli`, `claude`, or `fake`, which is for tests only), for the stage's
-    agent, and a gate stage waits for a person. The server builds the prompt of the stage from the `outcome` of the
+    agent, and a gate stage waits for a person. The server builds the prompt of an agent stage from the `outcome` of the
     intent, the `goal` of the run and the prompt of the stage, as [the
     specification](../../docs/design/workflows-spec.md#stage-prompts) says.
     Stages share the working folder and nothing else: a stage does not see

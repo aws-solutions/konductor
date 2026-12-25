@@ -306,7 +306,7 @@ A `done_when` list on a stage makes the run itself test its checks, and a stage 
 (see [What a failed stage looks like](#what-a-failed-stage-looks-like)). `hello-plan` does not use it. The file
 [`hello-checks.yml`](../../workflow-engine/examples/hello-checks.yml) does.
 
-A stage passes when its session exits `0` and the final message ends with a valid result line. The result line is
+An agent stage passes when its session exits `0` and the final message ends with a valid result line. A gate stage passes when it is approved or every answer is written. The result line is
 `KONDUCTOR_RESULT` followed by a JSON object, as in `KONDUCTOR_RESULT {"status": "success", "outputs": ["PLAN.md"]}`.
 
 ---

@@ -222,7 +222,7 @@ _CANVAS = _page(
              imgs=[_img("next-run-trust-required.png", "The trust dialog")],
              note="After a timeout, press Run again to be asked again. Or run the konductor flow trust <name> command in a terminal, answer its question, and press Run again. Copy copies the command. The page itself cannot trust a recipe. If you close the dialog, Trust this recipe on the page opens it again. If you save a change, you are asked again."),
         _sec("cv-watch", "Watch a run", "Watch a run",
-             paras=["Each stage card shows its state and its latest lines. Pick a card to see that stage in the Agent view on the side: what it is doing now, how long it has taken, and what its agent prints.",
+             paras=["Each stage card shows its state and its latest lines. Pick a card to see that stage in the Agent view on the side: what it is doing now, how long it has taken, and what its agent prints. A gate stage has no agent, so its panel shows the gate while it waits.",
                     "When an agent stage has passed or is blocked, Kept output shows what its session gave back."],
              imgs=[_img("next-run-running.png", "An active run")]),
         _sec("cv-answer", "Answer a gate", "Answer a gate",

@@ -175,7 +175,8 @@ If you save a change, you are asked again.
 ![An active run](../../../workflow-canvas/e2e/screenshots/next-run-running.png)
 
 Each stage card shows its state and its latest lines. Pick a card to see that stage in the
-**Agent view** on the side: what it is doing now, how long it has taken, and what its agent prints.
+**Agent view** on the side: what it is doing now, how long it has taken, and what its agent prints. A gate stage has
+no agent, so its panel shows the gate while it waits.
 
 When an agent stage has passed or is blocked, **Kept output** shows what its session gave back.
 

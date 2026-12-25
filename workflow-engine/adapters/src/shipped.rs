@@ -301,10 +301,7 @@ fn builtin_rows() -> Vec<Row> {
             stem: "k-existing-design-review".to_string(),
             title: "Existing design review".to_string(),
             summary: "Review a finished set of design artifacts across ten dimensions.".to_string(),
-            waits: Some(
-                "The recipe needs to be written."
-                    .to_string(),
-            ),
+            waits: Some("The recipe needs to be written.".to_string()),
             text: None,
         },
         Row {
