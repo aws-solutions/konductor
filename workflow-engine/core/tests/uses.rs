@@ -245,9 +245,9 @@ impl workflow_core::WorkflowSource for Counting {
 }
 
 #[test]
-fn the_hash_of_a_uses_stage_reads_no_file_for_it() {
-    // The hashed input is the workflow bytes and its prompt files; a `uses` stage has no prompt and names no agent, so
-    // the check reads no file for it and the hash has no frame of its own for it.
+fn the_check_reads_no_file_for_a_uses_stage_and_its_trust_input_is_the_workflow_bytes_alone() {
+    // The hashed input is the workflow bytes and its prompt files; a `uses` stage has no prompt, so the check reads no
+    // file for it and the input has no frame of its own for it.
     let text = wf("uses: review-code");
     let source = Counting::default();
     let checked = workflow_core::check_text("t", &text, &source);
