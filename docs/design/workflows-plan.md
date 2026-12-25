@@ -1714,7 +1714,7 @@ these exceptions is split (size rule 6).
 3. **Rule group.** A step's rule group is the text before the colon in its row of the rule-group table, or the whole cell when it
    has no colon. A stub step that holds the rules of named engine steps holds each of their rule groups, so it holds one only
    when those steps share one. A step holds one rule group. A step holds more than one rule group when it adds a rule
-   that the subsection of a step with another rule group lists.
+   that the Adds of a step with another rule group names; a later step's test of an earlier rule does not count.
 4. **Limits.** A step has at most 400 lines of code, and at most 1000 lines of code, tests and mechanical lines
    together.
 5. **Corpus steps.** The corpus cases of a rule go in the step of the rule, or in the first step after it that makes
@@ -1722,8 +1722,8 @@ these exceptions is split (size rule 6).
    that runs cases another step added counts only its reader and skip lines. When the cases would
    put the step over a limit of rule 4, all of them go into a corpus step of their own, except a case that a test of
    the step needs, such as the every-code test's case for a code the step adds, which stays in the step. The corpus
-   step comes after that step and holds only those cases and the corpus reader lines that
-   load them. A corpus step adds no behavior and has the
+   step comes after that step and holds only those cases, the corpus reader lines that
+   load them and its CHANGELOG line. A corpus step adds no behavior and has the
    layer of the step whose rules it tests. A corpus step over a limit is split by the rules whose cases it holds, each
    part a corpus step of its own. 7a9 and 7a11 are corpus steps.
 6. **Other splits.** A step that holds more than one rule group, changes more than one layer outside the exceptions of
@@ -1770,9 +1770,9 @@ The rule-group table gives the rule group of each step, in the subsections of
 | Step | Layer          | Rule group                                                                                    | Size: files / code / tests / mechanical |
 | ---- | -------------- | --------------------------------------------------------------------------------------------- | -------------------------- |
 | 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal, the ambiguity check, the hash scan, the trust summary and question | 45 / 245 / 375 / 24        |
-| 7a9  | engine         | Reuse keys, one file: the corpus cases of 7a                                                  | 24 / 0 / 450 / 0           |
+| 7a9  | engine         | Reuse keys, one file: the corpus cases of 7a                                                  | 24 / 1 / 450 / 0           |
 | 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 34 / 150 / 240 / 25        |
-| 7a11 | engine         | Reuse keys, one file: the corpus cases of 7a1                                                                                    | 48 / 0 / 950 / 0           |
+| 7a11 | engine         | Reuse keys, one file: the corpus cases of 7a1                                                                                    | 48 / 1 / 950 / 0           |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 35 / 178 / 180 / 51        |
 | 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 37 / 90 / 820 / 0          |
 | 7a4  | engine         | Reuse keys, reach: cycles and depth                                                           | 39 / 80 / 720 / 0          |
