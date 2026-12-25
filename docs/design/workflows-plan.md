@@ -1766,7 +1766,9 @@ unit tests and once in a helper module of `tests/` for its integration tests (th
 engine corpus loader's test, and the CLI), so no code outside tests can reach it, with no Cargo change. The resolver port of 7a2 is a public trait of the core crate, as `WorkflowSource`
 is, so a crate outside the core can implement it, as `workflow-engine/adapters/tests/corpus.rs` implements
 `WorkflowSource` for its `NoFiles`. So the crates ship no empty resolver, and a caller outside tests passes the resolver of
-7a2. The stub's loader passes none for a one-file case. A check that passes no resolver, or
+7a2. The stub's loader passes none for a one-file case. In the stub, the check and save of
+`workflow-canvas/stub-api/core/workflow-api.ts` pass the stub resolver from 7b4, and the Library ready probe of
+`workflow-canvas/stub-api/core/library.ts` passes none. A check that passes no resolver, or
 the empty resolver, builds no `used` map.
 
 **Stub corpus.** This table is the one place that says which `corpus-uses` cases the stub corpus test runs at each stub
@@ -1796,7 +1798,7 @@ cases of their own, except the `used` map of Reuse canvas, which 7g7 adds to the
 | Keys a `uses` stage takes   | `outcome`, `outputs` and `done_when` on a `uses` stage (clean)        | Reuse keys, one file          | 7a   | one-file   | 7a9   |                                                                             |
 | Keys a `uses` stage takes   | `flow show` prints `uses` and `with` as written                       | Reuse keys, one file          | 7a   | unit only  |       | `flow show` output is not a check answer                                    |
 | Keys a `uses` stage takes   | the ambiguity check, the hash scan, the trust summary and question    | Reuse keys, one file          | 7a   | unit only  |       | trust output is not a check answer                                          |
-| `with`                      | `with` on a stage that has no `uses`                                  | Reuse keys, one file          | 7a1  | one-file   | 7a11  |                                                                             |
+| Keys a `uses` stage takes   | `with` on a stage that has no `uses`                                  | Reuse keys, one file          | 7a1  | one-file   | 7a11  |                                                                             |
 | `with`                      | the shape of `with`: `WRONG_TYPE`                                     | Reuse keys, one file          | 7a1  | one-file   | 7a11  |                                                                             |
 | `with`                      | the name pattern of a `with` key: `INVALID_NAME`                      | Reuse keys, one file          | 7a1  | one-file   | 7a11  |                                                                             |
 | `with`                      | a `with` value: one line, at most 4096 characters, no Cc or Cf        | Reuse keys, one file          | 7a1  | one-file   | 7a11  |                                                                             |
@@ -1819,6 +1821,10 @@ cases of their own, except the `used` map of Reuse canvas, which 7g7 adds to the
 | Cycles and depth            | one workflow reached at two depths                                    | Reuse keys, reach             | 7a4  | unit only  |       | no check answer shows the depth found                                       |
 | `with`                      | a `with` key that is not a declared param, or is `goal`               | Reuse keys, the used workflow | 7a5  | folder     | 7a5   |                                                                             |
 | The child's params          | a required param of the used workflow with no value                   | Reuse keys, the used workflow | 7a5  | folder     | 7a5   |                                                                             |
+| The child's params | a same-name parent param with no `with` entry passes its value | Reuse keys, the used workflow | 7a5 | folder | 7a5 | |
+| The child's params | the child's default when the parent param has no value | Reuse keys, the used workflow | 7a5 | folder | 7a5 | |
+| The child's params | a `with` entry wins over a same-name parent param | Reuse keys, the used workflow | 7a5 | folder | 7a5 | |
+| The child's params | a required parent param of that name (clean) | Reuse keys, the used workflow | 7a5 | folder | 7a5 | |
 | One `USES_` code for a stage | the `with` key rule and the param rule not checked beside a `USES_` code or an invalid `uses` name | Reuse keys, the used workflow | 7a5 | folder | 7a5 | |
 | One `USES_` code for a stage | the reach of gates not checked beside a `USES_` code | Reuse keys, the used workflow | 7a8 | folder | 7a8 | |
 | A run has a worst case, with its children | the worst case of a used workflow: `LOOP_TOO_LONG`                    | Reuse keys, the used workflow | 7a7  | folder     | 7a7   |                                                                             |
@@ -1847,7 +1853,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7a8  | engine         | Reuse keys, the used workflow: the reach of gates                                                | 27 / 60 / 480 / 0          |
 | 7b   | stub, contract | The stub build and the rows of the first contract version                                                    | 6 / 120 / 80 / 0           |
 | 7b2  | stub           | The rules of 7a and 7a1, in the stub                                                                         | 6 / 200 / 120 / 0          |
-| 7b4  | stub           | The rules of 7a2, 7a3 and 7a4, in the stub                                                                   | 4 / 220 / 120 / 0          |
+| 7b4  | stub           | The rules of 7a2, 7a3 and 7a4, in the stub                                                                   | 5 / 220 / 120 / 0          |
 | 7b3  | stub           | The rules of 7a5, 7a7 and 7a8, in the stub                                                       | 3 / 120 / 120 / 0          |
 | 7c   | engine         | State of a child run: the state of a run and of a `uses` stage, `child_run` on events         | 25 / 120 / 120 / 70        |
 | 7c2  | engine         | State of a child run: the lock, the folders kept                                              | 4 / 80 / 100 / 0           |
@@ -1995,7 +2001,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:**
   - **Port.** A resolver port beside `WorkflowSource`, with a place type in the core crate that `Scope` of the adapters
     maps to. It finds a name from a place and returns the place found, the bytes, the files it skipped and the found
-    workflow's `WorkflowSource` for its prompt files.
+    workflow's `WorkflowSource` for its prompt files. The port can answer that it reads nothing, which the check
+    treats as not read and not as missing, and `check_text` takes the resolver as an optional argument.
   - **Adapter.** The resolver in the adapters, built on a sibling of `Lookup::find_in` that starts at a place and goes
     farther.
   - **Callers.** The callers of 7a2 in [Resolver callers](#slice-7-reuse) pass the resolver here.
