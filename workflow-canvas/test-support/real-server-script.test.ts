@@ -152,4 +152,43 @@ describe('scripts/real-server.sh', () => {
     expect(existsSync(work)).toBe(false);
     expect(alive(Number(readFileSync(pidFile, 'utf8')))).toBe(false);
   }, 30_000);
+
+  it('stops a job that expects the gate cases when the build does not take the gates workflow, and shows what the check said', () => {
+    const { bin } = fakeKonductor(
+      'http://127.0.0.1:4999/#fake-launch-code',
+      false,
+    );
+    const run = (required: string) =>
+      spawnSync(
+        'bash',
+        [
+          '-c',
+          [
+            'set -uo pipefail',
+            `bin=${JSON.stringify(bin)}`,
+            `here=${JSON.stringify(HERE)}`,
+            '. "$here/scripts/real-server.sh"',
+            'make_project',
+            'echo "check said: $(wc -c < "$work/gates-check.log") bytes"',
+            'require_gates',
+            'echo "status=$?"',
+          ].join('\n'),
+        ],
+        {
+          encoding: 'utf8',
+          timeout: 20_000,
+          env: { ...process.env, WC_REQUIRE_GATES: required },
+        },
+      );
+
+    const required = run('1');
+    expect(required.stdout).toContain('status=1\n');
+    expect(required.stderr).toContain(
+      'WC_REQUIRE_GATES is 1, but `flow check gates` did not take e2e/real/gates.yml',
+    );
+
+    const left = run('');
+    expect(left.stdout).toContain('status=0\n');
+    expect(left.stderr).toContain('the gate cases are left out');
+  }, 30_000);
 });

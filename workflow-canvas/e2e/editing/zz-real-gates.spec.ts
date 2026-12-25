@@ -32,7 +32,8 @@ async function openRecipe(page: Page, name: string) {
   await canvas.openStartScreen();
   // The recipe the page is on is offered as the one to keep, and the others to open.
   const keep = page.getByRole('button', { name: `Keep editing ${name}` });
-  const open = page.getByRole('button', { name: `Open ${name}, this project` });
+  // The recipe may be one of this project or one of all projects, so the button is matched up to its scope.
+  const open = page.getByRole('button', { name: `Open ${name}, ` });
   await expect(keep.or(open)).toBeVisible();
   if (await keep.isVisible()) await keep.click();
   else await open.click();
@@ -104,11 +105,13 @@ test('rejects a review, which sends the run back to the draft and asks again on 
   await page.getByTestId('run-gate-reject').click();
 
   // The review is blocked with REJECTED, the loop repeats the draft, and the review waits again, on pass 2.
-  await expect(page.getByText('pass 2 of 2')).toBeVisible(SLOW);
-  await expect(gate(page)).toBeVisible(SLOW);
+  // The list of earlier passes is first, because pass 1 had none: it shows that the form on screen is the one of pass 2.
   await expect(page.getByRole('list', { name: 'Earlier passes' })).toHaveText(
     'Pass 1: rejected by a person',
+    SLOW,
   );
+  await expect(page.getByText('pass 2 of 2')).toBeVisible();
+  await expect(gate(page)).toBeVisible();
 });
 
 test('answers an input, writes a file for each question, and the run passes', async ({
