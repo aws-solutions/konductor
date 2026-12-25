@@ -165,8 +165,8 @@ flowchart LR
     s5g & s5m --> s5n["5n"]
     s1g --> s6["6"]
     s5n --> s7a["7a"]
-    s7a --> s7a1["7a1"]
     s7a --> s7a12["7a12"]
+    s7a --> s7a1["7a1"]
     s7a1 --> s7a2["7a2"]
     s7a2 --> s7a3["7a3"]
     s7a3 --> s7a4["7a4"]
@@ -180,10 +180,10 @@ flowchart LR
     s7b2 --> s7b4["7b4"]
     s7b4 --> s7b3["7b3"]
     s7a --> s7c["7c"]
+    s7c --> s7c2["7c2"]
     s7a13 --> s7d["7d"]
     s7d & s7a12 --> s7d2["7d2"]
     s7a5 & s7d2 --> s7d3["7d3"]
-    s7c --> s7c2["7c2"]
     s7a8 & s7c2 & s7d3 --> s7e["7e"]
     s7e --> s7e2["7e2"]
     s7e2 --> s7e3["7e3"]
@@ -192,8 +192,8 @@ flowchart LR
     s7e5 --> s7e6["7e6"]
     s7e6 --> s7e7["7e7"]
     s7e7 --> s7e8["7e8"]
-    s7e8 & s7f --> s7e9["7e9"]
     s7e8 --> s7f["7f"]
+    s7e8 & s7f --> s7e9["7e9"]
     s7b3 --> s7g["7g"]
     s7g --> s7g2["7g2"]
     s7g2 & s7c --> s7g3["7g3"]
@@ -263,10 +263,10 @@ flowchart LR
 | 5l3  | 5l2                                  | The sentences replace the ones the form's stage shows when it ends.                                                                                        |
 | 5m   | 5h, 5j, 5k2, 5l3                     | It runs the whole slice through the real server.                                                                               |
 | 5n   | 5g, 5m                               | The constant moves once, when the engine, the terminal and the canvas all honor the keys (D13).                                                            |
-| 7a   | 5n                                   | The stage kind and the `flow run` refusal come first, as a gate's did in 5a.                                                                                   |
+| 7a   | 5n                                   | Ordered after 5n: the stage kind and the `flow run` refusal come first, as a gate's did in 5a.                                                                 |
 | 7a12 | 7a                                   | The trust checks read the `uses` stage that 7a reads.                                                                                                                                                                                                                                                                                                     |
 | 7a1  | 7a                                   | The `with` values and the loop rules read the `uses` stage that 7a reads.                                                                                      |
-| 7a2  | 7a1                                  | Cross-file reading is a step of its own, after the rules of one file.                                                                                          |
+| 7a2  | 7a1                                  | Ordered after 7a1: cross-file reading is a step of its own, after the rules of one file.                                                                       |
 | 7a3  | 7a2                                  | The target codes read what the resolver of 7a2 finds, and their cases join the corpus of 7a.                                                                   |
 | 7a4  | 7a3                                  | Cycles walk the workflows that 7a2 finds, in the folder-case form and target codes that 7a3 adds.                                                              |
 | 7a13 | 7a4                                  | Depth counts the levels of the chains that 7a4 walks.                                                                                                             |
@@ -287,13 +287,13 @@ flowchart LR
 | 7e2  | 7e                                   | Params, output baseline and outcome are read by the child run that 7e starts.                                                                                  |
 | 7e3  | 7e2                                  | The end of a child run needs a child run that starts.                                                                                                          |
 | 7e4  | 7e3                                  | The start failures read the stage state that 7e3 settles.                                                                                                      |
-| 7e5  | 7e4                                  | Repeats need a child run whose end maps to a reason.                                                                                                           |
+| 7e5  | 7e4                                  | Repeats test a reserve that fails on a second pass, which 7e4 adds.                                                                                            |
 | 7e6  | 7e5                                  | Ordered after 7e5: the time limits hold for each child session, a repeat's included.                                                                           |
 | 7e7  | 7e6                                  | Ordered after 7e6: waiting is in a child run that starts and repeats.                                                                                          |
 | 7e8  | 7e7                                  | Stop and the settle act on a tree whose runs can wait.                                                                                                         |
-| 7e9  | 7e8, 7f                              | The refusal on `flow run` lifts once a tree can run, wait and stop, with the refusal of 7f to resume a child run.                                              |
 | 7f   | 7e8                                  | A resume starts a child run, and a stop can end it.                                                                                                            |
-| 7g   | 7b3                                  | The contract carries the stage kind that the checks add.                                                                                                       |
+| 7e9  | 7e8, 7f                              | The refusal on `flow run` lifts once a tree can run, wait and stop, with the refusal of 7f to resume a child run.                                              |
+| 7g   | 7b3                                  | Ordered after 7b3: the contract's second version follows the stub's last check step.                                                                           |
 | 7g2  | 7g                                   | The contract carries the rest of a workflow document, in the version that 7g opens.                                                                            |
 | 7g3  | 7g2, 7c                              | The contract carries what the run state adds, in the next minor version after the one that 7g opens.                                                           |
 | 7g4  | 7g2                                  | The stub serves the workflow-document fields that 7g and 7g2 define.                                                                                           |
@@ -343,7 +343,7 @@ Where the order differs from the obvious one, and why:
 - **Slice 14 needs 2 and 3a, not 11a.** An export states outputs and param defaults (slice 2) and renders the checks
   (3a). It does not need the port.
 
-## Size rule
+## How a slice is cut
 
 A slice is one feature with one demo line. It is cut into lettered steps (1a, 1b, 1c) when it cannot be built,
 tested and released as one unit, or when parts of it can be built in parallel or released earlier. Each step has its own
@@ -351,7 +351,8 @@ tests, demo line and release. Numbers stay stable: a decision, a code or a spec 
 it. A key belongs to a lettered step when the slice's keys arrive in more than one release, so `done_when` is 3a and
 `intent.writes` is 3b.
 
-A step that is cut again takes a number after its letter, so 1f is 1f-1, 1f-2 and 1f-3.
+A step that is cut again takes a number after its letter, so 1f is 1f-1, 1f-2 and 1f-3. In slice 7 a step split from
+another takes an unused number after its letter (7a12, 7a13, 7b4), so the ids of open pull requests stay stable.
 
 Slice 1 is cut into nine steps, an optional tenth, 1f-3, that the first release does not need, a second part of 1g,
 1g-2, that adds the later contract operations and fields (D47) and that the first release needs, 1h, the run
@@ -1753,22 +1754,25 @@ same change as the feature.
 
    - **Splits.** A step holds more than one rule group when it adds a rule that belongs to a group other than its own;
      a later step's test of an earlier rule does not count.
-   - **Owners.** A reason's `repeats()` value belongs to the step that adds the reason, and the `stage_state` events
-     of a change and their replay belong to the step that makes the change. A stub step whose group is Reuse canvas
-     holds the run rules that its routes serve, under that one group. A field of a run or stage state, with its read
-     and its replay, belongs to the step that adds it, and a later step whose behavior writes it holds only the write;
-     the loaded bytes that a child run reads belong to the step that loads them. A code of [Reuse
-     codes](workflows-spec.md#reuse-codes) belongs to the step that adds it, with its row. A rule that these sentences
-     give to a step takes that step's group. A rule the spec states outside Reuse, and a refusal that 7a or Run guards
-     gives a step, takes the group of the step whose rule-group cell names it. A row that is not a stub step of named
-     steps and whose group names no Reuse subsection (7b, 7k and 7k2) holds only what its cell names.
+   - **Owners.** Each of these rules gives a rule to a step, and the rule takes that step's group:
+     - A reason's `repeats()` value belongs to the step that adds the reason.
+     - The `stage_state` events of a change and their replay belong to the step that makes the change.
+     - A stub step whose group is Reuse canvas holds the run rules that its routes serve, under that one group.
+     - A field of a run or stage state, with its read and its replay, belongs to the step that adds it, and a later
+       step whose behavior writes it holds only the write.
+     - The loaded bytes that a child run reads belong to the step that loads them.
+     - A code of [Reuse codes](workflows-spec.md#reuse-codes) belongs to the step that adds it, with its row.
+     - A rule the spec states outside Reuse, and a refusal that 7a or Run guards gives a step, takes the group of the
+       step whose rule-group cell names it.
+     - A row that is not a stub step of named steps and whose group names no Reuse subsection (7b, 7k and 7k2) holds
+       only what its cell names.
 4. **Limits.** A step has at most 400 lines of code, and at most 1000 lines of code, tests and mechanical lines
    together.
 5. **Cases and their size.** The corpus cases of a rule go in the step of the rule, or in the first step after it that makes
    them checkable, as the Holds cell of Corpus cases says. A step counts the cases it holds in its own sizes; a step
    that runs cases another step added counts only its reader and skip lines. A row of Corpus cases is one case. A case
    is about 45 lines and 2 files, near a mean of about 43 lines over the 154 case pairs of
-   `workflow-canvas/api/corpus/` at `74e2e051`, by `wc -l` on the `.yml` and `.json` files, and a folder case adds about 15 lines and 1 file for
+   `workflow-canvas/api/corpus/` at `74e2e051`, by `wc -l` on each case's `.yml` and its `.json`, not the `.rust.json` files, and a folder case adds about 15 lines and 1 file for
    each target file in its Targets cell. A step's test estimate counts its Holds rows at that rate.
 6. **Other splits.** A step that holds more than one rule group, changes the behavior of more than one layer (Step size)
    apart from the release step 7k, or is over a limit of rule 4, is split into steps that each add part of its rules, with their own tests.
@@ -1981,8 +1985,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7e6  | engine         | What a used workflow does: the time limits                                                    | 3 / 50 / 100 / 0           |
 | 7e7  | engine         | What a used workflow does: waiting, and its `stage_state` events                              | 3 / 100 / 100 / 0          |
 | 7e8  | engine         | State of a child run: stop, a dead owner                                                      | 3 / 100 / 150 / 0          |
-| 7e9  | engine         | What a used workflow does: console, the terminal and the exit 64 of a reached gate, and the refusals of Run guards that name 7e9 | 8 / 100 / 150 / 0          |
 | 7f   | engine         | Resume, verify and trust with reuse: resume, verify                                           | 4 / 100 / 250 / 0          |
+| 7e9  | engine         | What a used workflow does: console, the terminal and the exit 64 of a reached gate, and the refusals of Run guards that name 7e9 | 8 / 100 / 150 / 0          |
 | 7g   | contract       | Reuse canvas: the contract list, the stage kind                                               | 11 / 150 / 150 / 0         |
 | 7g2  | contract       | Reuse canvas: the contract list, workflow documents                                           | 2 / 100 / 50 / 0           |
 | 7g3  | contract       | Reuse canvas: the contract list, runs and actions                                             | 4 / 100 / 100 / 0          |
@@ -2427,6 +2431,20 @@ The rule-group table gives the rule group of each step, in the subsections of
   the grandchild's id, which settles the whole tree from the run at the top, deepest first.
 - **Demo:** a test stops a parent from the id of its child run and reads both runs `halted`.
 
+### 7f: Resume and verify
+
+- **Adds:** the callers of 7f in [Resolver callers](#slice-7-reuse), the resume rule (a `uses` stage before the start is kept with its `child_run`, and one from the start on
+  starts a child run from its first stage, reading the used workflows again), the engine refusal that a child run is not resumed, and the verify rule.
+- **Needs:** 7e8.
+- **Tests:** a resume that keeps a `uses` stage and one that runs it again, with the old child run untouched; a resume
+  of a child run's id refused with the reason `child_run`; `flow verify` of the parent runs its own checks only, and
+  of a child run's id runs the used workflow's checks; `flow verify` of a parent whose used workflow was edited, which
+  asks the trust question again, and of one whose used workflow is broken, which exits 65; a used workflow edited between the run and the resume, which is read again, asks the trust question and is not `workflow_changed`; a resume that leaves the trust record as it was; `flow verify` of a child run's id that asks the trust question for its own file, and checks the
+  record of its `scope` and name when a project file and a user file share that name.
+  A resume that keeps a `uses` stage that waited, which gets no `wait_ends_at` and no `waiting` event; a used
+  workflow broken between run and resume, which refuses the resume with its diagnostic.
+- **Demo:** a test resumes a halted parent and sees the child start from its first stage.
+
 ### 7e9: `flow run` of a workflow that uses another
 
 - **Adds:** the console names `<stage>/<child stage>`, the terminal prompt of a child's gate, the lift of 7a's refusal
@@ -2442,20 +2460,6 @@ The rule-group table gives the rule group of each step, in the subsections of
   the same file untrusted, with no terminal, which exits 77 and not 64; and the refusals of
   [Run guards](#slice-7-reuse) that name 7e9, on the real server, in `resume.rs`, `gates.rs`, `typed_input.rs` and `stop.rs`.
 - **Demo:** in a build with `preview-slice-7`, `flow run ship-feature` runs the used workflow.
-
-### 7f: Resume and verify
-
-- **Adds:** the callers of 7f in [Resolver callers](#slice-7-reuse), the resume rule (a `uses` stage before the start is kept with its `child_run`, and one from the start on
-  starts a child run from its first stage, reading the used workflows again), the engine refusal that a child run is not resumed, and the verify rule.
-- **Needs:** 7e8.
-- **Tests:** a resume that keeps a `uses` stage and one that runs it again, with the old child run untouched; a resume
-  of a child run's id refused with the reason `child_run`; `flow verify` of the parent runs its own checks only, and
-  of a child run's id runs the used workflow's checks; `flow verify` of a parent whose used workflow was edited, which
-  asks the trust question again, and of one whose used workflow is broken, which exits 65; a used workflow edited between the run and the resume, which is read again, asks the trust question and is not `workflow_changed`; a resume that leaves the trust record as it was; `flow verify` of a child run's id that asks the trust question for its own file, and checks the
-  record of its `scope` and name when a project file and a user file share that name.
-  A resume that keeps a `uses` stage that waited, which gets no `wait_ends_at` and no `waiting` event; a used
-  workflow broken between run and resume, which refuses the resume with its diagnostic.
-- **Demo:** a test resumes a halted parent and sees the child start from its first stage.
 
 ### 7g: The contract for the stage kind
 
@@ -2583,7 +2587,8 @@ The rule-group table gives the rule group of each step, in the subsections of
     depth 3; `params` in the order of the used workflow's file, with two params declared out of name order; a file
     with no `uses` stage, and a check that passes no resolver or the empty one; two `uses` stages of one name; a stage
     with no `name` or with `uses` and `agent`; `uses: a/b`, and a stage with `USES_TARGET_MISSING`.
-  - `flow check --json` of `ship-feature`, which carries the `used` map; the corpus suites of both loaders (the stub's in `corpus.test.ts`) with the
+  - `flow check --json` of `ship-feature`, which carries the `used` map; the stub's `checkWorkflow` and `saveWorkflow`
+    answers for a file with a `uses` stage, with the `used` map; the corpus suites of both loaders (the stub's in `corpus.test.ts`) with the
     `used` map in each folder case; and a file with no `uses` stage.
 - **Demo:** `flow check --json ship-feature` prints the `used` entry of `review-code`.
 
@@ -2608,7 +2613,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   user-place root reaches user and shipped workflows and not a project one, a root with no file, checked as a project
   file, and a `name` that is not the root, which answers 403 `read_only_workflow` and checks nothing; `checkWorkflow` in a session with no project, where a `uses` value that names only a
   working-folder file is `USES_TARGET_MISSING`; the `used` entry of a file whose required child param has no source,
-  beside its `INVALID_VALUE`; the `used` map on the answers of `openWorkflow` and `createWorkflow` for a file
+  beside its `INVALID_VALUE`; the `used` map on the answers of `openWorkflow`, `createWorkflow`, `checkWorkflow` and `saveWorkflow` for a file
   with a `uses` stage; and `trusted` false from `getWorkflow` of a
   trusted file whose used workflow was edited.
 - **Demo:** `curl` to the server of `flow view` answers a workflow with a `uses` stage, its `used` view and its `scope`.
