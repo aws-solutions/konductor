@@ -96,7 +96,7 @@ interface Context {
   reporter: Reporter;
   workflowName: string;
   source: SourceMap;
-  // The slice the build reads. The loop keys are read at slice 4.
+  // The slice the build reads.
   build: Slice;
   // Each `on_fail` as read, checked once every stage is known.
   loops: LoopInfo[];

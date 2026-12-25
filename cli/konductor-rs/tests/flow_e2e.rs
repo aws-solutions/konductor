@@ -350,7 +350,7 @@ fn check_of_broken_files_exits_65_with_the_expected_codes() {
     }
 }
 
-/// The release binary is slice 4, so it reads the loop keys.
+/// The release binary reads the loop keys.
 #[test]
 fn a_release_build_reads_the_loop_keys() {
     let project = Project::new("loop-key");
@@ -364,20 +364,20 @@ fn a_release_build_reads_the_loop_keys() {
     assert!(codes_of(&output).is_empty(), "{}", stdout(&output));
 }
 
-/// The release binary has no gate keys: they are not supported until the canvas can show them.
-#[cfg(not(feature = "preview-slice-5"))]
+/// The release binary reads a gate file.
 #[test]
-fn a_release_build_does_not_support_the_gate_keys() {
-    let project = Project::new("gate-release");
+fn a_release_build_reads_the_gate_keys() {
+    let project = Project::new("gate-key");
     let text = "format: konductor/1\nversion: 0.1.0\nname: gate\nintent:\n  outcome: Ask.\nstages:\n  - name: ask\n    human_review: Look at it.\n";
     project.write("gate.yml", text);
     let output = project.flow(&["check", "gate", "--json"]);
-    assert_eq!(codes_of(&output), vec!["NOT_SUPPORTED_BY_THIS_BUILD"]);
+    assert_eq!(exit(&output), 0, "{}", stdout(&output));
+    assert!(codes_of(&output).is_empty(), "{}", stdout(&output));
 }
 
-/// A build with the gate keys reads a gate file. With no terminal to ask at, `flow run` refuses it as a usage error that
+/// A gate file checks clean, and with no terminal to ask at `flow run` refuses it as a usage error that
 /// names the first gate.
-#[cfg(all(unix, feature = "preview-slice-5"))]
+#[cfg(unix)]
 #[test]
 fn a_gate_file_checks_clean_and_flow_run_without_a_terminal_refuses_it() {
     let project = Project::new("gate");

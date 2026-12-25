@@ -12,7 +12,9 @@ REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "tools" / "build-user-guide" / "sync-html-content.py"
 
 sys.path.insert(0, str(REPO / "tools" / "user-guide-sync"))
+sys.path.insert(0, str(REPO / "tools" / "build-user-guide"))
 import htmlbundle  # noqa: E402
+import html_workflow_edits  # noqa: E402
 
 
 def test_sync_html_content_preview_matches_bundles():
@@ -39,3 +41,32 @@ def test_skills_catalog_names_only_shipped_skills():
         assert len(listed) > 50, f"{bundle}: catalog rows not found; the pattern is probably wrong"
         missing = sorted(set(listed) - shipped)
         assert not missing, f"{bundle.relative_to(REPO)} catalogs skills that are not in skills/: {missing}"
+
+
+def test_strip_pages_takes_out_only_what_lies_between_the_markers():
+    begin, end = html_workflow_edits.PAGES_BEGIN, html_workflow_edits.PAGES_END
+    assert html_workflow_edits.strip_pages("a" + begin + "pages" + end + "b") == "ab"
+    assert html_workflow_edits.strip_pages("no markers") == "no markers"
+
+
+def test_strip_pages_refuses_a_begin_marker_with_no_end_marker():
+    try:
+        html_workflow_edits.strip_pages("a" + html_workflow_edits.PAGES_BEGIN + "pages")
+    except ValueError as error:
+        assert "no end marker" in str(error)
+    else:
+        raise AssertionError("a bundle with half of the markers was accepted")
+
+
+def test_each_bundle_holds_the_workflows_pages_once():
+    for bundle in htmlbundle.bundles(REPO):
+        page = htmlbundle.load(bundle)
+        assert page.count(html_workflow_edits.PAGES_BEGIN) == 1, bundle
+        assert page.count(html_workflow_edits.PAGES_END) == 1, bundle
+        assert page.count('sec("wf-gates"') == 1, bundle
+
+
+def test_each_bundle_holds_one_stage_row_in_the_glossary():
+    for bundle in htmlbundle.bundles(REPO):
+        page = htmlbundle.load(bundle)
+        assert page.count('{ k: "Stage", v:') == 1, bundle

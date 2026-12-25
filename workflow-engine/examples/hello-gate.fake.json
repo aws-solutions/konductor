@@ -1,0 +1,19 @@
+{
+  "stages": {
+    "scope": { "answers": { "area": "The test commands" } },
+    "write": [
+      {
+        "reply": "I wrote the README section.\nKONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": [\"README.md\"]}",
+        "writes": [{ "path": "README.md", "content": "## Tests\n\nRun make test.\n" }]
+      },
+      {
+        "reply": "I said where the tests live.\nKONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": [\"README.md\"]}",
+        "writes": [{ "path": "README.md", "content": "## Tests\n\nThe tests live in tests/. Run make test.\n" }]
+      }
+    ],
+    "approve": [
+      { "decision": "reject", "note": "Say where the tests live." },
+      { "decision": "approve", "note": "Looks clear." }
+    ]
+  }
+}

@@ -35,7 +35,7 @@ make_project() {
     # Kiro finds an agent by the `name` in its JSON, so each file names its own agent.
     echo "{\"name\":\"$agent\",\"allowedTools\":[\"fs_read\",\"fs_write\"]}" >"$work/project/.kiro/agents/$agent.json"
   done
-  # The user folder has the stub's user recipe, so the start screen lists a recipe of each scope. With a gate-reading build the project also has `gates`.
+  # The user folder has the stub's user recipe, so the start screen lists a recipe of each scope. The project also has `gates`.
   mkdir -p "$work/home/.konductor/workflows"
   (cd "$here" && node -e "import('./stub-api/core/sample.ts').then((m) => process.stdout.write(m.SAMPLE_USER_FILES['weekly-notes']))") \
     >"$work/home/.konductor/workflows/weekly-notes.yml"
@@ -49,9 +49,8 @@ SCRIPT
   chmod +x "$work/fake-bin/kiro-cli"
   (cd "$work/project" && env HOME="$work/home" PATH="$work/fake-bin:$PATH" KONDUCTOR_CANVAS_DIR="$here/dist" \
     "$bin" flow trust hello --yes) >/dev/null
-  # The gates workflow of the end-to-end cases that run a person through a gate. A build that does not read the gate keys
-  # (a release build) refuses the file, so the workflow is trusted, and the cases are switched on, only when `flow check`
-  # takes it.
+  # The gates workflow of the end-to-end cases that run a person through a gate. A binary that does not read the gate keys refuses the
+  # file, so the workflow is trusted, and the cases are switched on, only when `flow check` takes it.
   cp "$here/e2e/real/gates.yml" "$work/project/.konductor/workflows/gates.yml"
   gates_ready=0
   # What the check says is kept in `gates-check.log`, so a job that expects the cases can show why they are off.

@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.41.0
+  version: 1.41.1
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -15,7 +15,8 @@ info:
     This version covers the first release of the workflow format, the data
     that passes between stages, and the checks that say whether the work is
     done. A file has a `format`, a `version`, an `intent`, optional `params`
-    and a list of `stages`, each stage is done by one agent, a stage may
+    and a list of `stages`, each stage is done by one agent or is a gate that
+    asks a person, a stage may
     declare the files it leaves behind so a later stage's prompt can name
     them, and a stage may name the checks that must pass before it does. A run
     uses one harness:
@@ -256,6 +257,9 @@ info:
     `waiting`, `REJECTED` or `NEEDS_PERSON` as unreadable, as it does for
     `STOPPED`. Versions are not mixed on one workspace while a run holds any
     of them.
+    Version 1.41.1 changes descriptions only: the server of this version
+    reads the gate keys of slice 5, so the gate parts of 1.41.0 hold in every
+    build of it. A client that sends no gate key gets the same answers.
 
     **Conventions**
 
@@ -442,9 +446,9 @@ info:
 
     **How a run goes.** A run is of the root workflow, as saved when
     `POST /api/run` was called. The stages run one at a time, in the order of
-    the file. Each stage is a fresh session of the harness of the run
+    the file. Each agent stage is a fresh session of the harness of the run
     (`kiro-cli`, `claude`, or `fake`, which is for tests only), for the stage's
-    agent. The server builds the prompt of the stage from the `outcome` of the
+    agent, and a gate stage waits for a person. The server builds the prompt of an agent stage from the `outcome` of the
     intent, the `goal` of the run and the prompt of the stage, as [the
     specification](../../docs/design/workflows-spec.md#stage-prompts) says.
     Stages share the working folder and nothing else: a stage does not see
@@ -716,7 +720,7 @@ info:
     appears twice in one mapping is an error, not a case of the last one
     winning. The text is a mapping with the keys below and no others. A key
     belongs to a slice, a unit of delivery of the workflow format. This version
-    reads the keys of slices 1, 2, 3a and 4.
+    reads the keys of slices 1, 2, 3a, 4 and 5.
 
     | Key                       | Required                | Value                                                                                         | Slice |
     | ------------------------- | ----------------------- | --------------------------------------------------------------------------------------------- | ----- |
@@ -804,8 +808,8 @@ info:
     A server that reads a `prompt_file` applies the same rules to the text of
     the file, reporting at the `prompt_file` value.
 
-    A stage has exactly one key that names its kind. This version knows one,
-    `agent`. A stage with no such key, including one with no `agent`, is
+    A stage has exactly one key that names its kind. This version knows three:
+    `agent`, `human_review` and `human_input`. A stage with no such key, including one with no `agent`, is
     `STAGE_KIND_MISSING`, not `MISSING_KEY`. A stage with more than one is
     `STAGE_KIND_AMBIGUOUS`. A key that names a kind of a later slice counts as
     one, and is reported as a later key as well.
@@ -1855,7 +1859,7 @@ paths:
                     title: Design document creation
                     summary: Turn requirements into a reviewed design document.
                     status: planned
-                    waits: The workflow needs human gates.
+                    waits: The recipe needs multi-turn human input.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5058,6 +5062,7 @@ components:
         A server sends the two gate kinds only when its build reads their keys
         (slice 5), so a client that builds the form of a stage from this never
         offers a kind that the build refuses with `NOT_SUPPORTED_BY_THIS_BUILD`.
+        A server of version 1.41.1 or later sends all three.
         For each kind of stage, the keys of a stage that a client shows or
         edits, in the order of the table under **Workflow text** (the key of a
         gate kind comes right after `name`, where `agent` is for an agent
@@ -5328,7 +5333,7 @@ components:
               type: string
               minLength: 1
               maxLength: 2048
-              description: What the run should achieve, at most 2048 characters, with no NUL character and not only white space. Every stage is given it.
+              description: What the run should achieve, at most 2048 characters, with no NUL character and not only white space. Every agent stage is given it.
     Agent:
       type: object
       required: [id, summary]
@@ -5380,7 +5385,7 @@ components:
       type: string
       enum: [kiro-cli, claude, kiro-cli-acp, claude-acp, fake]
       description: |
-        The program that runs each stage's agent. `kiro-cli-acp` and
+        The program that runs the agent of each agent stage. `kiro-cli-acp` and
         `claude-acp` run it through an ACP adapter of that tool: `konductor
         flow run` records them for such a run, so a run in the list or one
         that is read can name them. `fake` is for tests only, and

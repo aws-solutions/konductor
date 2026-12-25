@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test } from '../support/editing-fixtures';
 
-// The stub that Playwright starts reads slice 4, so it saves the loop keys.
+// The stub that Playwright starts reads the loop keys, so it saves them.
 test('sets the three loop keys, saves them, and takes them all out with on_fail', async ({
   designer,
 }) => {

@@ -639,7 +639,6 @@ fn resumerun_of_a_library_run_without_a_run_check_needs_no_trust() {
 
 /// A kept copy that holds a gate is resumed as a start of it is: the stages before the start are kept, and the gate
 /// waits for an answer again.
-#[cfg(feature = "preview-slice-5")]
 #[test]
 fn resumerun_of_a_kept_copy_that_holds_a_gate_asks_the_gate_again() {
     let _serial = one_at_a_time();

@@ -7,7 +7,7 @@
 //
 // Isolation: every test works in scratch folders under `std::env::temp_dir()`, with `HOME` set to a scratch folder too.
 // A wait has a deadline and ends on the event.
-#![cfg(all(target_os = "linux", feature = "preview-slice-5"))]
+#![cfg(target_os = "linux")]
 
 use std::os::fd::{AsFd, OwnedFd};
 use std::path::{Path, PathBuf};

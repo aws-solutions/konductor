@@ -246,7 +246,7 @@ build, lifecycle, and diagnostics for a Konductor-managed repository: `install`,
 
 It does not run SOPs. Running an SOP means talking to an agent, not typing a `konductor`
 subcommand. `konductor flow run` runs recipes (Preview): a YAML file of stages, one fresh agent
-session per stage. See [Workflows](workflows/README.md).
+session per agent stage. See [Workflows](workflows/README.md).
 
 Full detail in the [CLI reference](reference.md).
 

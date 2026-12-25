@@ -62,7 +62,7 @@ const ANSWER = '/api/runs/{id}/stages/{stage}/answer';
 const HOUR = 3_600_000;
 
 function options(text: string) {
-  return { files: { gate: text }, root: 'gate', build: '5' as const };
+  return { files: { gate: text }, root: 'gate' };
 }
 
 async function start(stub: TestStub): Promise<string> {
@@ -607,9 +607,8 @@ describe('a gate in a run that another program started', () => {
   });
 });
 
-describe('a stub at slice 5 with the gated workflow of STUB_WORKFLOW=gated', () => {
+describe('a stub with the gated workflow of STUB_WORKFLOW=gated', () => {
   const stub = useStub({
-    build: '5' as const,
     root: 'gated',
     files: { ...SAMPLE_FILES, gated: GATED_WORKFLOW },
   });
@@ -667,10 +666,10 @@ describe('a gate that a resume keeps', () => {
   });
 });
 
-describe('GET /api/workflow of a stub that reads slice 5', () => {
+describe('GET /api/workflow of the stub', () => {
   const stub = useStub(options(REVIEW));
 
-  it('reports the keys of both gate kinds, which a build below slice 5 leaves out', async () => {
+  it('reports the keys of both gate kinds', async () => {
     const reply = await stub().client.get('/api/workflow');
     expectContract(reply, 'GET', '/api/workflow');
     const fields = (reply.body as { stage_fields: Record<string, unknown[]> })

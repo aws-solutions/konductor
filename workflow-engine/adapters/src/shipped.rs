@@ -283,10 +283,7 @@ fn builtin_rows() -> Vec<Row> {
             stem: "k-design-doc-creation".to_string(),
             title: "Design document creation".to_string(),
             summary: "Turn requirements into a reviewed design document.".to_string(),
-            waits: Some(
-                "The recipe needs multi-turn human input, and approval and revision gates."
-                    .to_string(),
-            ),
+            waits: Some("The recipe needs multi-turn human input.".to_string()),
             text: None,
         },
         Row {
@@ -295,7 +292,7 @@ fn builtin_rows() -> Vec<Row> {
             summary: "Crawl a deployed application and write end-to-end tests for what it found."
                 .to_string(),
             waits: Some(
-                "The recipe needs a user-only start, browser stages that can write their findings, a person's approval of the discovered scope before it generates and commits tests, and a way to hold a run to the files it may change (#543)."
+                "The recipe needs a user-only start, browser stages that can write their findings, and a way to hold a run to the files it may change (#543)."
                     .to_string(),
             ),
             text: None,
@@ -304,9 +301,7 @@ fn builtin_rows() -> Vec<Row> {
             stem: "k-existing-design-review".to_string(),
             title: "Existing design review".to_string(),
             summary: "Review a finished set of design artifacts across ten dimensions.".to_string(),
-            waits: Some(
-                "The recipe needs a human gate to confirm which artifacts it reviews.".to_string(),
-            ),
+            waits: Some("The recipe needs to be written.".to_string()),
             text: None,
         },
         Row {
@@ -316,7 +311,7 @@ fn builtin_rows() -> Vec<Row> {
                 "Take a feature from codebase analysis through design, implementation, review and tests."
                     .to_string(),
             waits: Some(
-                "The recipe needs a user-only start, calls to other workflows, human gates, per-feature conditions and parallel stages, durable session state, and a way to hold a run to the files it may change (#543)."
+                "The recipe needs a user-only start, calls to other workflows, per-feature conditions and parallel stages, durable session state, and a way to hold a run to the files it may change (#543)."
                     .to_string(),
             ),
             text: None,
@@ -327,7 +322,7 @@ fn builtin_rows() -> Vec<Row> {
             summary: "Discover a deployed page, write test prompts for it, and run them in a browser."
                 .to_string(),
             waits: Some(
-                "The recipe needs a user-only start, browser stages that can write their findings, and a person's approval before its prompts run against a live page."
+                "The recipe needs a user-only start and browser stages that can write their findings."
                     .to_string(),
             ),
             text: None,
@@ -338,7 +333,7 @@ fn builtin_rows() -> Vec<Row> {
             summary: "Turn requirements and design notes into a spec: requirements, design and tasks."
                 .to_string(),
             waits: Some(
-                "The recipe needs a human approval at each of its three steps, a choice of path and order, and a Kiro-native handoff that can resume."
+                "The recipe needs a choice of path and order, and a Kiro-native handoff that can resume."
                     .to_string(),
             ),
             text: None,
@@ -683,7 +678,7 @@ stages:
         assert_eq!(entry.text, None);
         assert_eq!(
             entry.waits.as_deref(),
-            Some("The recipe needs multi-turn human input, and approval and revision gates.")
+            Some("The recipe needs multi-turn human input.")
         );
     }
 

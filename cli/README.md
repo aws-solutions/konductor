@@ -1176,7 +1176,7 @@ directory or anything bigger is treated as not there, and a link is never follow
   whatever order the other keys have in the file. `--json` prints the same
   document and makes a failure JSON as well.
 
-- `flow run` runs the stages in order, each in a fresh session on the harness that `--harness` names. Each session is
+- `flow run` runs the stages in order, each agent stage in a fresh session on the harness that `--harness` names. Each session is
   given the stage prompt, and the stage passes when the session exits 0 and its final message ends with a valid
   `KONDUCTOR_RESULT {"status": "success", "outputs": [...]}` line. Otherwise the stage is `blocked` with a reason
   (`RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`, `SESSION_FAILED` or `TIMEOUT`), the run is
@@ -1242,7 +1242,7 @@ directory or anything bigger is treated as not there, and a link is never follow
   [`workflow-engine/adapters/src/fake_harness.rs`](../workflow-engine/adapters/src/fake_harness.rs). A stage whose
   script entry has `wait_for` waits at most the 30-minute stage limit for it, then times out.
 
-  A `human_review` or `human_input` stage (a build with the `preview-slice-5` feature reads them) asks you at the terminal.
+  A `human_review` or `human_input` stage asks you at the terminal.
   The prompts go to standard error, one question at a time: `approve` or `reject` and then an optional note for a review, and
   one answer for each output of an input, in the order the file lists them. An answer is one line of at most 2048
   characters of valid UTF-8, with no control character other than a tab and no invisible format character such as a bidirectional control (a terminal in line mode passes at most 4095 bytes of a line on Linux and 1023 on macOS, so a line that long is refused, because the terminal cuts a longer one without saying so). A refused answer is not repeated back: the command says that it was refused and asks
@@ -1252,7 +1252,7 @@ directory or anything bigger is treated as not there, and a link is never follow
   ends the run with `SESSION_FAILED`. A workflow with a gate needs a terminal to ask at: with none, a harness other than
   `fake` exits `64`, and the message names the first gate. A multi-line answer needs a run that `flow view` started.
 
-  On `kiro-cli`, each stage is one headless session, `kiro-cli chat --no-interactive --agent <id>` with the engine flag
+  On `kiro-cli`, each agent stage is one headless session, `kiro-cli chat --no-interactive --agent <id>` with the engine flag
   and the prompt, started in the project root. The agent file says which engine runs it: a file with `allowedTools` is
   Kiro CLI V2 and gets `--v2`, and a file with `permissions.rules` is V3 and gets `--v3`. The runner passes neither
   `--trust-tools` nor `--trust-all-tools`, so the agent file is the one place that says what the session may run without
@@ -1284,7 +1284,7 @@ directory or anything bigger is treated as not there, and a link is never follow
   found, the session runs directly, `flow run` prints one `warning:` line on stderr at the start, and the limit lasts
   only while the owner does: after a SIGKILL of the owner the session has no limit until the next run ends it.
 
-  On `claude`, each stage is one headless session, `claude -p "<prompt>" --output-format stream-json --verbose --agent
+  On `claude`, each agent stage is one headless session, `claude -p "<prompt>" --output-format stream-json --verbose --agent
   <id> --allowedTools "<rule>,<rule>"`, started in the project root. `--agent` runs the session as the stage's agent,
   with its prompt, model and `tools`, and the `tools` list also caps which tools the session has. The prompt comes right
   after `-p`, so `--allowedTools` cannot take it as a rule. `--allowedTools` gets one rule for each tool in the agent's

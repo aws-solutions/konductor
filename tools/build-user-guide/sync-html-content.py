@@ -29,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "user-guide-sync"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import htmlbundle  # noqa: E402
 from html_sop_edits import SOP_EDITS  # noqa: E402
-from html_workflow_edits import WORKFLOW_EDITS  # noqa: E402
+from html_workflow_edits import WORKFLOW_EDITS, strip_pages  # noqa: E402
 
 
 def _code(text):
@@ -1006,6 +1006,8 @@ def apply_all(page, problems, edits=None):
     roster and card targets differ only by a little surrounding markup -- would
     be silently rewritten too. Counting first turns that into a loud failure.
     """
+    if edits is None:
+        page = strip_pages(page)
     for label, old, new in (WORKFLOW_EDITS + EDITS + ROSTER + SOP_EDITS + PRELOAD_EDITS if edits is None else edits):
         hits = page.count(old)
         if hits > 1:

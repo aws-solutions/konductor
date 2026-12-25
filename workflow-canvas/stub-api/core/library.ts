@@ -133,8 +133,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
     title: 'Design document creation',
     summary: 'Turn requirements into a reviewed design document.',
     status: 'planned',
-    waits:
-      'The recipe needs multi-turn human input, and approval and revision gates.',
+    waits: 'The recipe needs multi-turn human input.',
   },
   {
     name: 'library/k-e2e-test-generation',
@@ -143,15 +142,14 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
       'Crawl a deployed application and write end-to-end tests for what it found.',
     status: 'planned',
     waits:
-      "The recipe needs a user-only start, browser stages that can write their findings, a person's approval of the discovered scope before it generates and commits tests, and a way to hold a run to the files it may change (#543).",
+      'The recipe needs a user-only start, browser stages that can write their findings, and a way to hold a run to the files it may change (#543).',
   },
   {
     name: 'library/k-existing-design-review',
     title: 'Existing design review',
     summary: 'Review a finished set of design artifacts across ten dimensions.',
     status: 'planned',
-    waits:
-      'The recipe needs a human gate to confirm which artifacts it reviews.',
+    waits: 'The recipe needs to be written.',
   },
   {
     name: 'library/k-full-sdlc',
@@ -160,7 +158,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
       'Take a feature from codebase analysis through design, implementation, review and tests.',
     status: 'planned',
     waits:
-      'The recipe needs a user-only start, calls to other workflows, human gates, per-feature conditions and parallel stages, durable session state, and a way to hold a run to the files it may change (#543).',
+      'The recipe needs a user-only start, calls to other workflows, per-feature conditions and parallel stages, durable session state, and a way to hold a run to the files it may change (#543).',
   },
   {
     name: 'library/k-light-ui-testing',
@@ -169,7 +167,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
       'Discover a deployed page, write test prompts for it, and run them in a browser.',
     status: 'planned',
     waits:
-      "The recipe needs a user-only start, browser stages that can write their findings, and a person's approval before its prompts run against a live page.",
+      'The recipe needs a user-only start and browser stages that can write their findings.',
   },
   {
     name: 'library/kiro-spec-workflow',
@@ -178,7 +176,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
       'Turn requirements and design notes into a spec: requirements, design and tasks.',
     status: 'planned',
     waits:
-      'The recipe needs a human approval at each of its three steps, a choice of path and order, and a Kiro-native handoff that can resume.',
+      'The recipe needs a choice of path and order, and a Kiro-native handoff that can resume.',
   },
 ];
 

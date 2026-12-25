@@ -49,7 +49,7 @@ right specialist, checks what comes back, and sends it back for fixes when it fa
 - 🧠 **Expertise built in.** 79 skills and 19 step-by-step procedures (SOPs) cover threat models,
   IAM policies, DynamoDB design, code review, E2E testing and more.
 - 🧩 **Workflows (Preview).** A recipe is a YAML file of stages. `konductor flow run` runs each
-  stage in a fresh agent session, and a browser canvas draws and runs it. See [Workflows](#workflows-preview).
+  agent stage in a fresh agent session and asks a person at a gate, and a browser canvas draws and runs it. See [Workflows](#workflows-preview).
 - 🪶 **No infrastructure.** Agents are configuration (prompts, skills, SOPs) that your Kiro or
   Claude Code runtime runs directly. No servers, no extra accounts.
 
@@ -404,8 +404,8 @@ More walkthroughs: [understand a codebase](docs/user-guide/use-cases/understand-
 
 ## Workflows (Preview)
 
-A recipe is a YAML file that lists stages. Each stage hands its prompt to one Konductor agent, in a
-fresh session, one after the other. The command line calls a recipe a workflow.
+A recipe is a YAML file that lists stages. An agent stage hands its prompt to one Konductor agent, in a
+fresh session, and a gate stage asks a person. The stages run one after the other. The command line calls a recipe a workflow.
 
 Run a recipe from the Library in a git project. Run `konductor init` there once first. Plan a feature
 with `k-plan`, which needs an `objective`. Build it, then review the change with `k-code-review-workflow`:

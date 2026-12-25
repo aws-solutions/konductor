@@ -110,13 +110,13 @@ The top bar has three places:
 
 ## Words the page uses
 
-| Word    | Meaning                                                                                                          |
-| ------- | ---------------------------------------------------------------------------------------------------------------- |
-| Recipe  | A workflow file. The page says recipe. The CLI and the API say workflow.                                         |
-| Intent  | What the whole run is for: an `outcome` line and optional `accept` checks.                                       |
-| Stage   | One step. It names one agent and gets one fresh session.                                                         |
-| Harness | The program that runs a stage's session: `kiro-cli`, `claude`, `kiro-cli-acp`, `claude-acp`, or `fake` in tests. |
-| Trust   | Your yes to run these exact bytes. A save that changes the file ends it.                                         |
+| Word    | Meaning                                                                                                                 |
+| ------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Recipe  | A workflow file. The page says recipe. The CLI and the API say workflow.                                                |
+| Intent  | What the whole run is for: an `outcome` line and optional `accept` checks.                                              |
+| Stage   | One step. An agent stage names one agent and gets one fresh session. A gate stage asks a person.                        |
+| Harness | The program that runs an agent stage's session: `kiro-cli`, `claude`, `kiro-cli-acp`, `claude-acp`, or `fake` in tests. |
+| Trust   | Your yes to run these exact bytes. A save that changes the file ends it.                                                |
 
 ---
 
@@ -410,12 +410,13 @@ canvas calls. It covers these operations:
 A workflow in this version has a `format`, a `version`, an `intent` with an
 `outcome` and optional `accept` checks, optional `params`, and `stages`.
 `params.goal` declares the goal and the other params declare named run inputs.
-A stage has a `name`, an `agent`, optional `outcome`, optional `prompt` or
-`prompt_file`, optional `outputs`, and optional `done_when` check ids. A stage
+An agent stage has a `name`, an `agent`, optional `outcome`, optional `prompt` or
+`prompt_file`, optional `outputs`, and optional `done_when` check ids. A gate stage has a `name`, a gate key (`human_review`
+or `human_input`), optional `outcome` and `outputs`, and for `human_review` the loop keys. A stage
 outcome is one line of 1 to 300 characters saying what the stage should
 produce. A prompt can refer to a run param or to an output of an earlier stage.
 Each stage of a parsed view also has a
-`kind` (`agent`, the one kind in this version) and a `range`, the lines of the
+`kind` (`agent`, `human_review` or `human_input`) and a `range`, the lines of the
 text it takes up, so a client can draw a stage and mark its lines without
 reading YAML. `GET /api/workflow` also returns `stage_fields`: for each kind of
 stage, the keys a person may edit, with their type, whether they are required
@@ -603,13 +604,10 @@ bytes makes the next run answer `trust_required`, until a save puts the bytes
 back. A name that is not one of these stops the command with a one-line
 error.
 
-`STUB_BUILD=5` makes the stub read the gate keys `human_review` and `human_input`, as a build at slice 5 does, so it runs
-a workflow with a gate. A release is at slice 4, which names those keys and does not read them. With it,
 `STUB_WORKFLOW=gated` serves a workflow that writes a draft, waits for a person to review it and then wraps up. A gate waits
 for an answer, and the stub keeps the wait of 60 minutes on its own clock. To see it, start the stub with
-`STUB_BUILD=5 STUB_WORKFLOW=gated npm run stub`, start a run with `POST /api/run`, read the run until the stage `approve` is
-`waiting`, and answer it with `POST /api/runs/{id}/stages/approve/answer` and `{ "decision": "approve" }`. A value that is
-not a slice from 1 to 5 stops the command with a one-line error.
+`STUB_WORKFLOW=gated npm run stub`, start a run with `POST /api/run`, read the run until the stage `approve` is
+`waiting`, and answer it with `POST /api/runs/{id}/stages/approve/answer` and `{ "decision": "approve" }`.
 
 `STUB_WITHOUT` takes operations out of the `capabilities` of the session, as a
 comma separated list of `operationId`s, to show the page against a server that
@@ -796,10 +794,8 @@ To run the HTTP tests of the stub against the real server, set `WC_SERVER_BIN` t
 WC_SERVER_BIN=/path/to/konductor npx vitest run stub-api
 ```
 
-Build the binary with the `preview-slice-5` feature (`cargo build --features preview-slice-5` in `cli/konductor-rs`), so that
-it reads the gate keys and the gate cases of the suite run. A binary without it serves the `agent` kind of stage only, and those
-cases fail. The gate cases give the fake harness an entry that defers each gate to the route, and moving time waits for a run
-that waits for a person.
+The gate cases of the suite give the fake harness an entry that defers each gate to the route, and moving time waits for a
+run that waits for a person.
 
 The real-server suite needs the `flock(1)` program on the host, which the clock of the tests uses to see that the server
 has given the workspace lock back. Linux has it, and a stock macOS does not.
@@ -882,8 +878,7 @@ a review is rejected and the run repeats its draft and asks again on pass 2, an 
 file is read from the project, and a run is stopped while it waits. They run the workflow `e2e/real/gates.yml`, which
 the script copies to the temporary project and trusts, and they read the files of the gates from the folder that
 `WC_REAL_PROJECT` names. The script turns them on with `WC_REAL_GATES=1` only when `flow check gates` takes the file,
-which needs a binary built with the `preview-slice-5` feature (`cargo build --features preview-slice-5` in
-`cli/konductor-rs`, as the real-server workflow does). With a release binary, or against the stub, they are left out of the list, not failed.
+which every build of this version does. Against the stub, or a binary that does not read the gate keys, they are left out of the list, not failed.
 `WC_REQUIRE_GATES=1` makes a server that does not take the workflow an error instead: the script exits 1 and prints what `flow check gates` said. The real-server workflow sets it.
 The stand-in `kiro-cli` is the same one: the agent stages of `gates` wait two seconds and report success, and the gates
 wait for the page, which is what the cases check.
@@ -2041,8 +2036,8 @@ to Canvas returns to the canvas view it was left from.
 - The panes of the side column are labelled in the code font, small and spaced,
   so they read as the labels of a panel.
 - The intent is a wider purple card. Each stage is a card with the number of its
-  step in the run order, a tile holding the glyph of its agent's kind, its name
-  in the code font, `agent · harness`, and one line for the stage outcome or the
+  step in the run order, a tile holding the glyph of its agent's kind (the person icon for a gate), its name
+  in the code font, `agent · harness` (a gate shows neither), and one line for the stage outcome or the
   first prompt line. A stage with `prompt_file` and no outcome shows no prompt
   text. The card's `title` keeps the full source text.
 - The glyph set is in `src/canvas/agent-icon.tsx`, one shape per kind of work

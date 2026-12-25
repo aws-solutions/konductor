@@ -90,8 +90,7 @@ describe('the loop corpus at slice 4', () => {
   });
 });
 
-// The gate cases, which the Rust loader checks when it is built with the gate keys. The stub reads them as a build of
-// slice 5.
+// The gate cases, which the Rust loader checks too.
 const GATE_DIR = fileURLToPath(
   new URL('../../api/corpus-gates/', import.meta.url),
 );

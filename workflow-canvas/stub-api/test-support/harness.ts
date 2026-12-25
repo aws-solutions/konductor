@@ -18,17 +18,6 @@ import { StubClient } from './stub-client.ts';
 
 export const LAUNCH_CODE = 'test-launch-code';
 
-/**
- * The `stage_fields` that a server serves: the `agent` kind alone below slice 5, and all three kinds from a build that
- * reads the gate keys. The stub is at slice 4 unless a test gives it a build, and the real server of this suite is built
- * with the `preview-slice-5` feature, as the README says.
- */
-export function servedFields<T extends { agent: unknown }>(
-  fields: T,
-): T | Pick<T, 'agent'> {
-  return SERVER_BIN ? fields : { agent: fields.agent };
-}
-
 /** A stub on a free port, with a clock and a client that belong to it. */
 export interface TestStub {
   stub: Pick<RunningStub, 'host' | 'port' | 'origin' | 'launchCode' | 'close'>;

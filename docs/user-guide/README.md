@@ -90,7 +90,7 @@ rather than implicit in a prompt.
 | Specialists, not a generalist | 11 agents with scoped tools and 79 on-demand knowledge modules, instead of one agent that must hold everything at once. |
 | Work is checked, not just produced | Agents apply a maker-checker pass to their own output, and the orchestrator verifies handoffs before moving on. |
 | Repeatable procedures | 19 SOPs encode multi-step procedures (design review, code review, test-coverage review) as explicit numbered steps with `MUST`/`MUST NOT` constraints. |
-| Recipes the CLI runs (Preview) | A recipe is a YAML file of stages. `konductor flow run` runs each stage in a fresh agent session, in order, and the canvas shows it in a browser. See [Workflows](workflows/README.md). |
+| Recipes the CLI runs (Preview) | A recipe is a YAML file of stages. `konductor flow run` runs each agent stage in a fresh agent session and asks you at a gate, in order, and the canvas shows it in a browser. See [Workflows](workflows/README.md). |
 | Editable behaviour | Routing rules, delegation format, and quality gates are Markdown files. You can read and change them — see [Contributing and customizing](appendix/contributing.md). |
 
 ### What Konductor is *not*

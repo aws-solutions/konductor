@@ -607,7 +607,6 @@ fn an_approved_review_in_the_middle_of_a_body_is_asked_again_on_each_pass_of_a_f
 // --- The example of the spec ---------------------------------------------------------------------------------------
 
 /// The example of "Gate keys" in the spec: a question, a stage that writes, and a review that sends a rejection back.
-#[cfg(feature = "preview-slice-5")]
 const EXAMPLE: &str = "format: konductor/1
 version: 0.1.0
 name: t
@@ -628,7 +627,6 @@ stages:
     max_iterations: 3
 ";
 
-#[cfg(feature = "preview-slice-5")]
 #[test]
 fn the_example_file_runs_two_passes_of_write_and_approve() {
     let _serial = one_at_a_time();
@@ -680,10 +678,8 @@ fn the_example_file_runs_two_passes_of_write_and_approve() {
 }
 
 /// A source with no files, for a workflow text that names none.
-#[cfg(feature = "preview-slice-5")]
 struct NoFiles;
 
-#[cfg(feature = "preview-slice-5")]
 impl workflow_core::WorkflowSource for NoFiles {
     fn workflow_bytes(&self, _: &str) -> Option<Vec<u8>> {
         None

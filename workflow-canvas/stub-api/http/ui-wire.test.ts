@@ -18,7 +18,7 @@ import { withStages } from '../../src/designer/core/stage-text.ts';
 import { STAGE_FIELDS } from '../core/fields.ts';
 import { sha256Hex } from '../core/hash.ts';
 import { SAMPLE_FILES } from '../core/sample.ts';
-import { LAUNCH_CODE, servedFields, useStub } from '../test-support/harness.ts';
+import { LAUNCH_CODE, useStub } from '../test-support/harness.ts';
 import { SERVER_BIN } from '../test-support/real-server.ts';
 import { oneStageWorkflow } from '../test-support/workflows.ts';
 
@@ -87,9 +87,7 @@ describe('the wire types of the page read GET /api/workflow', () => {
         ],
       },
       diagnostics: [],
-      // The page reads every kind the server sends: the `agent` kind alone below slice 5, and the two gate kinds too
-      // from a build that reads their keys.
-      stageFields: servedFields(STAGE_FIELDS),
+      stageFields: STAGE_FIELDS,
     });
   });
 });

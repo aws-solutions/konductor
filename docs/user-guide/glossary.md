@@ -236,7 +236,7 @@ Troubleshooting section. 19 ship; 18 are user-facing. Contrast **skill**.
 
 ### Stage
 
-One step of a **recipe**. Each stage hands its prompt to one **agent**, in a fresh session.
+One step of a **recipe**. An agent stage hands its prompt to one **agent**, in a fresh session. A gate stage asks a person.
 
 ### STRIDE
 

@@ -86,7 +86,7 @@ describe('the shipped pre-review critique workflow', () => {
     ]);
     expect(params['critique_scope']?.default).toBe('uncommitted');
     expect(params['output_dir']?.default).toBe('.agents/scratchpad');
-    // `mode: interactive` needs a human-input stage and per-stage conditions,
+    // `mode: interactive` needs per-stage conditions, which are a later slice,
     // so the port runs the SOP's `auto` default and promises no other.
     expect(params['mode']).toBeUndefined();
   });
