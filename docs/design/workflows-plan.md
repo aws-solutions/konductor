@@ -289,7 +289,7 @@ flowchart LR
 | 7e4  | 7e3                                  | The start failures read the stage state that 7e3 settles.                                                                                                      |
 | 7e5  | 7e4                                  | Repeats test a reserve that fails on a second pass, which 7e4 adds.                                                                                            |
 | 7e6  | 7e5                                  | Ordered after 7e5: the time limits hold for each child session, a repeat's included.                                                                           |
-| 7e7  | 7e6                                  | Ordered after 7e6: waiting is in a child run that starts and repeats.                                                                                          |
+| 7e7  | 7e6                                  | Waiting reads the shared hour of 7e6, which a gate wait does not count in, in a child run that starts and repeats.                                             |
 | 7e8  | 7e7                                  | Stop and the settle act on a tree whose runs can wait.                                                                                                         |
 | 7f   | 7e8                                  | A resume starts a child run, and a stop can end it.                                                                                                            |
 | 7e9  | 7e8, 7f                              | The refusal on `flow run` lifts once a tree can run, wait and stop, with the refusal of 7f to resume a child run.                                              |
@@ -1835,8 +1835,14 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
 - A check that passes no resolver, or the empty resolver, is the check of one file alone of the
   [`used` map](workflows-spec.md#reuse-canvas).
 
-**Run guards.** This table is the one place that says which step refuses a route that starts, continues or stops a
-`uses` run, and which step lifts the refusal, on the real server and in the stub; the steps name it and do not restate it. A
+**Run guards.** This table is the one place that says which step refuses a route that answers for a `uses` file or
+starts, continues or stops a `uses` run, and which step lifts the refusal, on the real server and in the stub; the
+steps name it and do not restate it. `Stub in full` and `Server in full` are the first steps at which each answers the
+route with every field the contract gives it, and a refusal lifts no earlier than that step; `none` means the route is
+not refused. The contract adds a field first and each side serves it from its own step, and in between the contract
+tests compare only the served fields, through the `servedFields` and `contract_stage_fields` filters that 7g adds for
+`stage_fields` and through examples that gain a field only at the step that serves it on both sides (7h for the `used`
+map), as in slice 5 (the served-fields rule); a route that no step refuses answers without the field until its in-full step. A
 refusal is 422 `not_available` with the message of 7a. A `uses` run is a run whose workflow file holds a `uses`
 stage when the route is asked. `Stub reaches it` is the first step at which the stub can be
 asked the route for a `uses` run: it reads a `uses` file from 7b2 and holds child runs from 7g5. The stub serves a
@@ -1847,14 +1853,19 @@ user can start a child run before that refusal exists. Its row below means, on b
 until the lift, then 409 `cannot_resume` with reason `child_run`, from 7h3 on the real server and 7g6 in the stub. `getRun` of a child run
 only reads it, and `listRuns` leaves child runs out from 7g5 in the stub and 7h2 on the real server.
 
-| Route                                | Server refuses | Server lifts | Stub reaches it | Stub refuses | Stub lifts |
-| ------------------------------------ | -------------- | ------------ | --------------- | ------------ | ---------- |
-| `startRun` of a `uses` file          | 7a6            | 7h3          | 7b2             | 7b2          | 7g6        |
-| `resumeRun` of a `uses` run          | 7a6            | 7h3          | 7b2             | 7b2          | 7g6        |
-| `resumeRun` by a child run's id      | 7e9            | 7h3 (409 `child_run`) | 7g5             | 7g5          | 7g6 (409 `child_run`) |
-| `answerStage` by a child run's id    | 7e9            | 7h4          | 7g5             | 7g5          | 7g6        |
-| `sendStageInput` by a child run's id | 7e9            | 7h4          | 7g5             | 7g5          | 7g6        |
-| `stopRun` by a child run's id        | 7e9            | 7h4          | 7g5             | 7g5          | 7g6        |
+| Route                                | Server refuses | Server lifts          | Stub reaches it | Stub refuses | Stub lifts            | Stub in full | Server in full |
+| ------------------------------------ | -------------- | --------------------- | --------------- | ------------ | --------------------- | ------------ | -------------- |
+| `getWorkflow` of a `uses` file       | none           | none                  | 7b2             | none         | none                  | 7g4 (served-fields rule) | 7h (served-fields rule) |
+| `openWorkflow` of a `uses` file      | 7a6            | 7h                    | 7b2             | 7b2          | 7g4                   | 7g4          | 7h             |
+| `createWorkflow` of a `uses` file    | 7a6            | 7h                    | 7b2             | 7b2          | 7g4                   | 7g4          | 7h             |
+| `checkWorkflow` of a `uses` file     | 7a6            | 7h                    | 7b2             | 7b2          | 7g7                   | 7g7          | 7h             |
+| `saveWorkflow` of a `uses` file      | 7a6            | 7h                    | 7b2             | 7b2          | 7g7                   | 7g7          | 7h             |
+| `startRun` of a `uses` file          | 7a6            | 7h3                   | 7b2             | 7b2          | 7g6                   | 7g5          | 7h2            |
+| `resumeRun` of a `uses` run          | 7a6            | 7h3                   | 7b2             | 7b2          | 7g6                   | 7g5          | 7h2            |
+| `resumeRun` by a child run's id      | 7e9            | 7h3 (409 `child_run`) | 7g5             | 7g5          | 7g6 (409 `child_run`) | 7g5          | 7h2            |
+| `answerStage` by a child run's id    | 7e9            | 7h4                   | 7g5             | 7g5          | 7g6                   | 7g5          | 7h2            |
+| `sendStageInput` by a child run's id | 7e9            | 7h4                   | 7g5             | 7g5          | 7g6                   | 7g5          | 7h2            |
+| `stopRun` by a child run's id        | 7e9            | 7h4                   | 7g5             | 7g5          | 7g6                   | 7g5          | 7h2            |
 
 **Stub corpus.** This table is the one place that says which `corpus-uses` cases the stub corpus test runs at each stub
 step; the steps name it and do not restate it. A skipped case names the step that runs it.
@@ -2007,7 +2018,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7j   | canvas         | Reuse canvas: the Execution tab, the link                                                     | 8 / 200 / 250 / 0          |
 | 7j2  | canvas         | Reuse canvas: the Execution tab, the end sentences                                            | 3 / 50 / 200 / 0           |
 | 7k   | every layer    | The release: the build slice, the resolver at every Rust caller, the feature and the filters removed, the contract patch, the Library rows and the CHANGELOG line | 80 / 200 / 200 / 75        |
-| 7k2  | docs           | The release: the user guide, the canvas guide and the READMEs                                                | 20 / 150 / 0 / 0           |
+| 7k2  | docs           | The release: the user guide, the canvas guide and the READMEs                                                | 21 / 150 / 50 / 0          |
 
 - **Why:** a review or a plan that many workflows need should be written once, with its own loops, gates and checks.
 - **YAML keys:** `stages[].uses` and `stages[].with`, and the loop keys, `outputs` and `done_when` on a `uses` stage.
@@ -2174,14 +2185,12 @@ The rule-group table gives the rule group of each step, in the subsections of
 ### 7a6: The refusals on the real server
 
 - **Adds:** in the real server, the refusals of [Run guards](#slice-7-reuse) that name 7a6, with the code of a planned
-  Library row, reused for a `uses` file and checked after `invalid_workflow`; and the workflow routes (`checkWorkflow`,
-  `saveWorkflow`, `openWorkflow` and `createWorkflow`, as 5a refused a gate file there) refuse a `uses` file that
-  checks clean the same way until 7h lifts it. Each is a preview-only answer outside the contract, with the message of
+  Library row, reused for a `uses` file and checked after `invalid_workflow`, on the workflow routes as 5a refused a gate file
+  there. Each is a preview-only answer outside the contract, with the message of
   7a.
 - **Needs:** 7a.
-- **Tests:** the 422 `not_available` of `startRun`, `resumeRun` and each workflow route on a `uses` file that checks
-  clean, each with that message, the refusals of [Run guards](#slice-7-reuse) that name 7a6 among them;
-  `getWorkflow` of the same file, which is not refused.
+- **Tests:** the refusals of [Run guards](#slice-7-reuse) that name 7a6, on a `uses` file that checks clean, each with
+  that message; `getWorkflow` of the same file, which is not refused.
 - **Demo:** in a build with `preview-slice-7`, `startRun` of a file with a `uses` stage answers 422 `not_available`.
 
 ### 7a7: The worst case
@@ -2225,15 +2234,13 @@ The rule-group table gives the rule group of each step, in the subsections of
   changed as in 7a (the kind table row drops `uses`, and the `STAGE_KIND_AMBIGUOUS` case moves to `run`). The corpus
   test runs and skips the cases of `corpus-uses` at `STUB_BUILD` 7 as the Stub corpus table says. It checks a
   case as the Resolver callers section says. At `STUB_BUILD` 7 the stub has the refusals
-  of [Run guards](#slice-7-reuse) that name 7b2, and its workflow routes (`checkWorkflow`, `saveWorkflow`, `openWorkflow` and `createWorkflow`, not
-  `getWorkflow`) refuse a `uses` file that checks clean
-  with 422 `not_available` until 7g4 serves it, as the real server does from 7a6 until 7h.
+  of [Run guards](#slice-7-reuse) that name 7b2, on a `uses` file that checks clean.
   Its size is the stub ports of the kind, keys, `with` and loop rules of 7a and 7a1 in `validator.ts` and `model.ts`,
   those refusals and the workflow-route refusal, their validator test cases, and the corpus test's reader and skip lines.
 - **Needs:** 7b, 7a1, 7a6.
 - **Tests:** the test files that Adds names (`validator.test.ts`); the stub validator suite and the shared conformance files against both loaders for the rules of 7a and
   7a1, the stub corpus test with the cases that the Stub corpus table runs at 7b2, and the refusals of
-  Run guards that name 7b2, and the 422 `not_available` of each of those routes on a `uses` file that checks clean.
+  [Run guards](#slice-7-reuse) that name 7b2, each on a `uses` file that checks clean.
 - **Demo:** the stub loader gives the engine's answer on each one-file case of 7a and 7a1.
 
 ### 7b4: The stub resolver and its codes
@@ -2283,7 +2290,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   rule that keeps `stages/` for the newest 20 trees, with a tree as one entry and no removal at the start of a child
   run.
 - **Needs:** 7c.
-- **Tests:** a reader that finds the lock held by the run at the top and does not settle a fixture child run; one that
+- **Tests:** a reader that finds the lock held by the run at the top and does not settle a fixture child run; a stop
+  rule asked from a child run, which reads the run at the top from the lock; one that
   finds it held by an unrelated run, which leaves the child run unsettled too; 21 fixture
   runs with child runs among them, which keep `stages/` of the newest 20 trees, a tree removed whole; and a start of a
   child run that removes nothing.
@@ -2378,7 +2386,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   with no repeat; a child with an exhausted `continue` tail and a later stage blocked with `SESSION_FAILED`, which gives
   `SESSION_FAILED` and no repeat; a grandchild that fails, which gives `CHILD_FAILED` on the child's `uses` stage and
   again on the parent's; a declared output that the child did not leave (`OUTPUT_MISSING`), one it left as it was
-  (`OUTPUT_UNCHANGED`) and a `done_when` check that fails (`CHECK_FAILED`) on the `uses` stage.
+  (`OUTPUT_UNCHANGED`) and a `done_when` check that fails (`CHECK_FAILED`) on the `uses` stage. A gate in a child answers from its script; the parent's `waiting` is 7e7's and these tests
+  do not read it.
 - **Demo:** a test halts a child run and reads `CHILD_FAILED` and its `detail` on the parent's stage.
 
 ### 7e4: A child run that cannot be made
@@ -2401,7 +2410,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   parent `on_fail` over a child whose check could not start, which halts with no second child run; a child
   `human_review` rejected on the first child run and approved on the second, from one script list under its child key;
   a list of session entries under a child key taken in order across two child runs; the repeat context of the entry
-  after a `CHILD_FAILED` tail, which has no `Failed checks` text.
+  after a `CHILD_FAILED` tail, which has no `Failed checks` text. A gate in a child answers from its script; the parent's `waiting` is 7e7's
+  and these tests do not read it.
 - **Demo:** a test repeats a child run twice under a parent loop.
 
 ### 7e6: The time limits of a child run
@@ -2534,13 +2544,13 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7g4: The stub serves reuse workflow documents
 
-- **Adds:** in the stub, the lift of 7b2's workflow-route refusal, the `uses` entry that 7g puts in `STAGE_FIELDS`, which `stageFieldsOf` serves from here at
+- **Adds:** in the stub, the lifts of [Run guards](#slice-7-reuse) that name 7g4, the `uses` entry that 7g puts in `STAGE_FIELDS`, which `stageFieldsOf` serves from here at
   `STUB_BUILD` 7, the place rule of `checkWorkflow` (the root's place, a project file for a root with no file), the callers of 7g4 in
   [Resolver callers](#slice-7-reuse), `scope` on a workflow
-  document, and the `used` map on the answers of `getWorkflow`, `openWorkflow` and `createWorkflow`; the answers of
-  `checkWorkflow` and `saveWorkflow` get it in 7g7.
+  document, and the `used` map on the answers of `getWorkflow`, `openWorkflow` and `createWorkflow`.
 - **Needs:** 7g2.
-- **Tests:** the stub suite, with one case for each: each place rule of `checkWorkflow`, `scope` on a project root, a
+- **Tests:** the stub suite, with one case for each: the lifts of [Run guards](#slice-7-reuse) that name 7g4, each place
+  rule of `checkWorkflow`, `scope` on a project root, a
   user root and a root with no file, a `used` view with each field, its `params` in the order of the used workflow's file, and the views of `uses: a/b` and of a
   stage with a `USES_` code, as the [`used` map](workflows-spec.md#reuse-canvas) gives them. The cases for the real server are skipped against it, each skip naming 7h.
 - **Demo:** `curl` on the stub answers a workflow document with a `uses` stage, its `used` map and its `scope`.
@@ -2582,11 +2592,11 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** the `used` map in `workflow-engine/core/src/view.rs`, one entry for each `uses` stage, built from the
   reach of 7a8, in the check answer of the core, and with it in
   `flow check --json`, the stub's check answer in `workflow-canvas/stub-api/core/workflow-api.ts` (which serves there the map that 7g4
-  builds for the workflow routes, and adds no stub rule) and the `.json` files of the folder cases of `corpus-uses`, which both
+  builds for the workflow routes, and adds no stub rule), with the lifts of [Run guards](#slice-7-reuse) that name 7g7, and the `.json` files of the folder cases of `corpus-uses`, which both
   loaders compare, so both corpus readers compare `used`, the stub's in `workflow-canvas/stub-api/core/corpus.test.ts`. 7g7 adds about 15 lines of
   `used` map to each folder case of Corpus cases.
 - **Needs:** 7a8, 7g4.
-- **Tests:** unit, on the core:
+- **Tests:** the lifts of [Run guards](#slice-7-reuse) that name 7g7, on the stub; and unit, on the core:
   - the cases of the [`used` map](workflows-spec.md#reuse-canvas): each field for a used workflow with a gate at
     depth 3; `params` in the order of the used workflow's file, with two params declared out of name order; a file
     with no `uses` stage, and a check that passes no resolver or the empty one; two `uses` stages of one name; a stage
@@ -2598,8 +2608,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7h: The real server's workflow routes
 
-- **Adds:** the callers of 7h in [Resolver callers](#slice-7-reuse), `scope` on a workflow document, the lift of 7a6's refusal on
-  the workflow routes, the `used` view that 7g7
+- **Adds:** the callers of 7h in [Resolver callers](#slice-7-reuse), `scope` on a workflow document, the lifts of [Run guards](#slice-7-reuse) that name
+  7h, the `used` view that 7g7
   builds, the `trusted` flag of `getWorkflow` reading the reach that 7d hashes, the `uses` entry of `stage_fields` served from `workflow-engine/core/src/view.rs` at build 7, with
   `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs` keeping the `uses` kind of the contract
   example under `preview-slice-7`, `servedFields` in `workflow-canvas/stub-api/test-support/harness.ts` keeping the `uses` kind for the real server under `preview-slice-7`, and the place of `checkWorkflow`, with the `used` map that 7g7 puts in the check
@@ -2609,7 +2619,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   `validate.test.ts` and `workflow.test.ts` answer on
   both servers. It removes the entries of `workflow-canvas/stub-api/test-support/real-server-skips.ts` that its Tests lift.
 - **Needs:** 7a6, 7d, 7g4, 7g7.
-- **Tests:** the test files that Adds names (`harness.ts`, `openapi.test.ts`, `real-server-skips.ts`, `validate.test.ts`, `workflow.rs` and `workflow.test.ts`); the `uses` entry of `stage_fields` served by the stub and the real server and equal to the contract
+- **Tests:** the test files that Adds names (`harness.ts`, `openapi.test.ts`, `real-server-skips.ts`, `validate.test.ts`, `workflow.rs` and `workflow.test.ts`); the lifts of
+  [Run guards](#slice-7-reuse) that name 7h; the `uses` entry of `stage_fields` served by the stub and the real server and equal to the contract
   example at build 7, and absent at the released build (5, or 6 if slice 6 ships first); the workflow-route cases of
   7g4 against the real server, with their skips removed; the `used` views of `uses: a/b` and of a stage
   with `USES_TARGET_INVALID`, as the [`used` map](workflows-spec.md#reuse-canvas) gives them, and one with each field for a used workflow that holds a gate at depth 3 (`asks_input` and `asks_review` true,
@@ -2795,13 +2806,15 @@ The rule-group table gives the rule group of each step, in the subsections of
 ### 7k2: The release guides
 
 - **Adds:** the user guide takes reuse out of "Not in this build" and has a section and an example pair
-  (`workflow-engine/examples/hello-reuse.yml` and `hello-review.yml`) with its fake script `hello-reuse.fake.json`, in the Markdown guide
+  (`workflow-engine/examples/hello-reuse.yml` and `hello-review.yml`) with its fake script `hello-reuse.fake.json`, a test in `cli/konductor-rs/tests/flow_run_e2e.rs` that runs
+  `hello-reuse` on that script, as the loop and gate examples have, in the Markdown guide
   and in `tools/build-user-guide/html_workflow_edits.py`, and `docs/guides/your-first-workflow.md` (the slice list and
   the reuse line). It updates `cli/README.md` and adds the sections Add a Workflow stage and Follow a child run to
   `docs/user-guide/workflows/use-the-canvas.md` with their screenshots. Do not tag a release between the merge of 7k and the merge of 7k2, so the tagged
   release that holds 7k holds it too.
 - **Needs:** 7k.
-- **Checks:** the user guide builds, and the example pair runs on the fake harness with its fake script.
+- **Checks:** the user guide builds, and the `flow_run_e2e.rs` test runs the example pair on the fake harness with its
+  fake script.
 - **Demo:** a person reads how to run one workflow from a stage of another, and runs the example.
 
 ## Slice 11a: SOP library, first port
