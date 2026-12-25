@@ -310,7 +310,7 @@ flowchart LR
 | 7j   | 7g, 7h4, 7i2                          | The run view reads a child run from the real server and draws the node that 7i2 adds.                                                                           |
 | 7j2  | 7j                                   | The sentences show on the stages that 7j links.                                                                                                                |
 | 7k   | 7e9, 7i4, 7j2                        | The constant moves once, when the engine and the canvas honor the keys (D13).                                                                                  |
-| 7k2  | 7k                                   | The guides describe the build that 7k releases, and ship in the same release.                                                                                  |
+| 7k2  | 7k                                   | The guides describe the build that 7k releases, and ship in the same cut release.                                                                                  |
 | 11a  | 2, 3a                                | The port uses params, outputs and checks.                                                                                                                  |
 | 14   | 2, 3a                                | An export states outputs and param defaults (slice 2) and renders the checks (3a).                                                                         |
 
@@ -1677,7 +1677,7 @@ A stage can run another workflow as a child run. The rules are in the [spec](wor
 slice has forty-nine steps, each its own pull request. The steps before 7k leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
 and `with` report as the spec's [Keys](workflows-spec.md#keys) rule says until 7k raises the constant in the engine
 (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine key
-and the canvas control reach a user in the same release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
+and the canvas control reach a user in the same cut release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
 crate, and the adapters and CLI crates forward it. With the feature on, the build slice is 7 and the skipped slices are
 3b and 6, because no engine code or canvas control serves the keys of slice 6. If slice 6 ships first, the list holds 3b
 only, and 7a leaves it so. If slice 6 ships while the steps before 7k are open, its release step drops 6 from the skip lists
@@ -1694,6 +1694,7 @@ request a reviewer can read in one sitting. These may cross a layer:
 - moving an existing test case that the step would break;
 - a guard that keeps another layer refusing the behavior until its own step lands;
 - the doc lines that describe the step's own behavior;
+- the contract's diagnostics rows and the stub build setting, in the step that adds them;
 - the stub constants, and the served entries of the stub and of the real server, wherever the code that serves
   them sits: the `uses` entry of `STAGE_FIELDS` and `stage_fields`, the `with` key rows, and the `used` map of a
   check answer, with the test filters that 7g puts in front of them;
@@ -1704,7 +1705,7 @@ request a reviewer can read in one sitting. These may cross a layer:
 - the lines that pass the resolver at the callers that Resolver callers names for the step.
 
 The release step, 7k, raises the build slice in the engine and the stub together (D13) and is the one step that
-touches more than one layer; its guides are 7k2, in the same release, the one exception to docs that ship in the
+touches more than one layer; its guides are 7k2, in the same cut release, the one exception to docs that ship in the
 same change as the feature. In this slice a release is cut when a version is tagged; a merge of a step to main is
 not a cut release. A step that changes more than one layer outside
 these exceptions is split (size rule 6).
@@ -1811,14 +1812,15 @@ refusal is 422 `not_available` with the message of 7a. `Stub reaches it` is the 
 asked the route for a `uses` run: it reads a `uses` file from 7b2 and holds child runs from 7g5. The stub serves a
 route before the real server, because its steps come first, and it refuses the route from the step that reaches it
 until the step that serves it, so the stub answers a route for a `uses` run only from the step at which it can run
-one. A child run's id is never resumed, so it has no row: the engine refuses it from 7f, which 7e9 needs, so no child
-run exists without it, and the real server answers 409 `cannot_resume` with reason `child_run` from 7h3. `getRun` and
+one. A child run's id is never resumed: its row lifts to 409 `cannot_resume` with reason `child_run`, and
+the engine refuses it from 7f, which 7e9 needs, so no user can start a child run before that refusal exists. `getRun` and
 `listRuns` of a child run only read it.
 
 | Route                                | Server refuses | Server lifts | Stub reaches it | Stub refuses | Stub lifts |
 | ------------------------------------ | -------------- | ------------ | --------------- | ------------ | ---------- |
 | `startRun` of a `uses` file          | 7a6            | 7h3          | 7b2             | 7b2          | 7g6        |
 | `resumeRun` of a `uses` run          | 7a6            | 7h3          | 7b2             | 7b2          | 7g6        |
+| `resumeRun` by a child run's id      | 7h2            | 7h3          | 7g5             | 7g5          | 7g6        |
 | `answerStage` by a child run's id    | 7h2            | 7h4          | 7g5             | 7g5          | 7g6        |
 | `sendStageInput` by a child run's id | 7h2            | 7h4          | 7g5             | 7g5          | 7g6        |
 | `stopRun` by a child run's id        | 7h2            | 7h4          | 7g5             | 7g5          | 7g6        |
@@ -1917,7 +1919,7 @@ checked at that Outcome from its `Holds` step.
 | Loops                                     | `on_exhausted: continue` on a `uses` stage that reaches a `human_review` stage at depth 1 and at depth 3                                                                                                                                                                                                 | Reuse keys, the used workflow | 7a8  | folder    | 7a8   | 4       | `INVALID_VALUE` at the `on_exhausted` value                                                                                               |                                                                                                                                     |
 | Loops                                     | `on_exhausted: halt` on a `uses` stage that reaches a `human_review` stage                                                                                                                                                                                                                               | Reuse keys, the used workflow | 7a8  | folder    | 7a8   | 1       | clean, pins `INVALID_VALUE`                                                                                                               |                                                                                                                                     |
 | Loops                                     | `on_exhausted: continue` there with no `on_fail`                                                                                                                                                                                                                                                         | Reuse keys, the used workflow | 7a8  | folder    | 7a8   | 1       | `MISSING_KEY` only at the stage                                                                                                           |                                                                                                                                     |
-| One `USES_` code for a stage              | a `uses` stage with `USES_TARGET_INVALID` whose target holds a `human_input` stage in a body, or a `human_review` stage under `on_exhausted: continue`                                                                                                                                                   | Reuse keys, the used workflow | 7a8  | folder    | 7a8   | 2       | `USES_TARGET_INVALID` only at the `uses` value                                                                                            |                                                                                                                                     |
+| One `USES_` code for a stage              | a `uses` stage in a body whose target, with `USES_TARGET_INVALID`, reaches a `human_input` stage, and one with `on_exhausted: continue` whose target, with `USES_TARGET_INVALID`, reaches a `human_review` stage                                                                                         | Reuse keys, the used workflow | 7a8  | folder    | 7a8   | 2       | `USES_TARGET_INVALID` only at the `uses` value                                                                                            |                                                                                                                                     |
 | One `USES_` code for a stage              | a `uses` stage in a body whose target the check does not read                                                                                                                                                                                                                                            | Reuse keys, the used workflow | 7a8  | unit only |       |         | clean, pins `INVALID_VALUE`                                                                                                               | a folder case's resolver reads every target                                                                                         |
 
 The rule-group table gives the rule group of each step, in the subsections of
@@ -1987,7 +1989,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   `no_output` for a `uses` stage. `answerStage` answers 409 `gate_unverified` on a waiting `uses` stage, and it,
   `sendStageInput` and `stopRun` take a child run's id. A workflow document carries `scope`. `getRunWorkflow` of a child run serves its kept copy, with `changed`
   computed against its own hash. The contract takes three
-  minor versions, or more if a release falls between two steps of one version: one that 7a1 opens and 7b completes,
+  minor versions, or more if a release is cut between two steps of one version: one that 7a1 opens and 7b completes,
   one that 7g opens and 7g2 completes, and one in 7g3.
 - **Not doing:** `extends` and layers (slice 8); `for_each` and conditions on a `uses` stage, an advisory failure that
   the parent reads as a value, and a budget for a tree (slice 12); a `uses` stage inside a parallel stage (slice 6
@@ -2554,8 +2556,9 @@ The rule-group table gives the rule group of each step, in the subsections of
   `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs` keeping the `uses` kind of the contract
   example under `preview-slice-7`, `servedFields` keeping the `uses` kind for the real server under `preview-slice-7`, and the place of `checkWorkflow`, with the `used` map that 7g7 puts in the check
   answer.
-  It adds the `POST /api/validate` and `GET /api/workflow` examples with a `uses` stage and its `used` map, with no change
-  to the contract version, which `validate.test.ts` and `workflow.test.ts` answer on
+  It adds the `POST /api/validate` and `GET /api/workflow` examples with a `uses` stage and its `used` map, in the next patch
+  version of the contract, with its `openapi.test.ts` cases for the version paragraph and `info.version`, which
+  `validate.test.ts` and `workflow.test.ts` answer on
   both servers.
 - **Needs:** 7a6, 7d, 7g4, 7g7.
 - **Tests:** the `uses` entry of `stage_fields` served by the stub and the real server and equal to the contract
