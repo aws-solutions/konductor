@@ -2576,9 +2576,8 @@ The rule-group table gives the rule group of each step, in the subsections of
     at that point (3b, and 6 when slice 6 has not shipped). `workflow-engine/core/tests/keys.rs` and
     `workflow-canvas/stub-api/core/keys.test.ts` assert slice 7 and that skip list with no feature or setting, and drop
     the variants that 7a and 7b added.
-  - **Resolver.** The resolver becomes a required argument, as the Resolver callers paragraph says. 7k adds the empty
-    resolver and the `test-support` feature to the core crate, and turns the feature on in the dev-dependencies of the
-    core crate itself, the adapters and the CLI.
+  - **Resolver.** The resolver becomes a required argument, and the empty resolver and its feature come in, as the
+    Resolver callers paragraph says.
   - **Preview removed.** The `preview-slice-7` feature, the stub setting, the CI steps that use them and the
     `stage_fields` filters of `servedFields` and `contract_stage_fields` go, and so do the feature and setting gates of
     the `corpus-uses` readers. The `BUILD_SLICE` paragraph of
