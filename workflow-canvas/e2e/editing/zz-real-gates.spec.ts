@@ -3,7 +3,7 @@ import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { sharedSession } from '../support/session';
-import { stopLiveRuns } from '../support/stub-workflow';
+import { rootName, stopLiveRuns } from '../support/stub-workflow';
 import { WorkflowCanvasPage } from '../support/workflow-canvas-page';
 
 // A person at each gate of a run on the real server, through the page. The cases need a server that reads the gate keys
@@ -58,17 +58,15 @@ async function runToReview(page: Page) {
   return canvas;
 }
 
-// The recipe the session is on when this file starts, which the cases put back, so the specs after them find the root
-// where they would on the stub.
+// The recipe that the server has open when this file starts, which the cases put back, so the specs after them find the
+// root where they would on the stub. The shared session names the recipe that the run began on, which an earlier spec may
+// have moved, so the name is read from the server.
 let rootBefore = 'hello';
 
-test.beforeAll(async ({ browser }) => {
-  const page = await browser.newPage();
-  await new WorkflowCanvasPage(page).openStartScreen();
-  const keep = page.getByRole('button', { name: /^Keep editing / });
-  await expect(keep).toBeVisible();
-  rootBefore = ((await keep.textContent()) ?? '').replace('Keep editing ', '');
-  await page.close();
+test.beforeAll(async ({ playwright }) => {
+  const request = await playwright.request.newContext();
+  rootBefore = await rootName(request);
+  await request.dispose();
 });
 
 test.beforeEach(() => {
@@ -81,7 +79,11 @@ test.afterEach(async ({ request }) => {
   await stopLiveRuns(request);
 });
 
-test.afterAll(async ({ browser }) => {
+test.afterAll(async ({ browser, playwright }) => {
+  // The restore is refused while a run goes, so what is left is stopped first.
+  const request = await playwright.request.newContext();
+  await stopLiveRuns(request);
+  await request.dispose();
   const page = await browser.newPage();
   await openRecipe(page, rootBefore, 'gates');
   await page.close();

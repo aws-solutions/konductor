@@ -46,7 +46,9 @@ function fakeKonductor(
     [
       '#!/bin/sh',
       `echo "$(command -v kiro-cli) $PWD $*" >> ${JSON.stringify(callsFile)}`,
-      `if [ "$2" = check ]; then exit ${readsGates ? 0 : 1}; fi`,
+      readsGates
+        ? 'if [ "$2" = check ]; then exit 0; fi'
+        : 'if [ "$2" = check ]; then echo "the gate keys are not read" >&2; exit 1; fi',
       'if [ "$2" = trust ]; then exit 0; fi',
       `echo $$ > ${JSON.stringify(pidFile)}`,
       `echo ${JSON.stringify(address)}`,
@@ -169,7 +171,6 @@ describe('scripts/real-server.sh', () => {
             `here=${JSON.stringify(HERE)}`,
             '. "$here/scripts/real-server.sh"',
             'make_project',
-            'echo "check said: $(wc -c < "$work/gates-check.log") bytes"',
             'require_gates',
             'echo "status=$?"',
           ].join('\n'),
@@ -186,6 +187,8 @@ describe('scripts/real-server.sh', () => {
     expect(required.stderr).toContain(
       'WC_REQUIRE_GATES is 1, but `flow check gates` did not take e2e/real/gates.yml',
     );
+    // What the check said follows, so that a job can show why the gate cases are off.
+    expect(required.stderr).toContain('the gate keys are not read');
 
     const left = run('');
     expect(left.stdout).toContain('status=0\n');
