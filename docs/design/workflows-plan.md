@@ -61,7 +61,7 @@ Claude native files. Those exports are slice 14.
 | 7a   | The `uses` stage kind and the `flow run` refusal                                   | Run `flow check` on a file with a `uses` stage, and read the `flow run` refusal                         | 5n                                   |
 | 7a12 | The trust checks of a `uses` stage                                                 | Run `flow trust` on a file with an agent stage and a `uses` stage and read its one agent                | 7a                                   |
 | 7a1  | The `with` values and the loop rules                                               | Run `flow check` on a file with a broken `with` value                                                   | 7a                                   |
-| 7a2  | The resolver                                                                       | Resolve `review-code` from a project file in a test and read the place found                            | 7a1                                  |
+| 7a2  | The resolver                                                                       | Resolve a project workflow from a project file in a test and read the place                             | 7a1                                  |
 | 7a3  | Missing and broken targets                                                         | Run `flow check` on a file whose `uses` names a missing workflow                                        | 7a2                                  |
 | 7a4  | Cycles                                                                             | Run `flow check` on a file that uses itself                                                             | 7a3                                  |
 | 7a13 | Depth                                                                              | Run `flow check` on a chain of five workflows                                                           | 7a4                                  |
@@ -1346,7 +1346,7 @@ A failed stage can send the run back to an earlier stage, with a limit. The rule
 [spec](workflows-spec.md#loops-slice-4). The slice has six steps, each its own pull request. Steps 4a to 4e leave
 `BUILD_SLICE` at 3a, so a loop key reports `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 4f raises the constant in the
 engine (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The
-engine key and the canvas control reach a user in the same release (D13). 4a adds a cargo feature, `preview-slice-4`, to
+engine key and the canvas control reach a user in the same tagged release (D13). 4a adds a cargo feature, `preview-slice-4`, to
 the core crate. The adapters crate and the CLI crate forward it. With the feature on, the build slice is 4 and 3b stays
 skipped. The stub takes the same setting from the environment variable `KONDUCTOR_BUILD_SLICE`, which only the test
 harnesses set: the stub suite, and from 4e the stub that Playwright starts. Tests, demos and CI jobs of 4a to 4e build
@@ -1476,8 +1476,8 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
 A run can stop at a stage for a person's decision or typed answers. The rules are in the
 [spec](workflows-spec.md#human-gates-slice-5). The slice has fifteen steps, each its own pull request. Steps
 5a to 5m leave `BUILD_SLICE` at 4, the value 4f sets, so a gate key reports `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 5n raises the
-constant in the engine and the stub together. The engine key and the canvas control reach a user in the same release
-(D13). 5a adds a cargo feature, `preview-slice-5`, to the core crate, and the adapters and CLI crates forward it. With
+constant in the engine and the stub together. The engine key and the canvas control reach a user in the same tagged
+release (D13). 5a adds a cargo feature, `preview-slice-5`, to the core crate, and the adapters and CLI crates forward it. With
 the feature on, the build slice is 5 and 3b stays skipped. The stub's tests pass slice 5 to its check, and from 5i
 `STUB_BUILD=5` sets it for a stub server that a test or a demo starts. Tests, demos and CI jobs of 5a to 5m build with the feature, and
 the release-binary test asserts slice 4 until 5n.
@@ -1838,11 +1838,11 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
 **Run guards.** This table is the one place that says which step refuses a route that answers for a `uses` file or
 starts, continues or stops a `uses` run, and which step lifts the refusal, on the real server and in the stub; the
 steps name it and do not restate it. `Stub in full` and `Server in full` are the first steps at which each answers the
-route with every field the contract gives it on each answer it does not refuse, and a refusal lifts no earlier than
-that step; `none` means the route is
+route with every field the contract gives it on each answer it does not refuse; for a route that side still refuses,
+it is the step that adds the last field of the answer the lift opens. A refusal lifts no earlier than that step; `none` means the route is
 not refused. The contract adds a field first and each side serves it from its own step, and in between the contract
-tests compare only the served fields, through the `servedFields` and `contract_stage_fields` filters that 7g adds for
-`stage_fields` and through examples that gain a field only at the step that serves it on both sides (7h for the `used`
+tests compare only the served fields, through the `servedFields` filter that 7g adds and the filter it adds to `contract_stage_fields`
+for `stage_fields` and through examples that gain a field only at the step that serves it on both sides (7h for the `used`
 map), as in slice 5 (the served-fields rule); a route that no step refuses answers without the field until its in-full step. A
 refusal is 422 `not_available` with the message of 7a. A `uses` run is a run whose workflow file holds a `uses`
 stage when the route is asked. `Stub reaches it` is the first step at which the stub can be
@@ -2131,7 +2131,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   come in 7a3), except the reads-nothing
   row, which is a check in the core crate. Its folder rows are checked here at the resolver, and at their Outcome by the
   corpus suite of 7a3.
-- **Demo:** a test resolves `review-code` from a project file and reads the place found.
+- **Demo:** a test resolves a project workflow from a project file in a folder it builds and reads the place found.
 
 ### 7a3: Missing and broken targets
 
@@ -2552,7 +2552,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   document, and the `used` map on the answers of `getWorkflow`, `openWorkflow` and `createWorkflow`.
 - **Needs:** 7g2.
 - **Tests:** the stub suite, with one case for each: the lifts of [Run guards](#slice-7-reuse) that name 7g4, each place
-  rule of `checkWorkflow`, `scope` on a project root, a
+  rule of `checkWorkflow` on the stub's `check` function (the route test is 7g7's, since Run guards refuses the route
+  until then), `scope` on a project root, a
   user root and a root with no file, a `used` view with each field, its `params` in the order of the used workflow's file, and the views of `uses: a/b` and of a
   stage with a `USES_` code, as the [`used` map](workflows-spec.md#reuse-canvas) gives them. The cases for the real server are skipped against it, each skip naming 7h.
 - **Demo:** `curl` on the stub answers a workflow document with a `uses` stage, its `used` map and its `scope`.
@@ -2598,7 +2599,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   loaders compare, so both corpus readers compare `used`, the stub's in `workflow-canvas/stub-api/core/corpus.test.ts`. 7g7 adds about 15 lines of
   `used` map to each folder case of Corpus cases.
 - **Needs:** 7a8, 7g4.
-- **Tests:** the lifts of [Run guards](#slice-7-reuse) that name 7g7, on the stub; and unit, on the core:
+- **Tests:** the lifts of [Run guards](#slice-7-reuse) that name 7g7, on the stub, with each place rule of
+  `checkWorkflow` through the route; and unit, on the core:
   - the cases of the [`used` map](workflows-spec.md#reuse-canvas): each field for a used workflow with a gate at
     depth 3; `params` in the order of the used workflow's file, with two params declared out of name order; a file
     with no `uses` stage, and a check that passes no resolver or the empty one; two `uses` stages of one name; a stage
