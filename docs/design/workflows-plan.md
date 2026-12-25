@@ -63,7 +63,7 @@ Claude native files. Those exports are slice 14.
 | 7a1  | The `with` values and the loop rules                                               | Run `flow check` on a file with a broken `with` value                                                   | 7a                                   |
 | 7a11 | The corpus of the `with` values and the loop rules                                 | Compare the engine with a corpus case of a broken `with` value                                          | 7a1, 7a9                             |
 | 7a2  | The resolver                                                                       | Resolve `review-code` from a project file in a test and read the place found                            | 7a1                                  |
-| 7a3  | Missing and broken targets                                                         | Run `flow check` on a file whose `uses` names a missing workflow                                        | 7a2                                  |
+| 7a3  | Missing and broken targets                                                         | Run `flow check` on a file whose `uses` names a missing workflow                                        | 7a2, 7a11                            |
 | 7a10 | The corpus of where a name resolves                                                | Compare the engine with a corpus case that finds a user file                                            | 7a3                                  |
 | 7a4  | Cycles and depth                                                                   | Run `flow check` on a file that uses itself                                                             | 7a3                                  |
 | 7a5  | The used workflow's `with` keys and params                                         | Run `flow check` on a file whose `with` names a key the child has no param for                          | 7a4                                  |
@@ -169,7 +169,7 @@ flowchart LR
     s7a --> s7a1["7a1"]
     s7a1 & s7a9 --> s7a11["7a11"]
     s7a1 --> s7a2["7a2"]
-    s7a2 --> s7a3["7a3"]
+    s7a2 & s7a11 --> s7a3["7a3"]
     s7a3 --> s7a10["7a10"]
     s7a3 --> s7a4["7a4"]
     s7a4 --> s7a5["7a5"]
@@ -269,7 +269,7 @@ flowchart LR
 | 7a1  | 7a                                   | The `with` values and the loop rules read the `uses` stage that 7a reads.                                                                                      |
 | 7a11 | 7a1, 7a9                             | The cases of the `with` values and the loop rules would put 7a1 over a limit (size rule 5).                                                                    |
 | 7a2  | 7a1                                  | Cross-file reading is a step of its own, after the rules of one file.                                                                                          |
-| 7a3  | 7a2                                  | The target codes read what the resolver of 7a2 finds.                                                                                                          |
+| 7a3  | 7a2, 7a11                            | The target codes read what the resolver of 7a2 finds, and their cases join the corpus of 7a9 and 7a11.                                                         |
 | 7a10 | 7a3                                  | The resolution cases of 7a2 need the folder cases and the `USES_TARGET_MISSING` of 7a3.                                                                        |
 | 7a4  | 7a3                                  | Cycles and depth walk the workflows that 7a2 finds.                                                                                                            |
 | 7a5  | 7a4                                  | The `with` keys and the child params read the used workflow that 7a2 finds.                                                                                    |
@@ -1692,7 +1692,7 @@ build with the feature, and the release-binary test asserts the released slice (
 **Step size.** Each step changes one layer: the engine (the core crate, the adapters crate outside `src/canvas/`, and
 the `flow` commands), the server (`workflow-engine/adapters/src/canvas/`), the stub and the contract, the canvas page, or the docs. It adds one behavior, which its title names, and
 holds one rule group (size rule 3), with the tests that name it; a corpus step (size rule 5) adds none. It is one pull
-request a reviewer can read in one sitting. Six things may cross a layer: moving an existing test case that the step would break, a guard that keeps
+request a reviewer can read in one sitting. These may cross a layer: moving an existing test case that the step would break, a guard that keeps
 another layer refusing the behavior until its own step lands, the doc lines that describe the step's own behavior,
 the stub constants, the served entries (a check answer of the stub among them), the contract examples and the contract's key rows that a test compares with
 each other, with the contract version that holds them, the CI lines that build with the step's
@@ -1745,7 +1745,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | 7a7  | engine         | Reuse keys, the used workflow: the worst case                                                    | 19 / 60 / 350 / 0          |
 | 7a8  | engine         | Reuse keys, the used workflow: the reach of gates                                                | 27 / 60 / 480 / 0          |
 | 7b   | stub, contract | The stub build and the rows of the first contract version                                                    | 6 / 120 / 80 / 0           |
-| 7b2  | stub           | The rules of 7a and 7a1, in the stub                                                                         | 4 / 200 / 120 / 0          |
+| 7b2  | stub           | The rules of 7a and 7a1, in the stub                                                                         | 6 / 200 / 120 / 0          |
 | 7b4  | stub           | The rules of 7a2, 7a3 and 7a4, in the stub                                                                   | 4 / 220 / 120 / 0          |
 | 7b3  | stub           | The rules of 7a5, 7a7 and 7a8, in the stub                                                       | 3 / 120 / 120 / 0          |
 | 7c   | engine         | State of a child run: the state of a run and of a `uses` stage, `child_run` on events         | 25 / 120 / 120 / 70        |
@@ -1931,7 +1931,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   project fixture `cli/konductor-rs/tests/fixtures/reuse/.konductor/workflows/`, with `ship-feature.yml` and
   `review-code.yml` as the spec writes them: the fixture of every later demo and test that names `ship-feature` or
   `review-code`.
-- **Needs:** 7a2.
+- **Needs:** 7a2, 7a11.
 - **Tests:** unit, one for each rule and code of the spec, each with its position:
   - a workflow reached twice is read and checked once;
   - the resolution cases of 7a2 through `flow check`, each one that finds nothing giving `USES_TARGET_MISSING`, and the
@@ -2557,7 +2557,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
     at that point (3b, and 6 when slice 6 has not shipped). `workflow-engine/core/tests/keys.rs` and
     `workflow-canvas/stub-api/core/keys.test.ts` assert slice 7 and that skip list with no feature or setting, and drop
     the variants that 7a and 7b added.
-  - **Resolver.** The resolver becomes a required argument of `check_text` for every caller, tests too, so no caller
+  - **Resolver.** The resolver becomes a required argument of `check_text` for every caller but the corpus loaders, which check a one-file case with no resolver as 7a9 says, so no caller
     can check a `uses` file without it.
   - **Preview removed.** The `preview-slice-7` feature, the stub setting, the CI steps that use them and the
     `stage_fields` filters of `servedFields` and `contract_stage_fields` go. The `BUILD_SLICE` paragraph of
