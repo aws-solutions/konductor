@@ -352,7 +352,9 @@ it. A key belongs to a lettered step when the slice's keys arrive in more than o
 `intent.writes` is 3b.
 
 A step that is cut again takes a number after its letter, so 1f is 1f-1, 1f-2 and 1f-3. In slice 7 a step split from
-another takes an unused number after its letter (7a12, 7a13, 7b4), so the ids of open pull requests stay stable.
+another takes the next number above every number the slice has used after its letter, a dropped step's number
+included, so 7a12 and 7a13 come after the numbers of dropped steps and 7b4 after 7b3, and the ids of open pull requests
+stay stable.
 
 Slice 1 is cut into nine steps, an optional tenth, 1f-3, that the first release does not need, a second part of 1g,
 1g-2, that adds the later contract operations and fields (D47) and that the first release needs, 1h, the run
@@ -1692,8 +1694,8 @@ build with the feature, and the release-binary test asserts the released slice (
 
 **Step size.** Each step changes the behavior of one layer: the engine (the core crate, the adapters crate outside `src/canvas/` and `tests/canvas/`, and
 the `flow` commands), the server (`workflow-engine/adapters/src/canvas/` and `workflow-engine/adapters/tests/canvas/`), the stub and the contract, the canvas page, or the docs. A CI file belongs to the layer whose build it runs, and a
-test-support or e2e file to the layer it tests. The Layer column of the rule-group table writes the stub and the contract apart, `stub`,
-`contract` or `stub, contract`, and each is that one layer. It adds the behavior that its row of the rule-group table
+test-support or e2e file to the layer it tests. The Layer column of the rule-group table writes `stub`,
+`contract` or `stub, contract`; all three name the one stub-and-contract layer. Each step adds the behavior that its row of the rule-group table
 names, inside its one rule group (size rule 3), with the tests that name it. It is one pull
 request a reviewer can read in one sitting. A line in another layer is allowed only when it is one of the kinds
 below and serves that step's own behavior. Each is in a file that its Adds names, except a mechanical line and a
@@ -2473,11 +2475,11 @@ The rule-group table gives the rule group of each step, in the subsections of
     `outcome`, with `with` left to the `used` view, sent only when the build reads slice 7.
   - **Stub filter.** 7g adds `servedFields` to `workflow-canvas/stub-api/test-support/harness.ts`, which keeps only the kinds that the
     server under test serves at its build: on the stub `stageFieldsOf(STUB_BUILD)`, and on the real server the kinds
-    without `uses` until 7h. `stub-api/http/workflow.test.ts` uses it at its lines that compare with `STAGE_FIELDS` and
+    without `uses` until 7h with `preview-slice-7`, and until 7k without it. `stub-api/http/workflow.test.ts` uses it at its lines that compare with `STAGE_FIELDS` and
     with the example, `stub-api/http/gates.test.ts` at its build 5 case, and `stub-api/http/ui-wire.test.ts` where it
     compares a served `GET /api/workflow` with `STAGE_FIELDS`. 7k removes it.
   - **Engine filter.** `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs` drops the `uses`
-    kind until 7h.
+    kind until 7h with `preview-slice-7`, and until 7k without it.
   - **Stub entry.** 7g adds the `uses` entry to `STAGE_FIELDS` and the optional `uses` key to `StageFields`, because
     `workflow-canvas/stub-api/core/contract-drift.test.ts` compares `STAGE_FIELDS` itself with the example.
     `stageFieldsOf` in `stub-api/core/fields.ts` leaves both out at every build until 7g4 serves them at build 7, and
