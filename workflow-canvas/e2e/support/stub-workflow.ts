@@ -72,9 +72,9 @@ export async function restoreSample(request: APIRequestContext): Promise<void> {
 }
 
 /**
- * Stops every run of the root workflow that goes or waits (the list of runs holds those only), through the API, and
- * waits until none does, so a case that
- * failed in the middle does not leave a run to hold the workspace for the cases after it.
+ * Stops every run of the root workflow that goes or waits, through the API, and waits until none does and the
+ * workspace takes an open again, so a case that failed in the middle does not leave a run to hold the workspace for the
+ * cases after it. The list of runs holds the history of the root too, so only the runs that go or wait count.
  */
 export async function stopLiveRuns(request: APIRequestContext): Promise<void> {
   const live = async (): Promise<string[]> => {
@@ -107,4 +107,20 @@ export async function stopLiveRuns(request: APIRequestContext): Promise<void> {
     return ids;
   };
   await expect.poll(stopAll, { timeout: 15_000 }).toEqual([]);
+  // The owner of a run writes that it halted before it lets go of the workspace, which an open or a start is refused
+  // for (409 `already_running`). Opening the root again changes nothing, so it is the probe of the lock: the poll waits for the 200, and any other
+  // answer fails the case with its status.
+  const name = await rootName(request);
+  await expect
+    .poll(
+      async () =>
+        (
+          await request.post(`${API_URL}/api/workflow/open`, {
+            headers: headers({ 'Content-Type': 'application/json' }),
+            data: { name },
+          })
+        ).status(),
+      { timeout: 15_000 },
+    )
+    .toBe(200);
 }

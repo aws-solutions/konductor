@@ -114,7 +114,7 @@ export type IntentGraphNode = Placed & {
   };
 };
 
-/** One unit of work, done by one agent on one harness. */
+/** One unit of work, done by one agent on one harness, or a gate that asks a person. */
 export type StageGraphNode = Placed & {
   type: 'stage';
   data: {

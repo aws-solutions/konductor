@@ -605,8 +605,10 @@ pub enum FlowAction {
         /// The workflow name, which is its file name without `.yml`.
         name: String,
     },
-    /// Run a workflow: one fresh session per stage, in order. A stage
-    /// passes on a valid result line, and a blocked stage halts the run.
+    /// Run a workflow: one fresh session per agent stage, in order. A gate
+    /// stage asks a person. An agent stage passes on a valid result line, a
+    /// gate stage when it is approved or every answer is written, and a
+    /// blocked stage halts the run.
     /// The state is kept in `.konductor/runs/<run-id>/state.json`. Exit 0
     /// when the run passed, 1 when it halted, 64 for a usage error, 65 when
     /// the workflow has errors, 75 when another run is active.
@@ -625,7 +627,7 @@ pub enum FlowAction {
         /// bytes or more needs the canvas.
         #[arg(long = "param", value_name = "NAME=VALUE")]
         param: Vec<String>,
-        /// The program that runs each stage: `kiro-cli`, `claude`,
+        /// The program that runs each agent stage: `kiro-cli`, `claude`,
         /// `kiro-cli-acp`, `claude-acp` or `fake` (`fake` is for tests). The
         /// two ACP values run the stage in an ACP adapter (`kiro-cli acp` or
         /// `claude-agent-acp`) and are never chosen without the flag. Without
@@ -665,7 +667,7 @@ pub enum FlowAction {
         /// the page starts with nothing open, and you open, copy or make one
         /// there.
         name: Option<String>,
-        /// The program that runs each stage of a run started from the
+        /// The program that runs each agent stage of a run started from the
         /// canvas: `kiro-cli`, `claude` or `fake` (`fake` is for tests).
         /// Without it the one runner harness that `konductor install`
         /// recorded is used. With both installed, or neither, it is required.

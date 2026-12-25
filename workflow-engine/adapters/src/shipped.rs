@@ -283,10 +283,7 @@ fn builtin_rows() -> Vec<Row> {
             stem: "k-design-doc-creation".to_string(),
             title: "Design document creation".to_string(),
             summary: "Turn requirements into a reviewed design document.".to_string(),
-            waits: Some(
-                "The recipe needs multi-turn human input."
-                    .to_string(),
-            ),
+            waits: Some("The recipe needs multi-turn human input.".to_string()),
             text: None,
         },
         Row {
@@ -304,9 +301,7 @@ fn builtin_rows() -> Vec<Row> {
             stem: "k-existing-design-review".to_string(),
             title: "Existing design review".to_string(),
             summary: "Review a finished set of design artifacts across ten dimensions.".to_string(),
-            waits: Some(
-                "The recipe needs to be written, with a human_review stage that confirms which artifacts it reviews.".to_string(),
-            ),
+            waits: Some("The recipe needs to be written.".to_string()),
             text: None,
         },
         Row {

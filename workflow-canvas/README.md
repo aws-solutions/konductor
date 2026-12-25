@@ -110,13 +110,13 @@ The top bar has three places:
 
 ## Words the page uses
 
-| Word    | Meaning                                                                                                          |
-| ------- | ---------------------------------------------------------------------------------------------------------------- |
-| Recipe  | A workflow file. The page says recipe. The CLI and the API say workflow.                                         |
-| Intent  | What the whole run is for: an `outcome` line and optional `accept` checks.                                       |
-| Stage   | One step. It names one agent and gets one fresh session.                                                         |
-| Harness | The program that runs a stage's session: `kiro-cli`, `claude`, `kiro-cli-acp`, `claude-acp`, or `fake` in tests. |
-| Trust   | Your yes to run these exact bytes. A save that changes the file ends it.                                         |
+| Word    | Meaning                                                                                                                 |
+| ------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Recipe  | A workflow file. The page says recipe. The CLI and the API say workflow.                                                |
+| Intent  | What the whole run is for: an `outcome` line and optional `accept` checks.                                              |
+| Stage   | One step. An agent stage names one agent and gets one fresh session. A gate stage asks a person.                        |
+| Harness | The program that runs an agent stage's session: `kiro-cli`, `claude`, `kiro-cli-acp`, `claude-acp`, or `fake` in tests. |
+| Trust   | Your yes to run these exact bytes. A save that changes the file ends it.                                                |
 
 ---
 
@@ -410,12 +410,13 @@ canvas calls. It covers these operations:
 A workflow in this version has a `format`, a `version`, an `intent` with an
 `outcome` and optional `accept` checks, optional `params`, and `stages`.
 `params.goal` declares the goal and the other params declare named run inputs.
-A stage has a `name`, an `agent`, optional `outcome`, optional `prompt` or
-`prompt_file`, optional `outputs`, and optional `done_when` check ids. A stage
+An agent stage has a `name`, an `agent`, optional `outcome`, optional `prompt` or
+`prompt_file`, optional `outputs`, and optional `done_when` check ids. A gate stage has a `name`, a gate key (`human_review`
+or `human_input`), optional `outcome` and `outputs`, and for `human_review` the loop keys. A stage
 outcome is one line of 1 to 300 characters saying what the stage should
 produce. A prompt can refer to a run param or to an output of an earlier stage.
 Each stage of a parsed view also has a
-`kind` (`agent`, the one kind in this version) and a `range`, the lines of the
+`kind` (`agent`, `human_review` or `human_input`) and a `range`, the lines of the
 text it takes up, so a client can draw a stage and mark its lines without
 reading YAML. `GET /api/workflow` also returns `stage_fields`: for each kind of
 stage, the keys a person may edit, with their type, whether they are required
@@ -863,8 +864,7 @@ Every diagnostic code has a case. There is no case with a valid `prompt_file`, b
 files. To add one, write the `.yml`, run `UPDATE_CORPUS=1 cargo test -p workflow-adapters --test corpus` in
 `workflow-engine/`, and check that the stub agrees. For a listed divergence, write the stub's answer to `<case>.json`.
 
-`scripts/e2e-real.sh <path to konductor>` runs both Playwright projects against the real server, with every case that the
-stub runs. The script's skip list is empty, and the gate cases are switched on separately, as the paragraph below says. It makes a
+`scripts/e2e-real.sh <path to konductor>` runs both Playwright projects against the real server. The script's skip list is empty, and the gate cases are switched on separately, as the paragraph below says. It makes a
 temporary project with the sample workflow, the gates workflow `e2e/real/gates.yml`, a `review.md` prompt file and Kiro agent files, puts a stand-in `kiro-cli`
 first on the `PATH` (it waits two seconds and reports success, so a stage shows `Running`), trusts the workflow, starts
 `flow view hello --harness kiro-cli`, and runs Playwright with `WC_API_TARGET` and `WC_LAUNCH_CODE` set from the
@@ -2036,8 +2036,8 @@ to Canvas returns to the canvas view it was left from.
 - The panes of the side column are labelled in the code font, small and spaced,
   so they read as the labels of a panel.
 - The intent is a wider purple card. Each stage is a card with the number of its
-  step in the run order, a tile holding the glyph of its agent's kind, its name
-  in the code font, `agent · harness`, and one line for the stage outcome or the
+  step in the run order, a tile holding the glyph of its agent's kind (the person icon for a gate), its name
+  in the code font, `agent · harness` (a gate shows neither), and one line for the stage outcome or the
   first prompt line. A stage with `prompt_file` and no outcome shows no prompt
   text. The card's `title` keeps the full source text.
 - The glyph set is in `src/canvas/agent-icon.tsx`, one shape per kind of work

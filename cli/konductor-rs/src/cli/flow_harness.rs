@@ -145,7 +145,7 @@ pub(crate) fn agent_not_visible(
     format!("Stage `{stage}` names the agent `{agent}`, and Kiro CLI cannot see it. {seen_from}. {found}")
 }
 
-/// Checks that Kiro CLI can see the agent of every stage and can tell which engine reads it. `Err` is the message for
+/// Checks that Kiro CLI can see the agent of every agent stage and can tell which engine reads it. `Err` is the message for
 /// the first stage that fails. Nothing has run, so the fix is for the user to make.
 pub(crate) fn check_kiro_agents(
     stages: &[Stage],
@@ -211,7 +211,7 @@ pub(crate) fn claude_agent_not_visible(
     )
 }
 
-/// Checks that Claude Code can see the agent of every stage. `catalog` searches the project root, the folders above it
+/// Checks that Claude Code can see the agent of every agent stage. `catalog` searches the project root, the folders above it
 /// up to the git top folder (the filesystem root when there is none), and the home folder. A Kiro definition of the same id does not count. `Err` is the message
 /// for the first stage that fails.
 pub(crate) fn check_claude_agents(
@@ -248,7 +248,7 @@ fn capitalise(text: &str) -> String {
     }
 }
 
-/// Checks that the agent of every stage is one the `claude-acp` harness can run: a definition in the project. The
+/// Checks that the agent of every agent stage is one the `claude-acp` harness can run: a definition in the project. The
 /// adapter is told to read project settings only, so it does not find an agent that is defined in the home folder.
 /// `Err` is the message for the first stage that fails.
 pub(crate) fn check_claude_acp_agents(

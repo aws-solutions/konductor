@@ -32,7 +32,7 @@ once in a file, and Konductor runs them the same way each time.
 | Word | What it is |
 | --- | --- |
 | **Recipe** | A YAML file that lists stages. The command line and the file paths call it a workflow. |
-| **Stage** | One step of a recipe. Each stage hands its prompt to one Konductor agent, in a fresh session. |
+| **Stage** | One step of a recipe. An agent stage hands its prompt to one Konductor agent, in a fresh session. A gate stage asks a person. |
 | **Run** | One start of a recipe, from its first stage, or the stage a resume starts at, to its end. Stages run one after the other. A blocked stage halts the run, unless a loop sends the run back. |
 | **Goal** and **params** | What you give a run when you start it. The goal says what the run should achieve. Params are the other values the recipe asks for. |
 | **Trust** | Your approval of a recipe before it runs. Konductor asks again when the recipe text changes. |
@@ -49,7 +49,7 @@ Both describe multi-step work. They run in different ways.
 | --- | --- | --- |
 | Started by | You, in a Kiro CLI or Claude Code chat | `konductor flow run` or the canvas |
 | Who keeps order | The agent, following the SOP text | The `konductor` CLI, one stage at a time |
-| Sessions | One chat | One fresh session per stage |
+| Sessions | One chat | One fresh session per agent stage |
 | Pages | [SOP workflows](../sop-workflows/README.md) | This chapter |
 
 Each Library recipe has the name of an SOP, such as `library/k-plan`. It is that SOP's job, written as
@@ -94,7 +94,7 @@ through a small one with no AI first.
 
 ## Trust
 
-A stage runs an agent with your rights. So some recipes run only after you approve them:
+An agent stage runs an agent with your rights. So some recipes run only after you approve them:
 
 - every recipe in the project's `.konductor/workflows/`
 - every recipe with a `run` check, which starts a program
@@ -206,7 +206,7 @@ The stages above are the first and the last of the file.
   prompt and no agent.
 - `flow run` asks at the terminal, one question at a time, on standard error. An answer is one line of at most 2048
   characters. A run that `flow view` started takes its answers in the canvas, and there an answer can have several
-  lines. With no terminal to ask at, `flow run` exits `64` and names the first gate.
+  lines. With no terminal to ask at, `flow run` on a real harness exits `64` and names the first gate.
 - A gate waits at most 60 minutes. After that its stage is blocked with `TIMEOUT` and the run halts. `flow stop` ends
   the wait at once, and ending input (Ctrl-D) at a question blocks the stage with `NEEDS_PERSON`.
 - What you type goes to the files and nowhere else. It is not put in a prompt or a log.
