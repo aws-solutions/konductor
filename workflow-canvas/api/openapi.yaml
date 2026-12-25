@@ -5385,7 +5385,7 @@ components:
       type: string
       enum: [kiro-cli, claude, kiro-cli-acp, claude-acp, fake]
       description: |
-        The program that runs each stage's agent. `kiro-cli-acp` and
+        The program that runs the agent of each agent stage. `kiro-cli-acp` and
         `claude-acp` run it through an ACP adapter of that tool: `konductor
         flow run` records them for such a run, so a run in the list or one
         that is read can name them. `fake` is for tests only, and

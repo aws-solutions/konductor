@@ -6,7 +6,7 @@ export type KnownHarness =
   'kiro-cli' | 'claude' | 'kiro-cli-acp' | 'claude-acp' | 'fake';
 
 /**
- * The program that runs each stage's agent: one the contract names, or any
+ * The program that runs the agent of each agent stage: one the contract names, or any
  * other that a newer server adds, as the contract lets a response enum gain
  * values. The page only shows it, as it is, and offers no way to pick one.
  */

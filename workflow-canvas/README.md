@@ -110,13 +110,13 @@ The top bar has three places:
 
 ## Words the page uses
 
-| Word    | Meaning                                                                                                          |
-| ------- | ---------------------------------------------------------------------------------------------------------------- |
-| Recipe  | A workflow file. The page says recipe. The CLI and the API say workflow.                                         |
-| Intent  | What the whole run is for: an `outcome` line and optional `accept` checks.                                       |
-| Stage   | One step. An agent stage names one agent and gets one fresh session. A gate stage asks a person.                 |
-| Harness | The program that runs a stage's session: `kiro-cli`, `claude`, `kiro-cli-acp`, `claude-acp`, or `fake` in tests. |
-| Trust   | Your yes to run these exact bytes. A save that changes the file ends it.                                         |
+| Word    | Meaning                                                                                                                 |
+| ------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Recipe  | A workflow file. The page says recipe. The CLI and the API say workflow.                                                |
+| Intent  | What the whole run is for: an `outcome` line and optional `accept` checks.                                              |
+| Stage   | One step. An agent stage names one agent and gets one fresh session. A gate stage asks a person.                        |
+| Harness | The program that runs an agent stage's session: `kiro-cli`, `claude`, `kiro-cli-acp`, `claude-acp`, or `fake` in tests. |
+| Trust   | Your yes to run these exact bytes. A save that changes the file ends it.                                                |
 
 ---
 
@@ -410,8 +410,9 @@ canvas calls. It covers these operations:
 A workflow in this version has a `format`, a `version`, an `intent` with an
 `outcome` and optional `accept` checks, optional `params`, and `stages`.
 `params.goal` declares the goal and the other params declare named run inputs.
-A stage has a `name`, and either an `agent` or a gate key (`human_review` or `human_input`), optional `outcome`, optional `prompt` or
-`prompt_file`, optional `outputs`, and optional `done_when` check ids. A stage
+An agent stage has a `name`, an `agent`, optional `outcome`, optional `prompt` or
+`prompt_file`, optional `outputs`, and optional `done_when` check ids. A gate stage has a `name`, a gate key (`human_review`
+or `human_input`), optional `outcome` and `outputs`, and for `human_review` the loop keys. A stage
 outcome is one line of 1 to 300 characters saying what the stage should
 produce. A prompt can refer to a run param or to an output of an earlier stage.
 Each stage of a parsed view also has a
@@ -2035,8 +2036,8 @@ to Canvas returns to the canvas view it was left from.
 - The panes of the side column are labelled in the code font, small and spaced,
   so they read as the labels of a panel.
 - The intent is a wider purple card. Each stage is a card with the number of its
-  step in the run order, a tile holding the glyph of its agent's kind, its name
-  in the code font, `agent · harness`, and one line for the stage outcome or the
+  step in the run order, a tile holding the glyph of its agent's kind (the person icon for a gate), its name
+  in the code font, `agent · harness` (a gate shows neither), and one line for the stage outcome or the
   first prompt line. A stage with `prompt_file` and no outcome shows no prompt
   text. The card's `title` keeps the full source text.
 - The glyph set is in `src/canvas/agent-icon.tsx`, one shape per kind of work
