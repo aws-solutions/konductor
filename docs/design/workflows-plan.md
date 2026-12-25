@@ -1736,10 +1736,10 @@ in 7f; the workflow routes (in `workflow-engine/adapters/src/canvas/`: `api.rs` 
 `startRun` and `resumeRun` (`workflow-engine/adapters/src/canvas/api.rs`) in 7h3. A test passes one when it tests the
 reach. The corpus loaders of both the engine and the stub pass none for a one-file case and one over the case's place
 folders for a folder case, so a one-file case keeps the answer it was written with, with no `used` map. In 7k `check_text` takes a resolver
-from every caller: a test that does not test the reach, and a corpus loader for a one-file case, pass the empty
-resolver, which marks every target as not read rather than missing and sits behind a `test-support` cargo feature of
+from every Rust caller: a test that does not test the reach, and the engine's corpus loader for a one-file case, pass
+the empty resolver, which marks every target as not read rather than missing and sits behind a `test-support` cargo feature of
 the core crate that only dev-dependencies turn on, so their check stays the check of 7a1, and no other caller can check a `uses` file
-without a resolver that reads its target.
+without a resolver that reads its target. The stub's loader keeps passing none.
 
 The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reuse-slice-7):
 
@@ -1748,7 +1748,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal | 45 / 245 / 325 / 24        |
 | 7a9  | engine         | Reuse keys, one file: the corpus cases of 7a                                                  | 24 / 0 / 450 / 0           |
 | 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 34 / 150 / 240 / 25        |
-| 7a11 | engine         | Reuse keys, one file: the corpus cases of 7a1                                                                                    | 30 / 0 / 600 / 0           |
+| 7a11 | engine         | Reuse keys, one file: the corpus cases of 7a1                                                                                    | 48 / 0 / 950 / 0           |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 35 / 178 / 180 / 51        |
 | 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 37 / 90 / 820 / 0          |
 | 7a4  | engine         | Reuse keys, reach: cycles and depth                                                           | 23 / 80 / 460 / 0          |
