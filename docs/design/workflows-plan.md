@@ -282,7 +282,7 @@ flowchart LR
 | 7d   | 7a13                                 | The reach of a file is what 7a2 finds, with the cycles and the depth that 7a4 and 7a13 stop.                                                                    |
 | 7d2  | 7d, 7a12                             | The summary and the confirmation read the reach that 7d hashes, beside the line of a `uses` stage that 7a12 gives.                                              |
 | 7d3  | 7a5, 7d2                             | Start refusals read the reach that 7d hashes and the child params that 7a5 computes.                                                                           |
-| 7e   | 7a8, 7c2, 7d3                        | The runner needs the child's params, the lock and folders of a tree, and refusals made before any session.                                                     |
+| 7e   | 7a8, 7c2, 7d3                        | The runner needs the child's params, the lock and folders of a tree, refusals made before any session, and the reach of gates of 7a8, so a loop over a `uses` stage that reaches a gate never runs. |
 | 7e2  | 7e                                   | Params, bytes and outcome are read by the child run that 7e starts.                                                                                            |
 | 7e3  | 7e2                                  | The end of a child run needs a child run that starts.                                                                                                          |
 | 7e4  | 7e3                                  | The start failures read the stage state that 7e3 settles.                                                                                                      |
@@ -382,8 +382,8 @@ later parts are not in the first release. Slice 14 is cut into 14a Kiro, 14b Cla
   key in the wire types with exactly one slice tag, and fails when a key has none, two, or a tag that no slice has.
 - **Tests per step.** Unit tests for the core, functional tests with the fake harness through the real adapters,
   and Playwright tests for any canvas change.
-- **A release is a merge to main** that passes CI. Slice 7 also names a tagged release, a version that is tagged (see
-  its Step size). The first step that adds a command a user can run (1c) adds a
+- **A release is a merge to main** that passes CI. Slice 7 also uses the term tagged release, which its Step size
+  defines. The first step that adds a command a user can run (1c) adds a
   `CHANGELOG.md` entry. Docs and an example file ship in the same change as the feature.
 
 ## How slice 1 ships
@@ -1691,7 +1691,8 @@ build with the feature, and the release-binary test asserts the released slice (
 the `flow` commands), the server (`workflow-engine/adapters/src/canvas/`), the stub and the contract, the canvas page, or the docs. It adds the behavior that its row of the rule-group table
 names, inside its one rule group (size rule 3), with the tests that name it. It is one pull
 request a reviewer can read in one sitting. Lines in other layers are allowed when they only wire, serve, skip or
-test that step's own behavior, and they must be named in its Adds. Examples of such lines, not a list of them: a moved
+test that step's own behavior: each is in a file that its Adds names, and none adds a branch or a rule of that
+layer. Examples of such lines, not a list of them: a moved
 test case that the step would break, a guard that keeps another layer refusing the behavior until its own step lands,
 the doc lines of the step's behavior, the contract rows, examples and version of the step's keys and codes, the stub
 constants and setting a test compares, a served entry and the test filters in front of it, the CI lines that build with
@@ -1699,9 +1700,9 @@ the step's feature, the real-server skip entries for the step's own stub cases, 
 the corpus cases of size rule 5, and the lines that pass the resolver at the callers that Resolver callers names.
 
 The release step, 7k, raises the build slice in the engine and the stub together (D13) and is the one step that
-touches more than one layer; its guides are 7k2, in the same tagged release, the one exception to docs that ship in the
-same change as the feature. In this slice a tagged release is a version that is tagged; a merge of a step to main is
-not one. A step whose lines in another layer do more than wire, serve,
+changes the behavior of more than one layer; its guides are 7k2, in the same tagged release, the one exception to docs that ship in the
+same change as the feature. In this slice a tagged release is a Konductor version with a git tag (`vX.Y.Z`); a
+merge of a step to main is not one, and neither is a change of the contract version. A step whose lines in another layer do more than wire, serve,
 skip or test its own behavior is split (size rule 6).
 
 **CHANGELOG.** Slice 7 has one `CHANGELOG.md` line, which the release step 7k adds; no other step of the slice changes
@@ -1737,7 +1738,7 @@ skip or test its own behavior is split (size rule 6).
    canvas group holds the run rules that its routes serve, under that one group. A field of a run or stage state, with its
    read and its replay, belongs to the step that adds it, and a later step whose behavior writes it holds only the
    write; the loaded bytes that a child run reads belong to the step that loads them. A code of
-   [Reuse codes](workflows-spec.md#reuse-codes) belongs to the step that adds it, with its row. A row that is not a stub step of named engine steps and whose group names no Reuse subsection (7b, 7k and 7k2)
+   [Reuse codes](workflows-spec.md#reuse-codes) belongs to the step that adds it, with its row. A rule that these sentences give to a step takes that step's group. A row that is not a stub step of named engine steps and whose group names no Reuse subsection (7b, 7k and 7k2)
    holds only what
    its cell names.
 4. **Limits.** A step has at most 400 lines of code, and at most 1000 lines of code, tests and mechanical lines
@@ -1748,8 +1749,8 @@ skip or test its own behavior is split (size rule 6).
    is about 45 lines and 2 files, near a mean of about 43 lines over the 154 case pairs of
    `workflow-canvas/api/corpus/` at `74e2e051`, by `wc -l` on the `.yml` and `.json` files, and a folder case adds about 15 lines and 1 file for
    each target file in its Targets cell. A step's test estimate counts its Holds rows at that rate.
-6. **Other splits.** A step that holds more than one rule group, changes more than one layer outside the exceptions of
-   Step size and the release step 7k, or is over a limit of rule 4, is split into steps that each add part of its rules, with their own tests.
+6. **Other splits.** A step that holds more than one rule group, changes the behavior of more than one layer (Step size)
+   apart from the release step 7k, or is over a limit of rule 4, is split into steps that each add part of its rules, with their own tests.
 7. **Estimates and findings.** Sizes exist only to decide splits, so they are coarse. Each estimate in the
    rule-group table is a guess written before the code exists, its code lines rounded to the nearest 50 and its test
    lines the corpus part at the rate of rule 5 plus the other test lines, the sum rounded to the nearest 50; mechanical lines are counted at the call sites and literals they change.
@@ -1969,7 +1970,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7i4  | canvas         | Reuse canvas: the loop choices and the graph                                                  | 4 / 150 / 200 / 0          |
 | 7j   | canvas         | Reuse canvas: the Execution tab, the link                                                     | 8 / 200 / 250 / 0          |
 | 7j2  | canvas         | Reuse canvas: the Execution tab, the end sentences                                            | 3 / 50 / 200 / 0           |
-| 7k   | every layer    | The release: the build slice, the feature and the filters removed                                            | 80 / 200 / 200 / 75        |
+| 7k   | every layer    | The release: the build slice, the resolver at every Rust caller, the feature and the filters removed, the contract patch, the Library rows and the CHANGELOG line | 80 / 200 / 200 / 75        |
 | 7k2  | docs           | The release: the user guide, the canvas guide and the READMEs                                                | 20 / 150 / 0 / 0           |
 
 - **Why:** a review or a plan that many workflows need should be written once, with its own loops, gates and checks.
