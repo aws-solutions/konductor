@@ -1364,8 +1364,9 @@ stages:
   on a stage that has no `uses` is `INVALID_VALUE` at its value. `outputs` and `done_when` follow the rules of an agent
   stage: the evidence rule of [Stage result](#stage-result) holds for the declared outputs, and the `done_when` checks of
   this file run after the child run passes. `flow show` prints `uses` and `with` as written and does not expand the
-  used workflow. The stage names no agent, so the ambiguity check and the hash scan skip it, the trust summary
-  lists no agent for it, and the trust question names its `uses` value in place of an agent, and
+  used workflow. The stage names no agent, so the ambiguity check skips it, it adds no agent and no file of its own
+  to the trust hash (the hash scan reads the agent folders whole, whatever the stages), the trust summary lists no
+  agent for it, and the trust question names its `uses` value in place of an agent, and
   shows no prompt.
 - **`with`.** `with` sets params of the used workflow. Its rules, in the order they are checked. An entry
   reports the first rule it fails and no other, so `with: { Bad: 5 }` is `WRONG_TYPE` only:

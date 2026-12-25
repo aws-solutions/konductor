@@ -1884,7 +1884,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 | Step | Layer          | Rule group                                                                                    | Size: files / code / tests / mechanical |
 | ---- | -------------- | --------------------------------------------------------------------------------------------- | -------------------------- |
-| 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal, the ambiguity check, the hash scan, the trust summary and question | 57 / 250 / 700 / 24        |
+| 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal, the ambiguity check, the trust hash, the trust summary and question | 57 / 250 / 700 / 24        |
 | 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 62 / 150 / 700 / 24        |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 35 / 200 / 200 / 70        |
 | 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 21 / 100 / 400 / 0         |
@@ -1960,7 +1960,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   as written, and no `agent`, a preview-only shape outside the contract until 7g. `stage_prompt` lists a `uses` stage as
   `name (uses <target>)`, with golden cases for it in `<earlier>` and `<later>`. `flow run` of a file with a `uses`
   stage exits 64 with the message "this build does not run used workflows here" until 7e9 lifts it, and as a guard for
-  every other caller the runner blocks a `uses` stage it reaches with `SESSION_FAILED` and that message until 7e. The ambiguity check, the hash scan,
+  every other caller the runner blocks a `uses` stage it reaches with `SESSION_FAILED` and that message until 7e. The ambiguity check, the trust hash,
   the trust summary and the trust question treat a `uses` stage as the spec's [Keys a `uses` stage takes](workflows-spec.md#reuse-keys) bullet says; 7d2 adds the summary and question lines of the used workflows, not the line of a `uses` stage. This is one behavior, a `uses` file that checks, shows in trust as a stage with no agent, and is refused at run, as 5a was for gates. The cases of
   `workflow-engine/core/tests/codes.rs` and `cli/konductor-rs/tests/flow_e2e.rs` that use `uses` as an unsupported key
   move to `run` (a case that lists `run` beside `uses` drops `uses`). `workflow-engine/core/tests/keys.rs` gets a `with_effective_key` value for `stages[].uses`, and
@@ -1985,7 +1985,7 @@ The rule-group table gives the rule group of each step, in the subsections of
     `uses` stage with `SESSION_FAILED` and that message;
   - the ambiguity check and the trust summary of a file with a `uses` stage, which flag and list no agent for it, and
     the trust question of a `uses` stage, which names its `uses` value in place of an agent and shows no prompt, and
-    the hash scan, which reads no agent file for it;
+    the trust hash, to which it adds no agent and no file of its own;
   - the corpus suite, with the cases that Adds names.
 - **Demo:** in a build with `preview-slice-7`, `flow check` says ok on a file with a `uses` stage whose target it does
   not read, and `flow run` of it prints the refusal.
