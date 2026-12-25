@@ -1749,35 +1749,47 @@ these exceptions is split (size rule 6).
    wrong on its face, for example when it leaves out a file that the step's text names. Rule 5 is applied to the
    estimates, so a corpus step that the rule-group table lists stays a step of its own whatever the measured sizes.
 
-**Resolver callers.** This paragraph is the one place that says who passes a resolver to `check_text`; the steps name
+**Resolver callers.** This section is the one place that says who passes a resolver to `check_text`; the steps name
 it and do not restate it. From 7a2 the resolver is an `Option` argument of `check_text`, and a caller that passes none
-gets the check of 7a1, which does not read the target. The callers outside tests are those of `check_text` and of the
-stub's `checkWorkflowText`, each named by its function, and each passes one from the step that names
-it, except the shipped-store probes, which pass one from 7k, and `invalidReady`, which passes none: `run` of `cli/konductor-rs/src/cli/flow.rs` (`flow check` and `flow show`) in 7a2; `run_workflow` (`flow run`) and
-`trust_workflow` (`flow trust`) of `flow.rs` in 7d; `verify` of `cli/konductor-rs/src/cli/flow/verify.rs` in 7f;
-`named_root` of `cli/konductor-rs/src/cli/flow/view.rs` (the root of `flow view`), `check` of
-`workflow-engine/adapters/src/canvas/api.rs` (the check and save routes), `get_library_workflow` and
-`copy_library_workflow` of `workflow-engine/adapters/src/canvas/library.rs`, `open_workflow_with` of
-`workflow-engine/adapters/src/canvas/local.rs` and `create_workflow` of `workflow-engine/adapters/src/canvas/new_file.rs`
-in 7h; `start_run_with` and `resume_run` of `api.rs` (`startRun` and `resumeRun`) in 7h3; `from_rows` and
-`text_problem` of `workflow-engine/adapters/src/shipped.rs`, the shipped-store probes, pass none until 7k, and from 7k
-they pass the resolver of 7a2 from the shipped place, which finds nothing to read because no shipped text holds a
-`uses` stage in slice 7. A test passes one when it tests the reach. Until 7k, the corpus loaders of both the engine and
-the stub pass none for a one-file case and one over the case's place folders for a folder case, so a one-file case
-keeps the answer it was written with, with no `used` map. In 7k `check_text` takes a resolver from every Rust caller: a
-test that does not test the reach, and the engine's corpus loader for a one-file case, pass the empty resolver, which
-marks every target as not read rather than missing. The empty resolver is a few lines that implement the resolver port
-and read nothing. The core and adapters crates each define their own once in `tests/common/` and once in a `#[cfg(test)]`
-module, and the CLI once in a `#[cfg(test)]` module, so no code outside tests can reach it, with no Cargo change. 7a2 adds the copy that its reads-nothing test
-uses, and 7k adds the others. The resolver port of 7a2 is a public
-trait of the core crate, as `WorkflowSource` is, so a crate outside the core can implement it, as
-`workflow-engine/adapters/tests/corpus.rs` implements `WorkflowSource` for its `NoFiles`. So the crates ship no empty
-resolver, and a caller outside tests passes the resolver of 7a2. The stub's loader passes none for a one-file case. In
-the stub, `check` and `checkText` of `workflow-canvas/stub-api/core/workflow-api.ts` pass the stub resolver in 7g4,
-with the place rule of `checkWorkflow`: `check` serves the open, get, Library get, `startRun` and `resumeRun` routes and
-`checkText` the check, save and create routes, so 7g6 only lifts the guard on `startRun`. The Library ready probe
-`invalidReady` of `workflow-canvas/stub-api/core/library.ts` passes none. A check that passes no resolver, or the empty
-resolver, builds no `used` map.
+gets the check of 7a1, which does not read the target. The table lists the callers outside tests of `check_text` and of
+the stub's `checkWorkflowText`, each by its function, and the step from which it passes one.
+
+| Caller                  | File                                              | Serves                                          | Passes one from |
+| ----------------------- | ------------------------------------------------- | ----------------------------------------------- | --------------- |
+| `run`                   | `cli/konductor-rs/src/cli/flow.rs`                | `flow check`, `flow show`                       | 7a2             |
+| `run_workflow`          | `cli/konductor-rs/src/cli/flow.rs`                | `flow run`                                      | 7d              |
+| `trust_workflow`        | `cli/konductor-rs/src/cli/flow.rs`                | `flow trust`                                    | 7d              |
+| `verify`                | `cli/konductor-rs/src/cli/flow/verify.rs`         | `flow verify`                                   | 7f              |
+| `named_root`            | `cli/konductor-rs/src/cli/flow/view.rs`           | the root of `flow view`                         | 7h              |
+| `check`                 | `workflow-engine/adapters/src/canvas/api.rs`      | `checkWorkflow`, `saveWorkflow`                 | 7h              |
+| `get_library_workflow`  | `workflow-engine/adapters/src/canvas/library.rs`  | the Library get route                           | 7h              |
+| `copy_library_workflow` | `workflow-engine/adapters/src/canvas/library.rs`  | the Library copy route                          | 7h              |
+| `open_workflow_with`    | `workflow-engine/adapters/src/canvas/local.rs`    | `openWorkflow`                                  | 7h              |
+| `create_workflow`       | `workflow-engine/adapters/src/canvas/new_file.rs` | `createWorkflow`                                | 7h              |
+| `start_run_with`        | `workflow-engine/adapters/src/canvas/api.rs`      | `startRun`                                      | 7h3             |
+| `resume_run`            | `workflow-engine/adapters/src/canvas/api.rs`      | `resumeRun`                                     | 7h3             |
+| `from_rows`             | `workflow-engine/adapters/src/shipped.rs`         | the shipped-store probe                         | 7k              |
+| `text_problem`          | `workflow-engine/adapters/src/shipped.rs`         | the shipped-store probe                         | 7k              |
+| `check`                 | `workflow-canvas/stub-api/core/workflow-api.ts`   | open, get, Library get, `startRun`, `resumeRun` | 7g4             |
+| `checkText`             | `workflow-canvas/stub-api/core/workflow-api.ts`   | check, save, create                             | 7g4             |
+| `invalidReady`          | `workflow-canvas/stub-api/core/library.ts`        | the Library ready probe                         | none            |
+
+- Until 7k the shipped-store probes pass none. From 7k they pass the resolver of 7a2 from the shipped place, which
+  finds nothing to read, because no shipped text holds a `uses` stage in slice 7.
+- The stub's two callers pass the stub resolver with the place rule of `checkWorkflow`. `startRun` and `resumeRun` go
+  through `check`, so 7g6 only lifts the guard on `startRun`.
+- A test passes one when it tests the reach. Until 7k, the corpus loaders of both the engine and the stub pass none
+  for a one-file case and one over the case's place folders for a folder case, so a one-file case keeps the answer it
+  was written with.
+- In 7k `check_text` takes a resolver from every Rust caller. A test that does not test the reach, and the engine's
+  corpus loader for a one-file case, pass the empty resolver, which marks every target as not read rather than
+  missing. The stub keeps the resolver optional.
+- The empty resolver implements the resolver port and reads nothing. The core and adapters crates each define their
+  own in `tests/common/` and in a `#[cfg(test)]` module, and the CLI in a `#[cfg(test)]` module, so no code outside
+  tests reaches it, with no Cargo change. 7a2 adds the copy that its reads-nothing test uses, and 7k adds the others.
+- The resolver port of 7a2 is a public trait of the core crate, as `WorkflowSource` is, so a crate outside the core
+  can implement it, as `workflow-engine/adapters/tests/corpus.rs` implements `WorkflowSource` for its `NoFiles`.
+- A check that passes no resolver, or the empty resolver, builds no `used` map.
 
 **Stub corpus.** This table is the one place that says which `corpus-uses` cases the stub corpus test runs at each stub
 step; the steps name it and do not restate it. A skipped case names the step that runs it.
@@ -1791,62 +1803,72 @@ step; the steps name it and do not restate it. A skipped case names the step tha
 A folder case of 7a3 and 7a4 has no `with` entry, loop key or gate stage in any of its files, and its used workflows
 declare no `required` param without a default, so the rules of 7a5, 7a7 and 7a8 leave its answer unchanged.
 
-**Corpus cases.** This table is the one place that says which corpus case each rule of the spec's
-[Reuse keys](workflows-spec.md#reuse-keys) gets; the steps name it and do not restate it. A rule's Spec bullet is the
-bullet of Reuse keys that states it. One-file and folder cases sit in `workflow-canvas/api/corpus-uses/` in the forms of
-7a9 and 7a3. The other subsections of [Reuse](workflows-spec.md#reuse-slice-7) state rules of a run and have no corpus
-cases of their own, except the `used` map of Reuse canvas, which 7g7 adds to the folder cases. `Adds` is the step
-that adds the rule, and `Holds` is the step that adds its corpus case (size rule 5).
+**Corpus cases.** This table is the one place that lists the check outcomes of each rule of the spec's
+[Reuse keys](workflows-spec.md#reuse-keys) and the corpus case each gets; the steps name it and do not restate it. A
+rule's Spec bullet is the bullet of Reuse keys that states it. One-file and folder cases sit in
+`workflow-canvas/api/corpus-uses/` in the forms of 7a9 and 7a3. The other subsections of
+[Reuse](workflows-spec.md#reuse-slice-7) state rules of a run and have no corpus cases of their own, except the `used`
+map of Reuse canvas, which 7g7 adds to the folder cases. `Adds` is the step that adds the rule, and `Holds` is the step
+that adds its corpus case (size rule 5). A step's rows are the rows whose `Adds` is that step: its Tests check each as
+a unit test with its position, and its corpus suite runs the cases whose `Holds` is that step.
 
-| Spec bullet                 | Rule                                                                 | Group                         | Adds | Case       | Holds | Reason for unit test only                                                   |
-| --------------------------- | -------------------------------------------------------------------- | ----------------------------- | ---- | ---------- | ----- | --------------------------------------------------------------------------- |
-| Stage kind                  | `uses` beside another kind key: `STAGE_KIND_AMBIGUOUS` only           | Reuse keys, one file          | 7a   | one-file   | 7a9   |                                                                             |
-| Stage kind                  | a `uses` value that is not a string: `WRONG_TYPE`                     | Reuse keys, one file          | 7a   | one-file   | 7a9   |                                                                             |
-| Stage kind                  | a `uses` value that is not a name or `library/` and a name             | Reuse keys, one file          | 7a   | one-file   | 7a9   |                                                                             |
-| Keys a `uses` stage takes   | a key that only a session reads: `INVALID_VALUE`                      | Reuse keys, one file          | 7a   | one-file   | 7a9   |                                                                             |
-| Keys a `uses` stage takes   | `outcome`, `outputs` and `done_when` on a `uses` stage (clean)        | Reuse keys, one file          | 7a   | one-file   | 7a9   |                                                                             |
-| Keys a `uses` stage takes | `flow show` prints `uses` as written | Reuse keys, one file | 7a | unit only | | `flow show` output is not a check answer |
-| Keys a `uses` stage takes | `flow show` prints `with` as written | Reuse keys, one file | 7a1 | unit only | | `flow show` output is not a check answer |
-| Keys a `uses` stage takes   | the ambiguity check, the hash scan, the trust summary and question    | Reuse keys, one file          | 7a   | unit only  |       | trust output is not a check answer                                          |
-| Keys a `uses` stage takes   | `with` on a stage that has no `uses`                                  | Reuse keys, one file          | 7a1  | one-file   | 7a11  |                                                                             |
-| `with`                      | the shape of `with`: `WRONG_TYPE`                                     | Reuse keys, one file          | 7a1  | one-file   | 7a11  |                                                                             |
-| `with`                      | the name pattern of a `with` key: `INVALID_NAME`                      | Reuse keys, one file          | 7a1  | one-file   | 7a11  |                                                                             |
-| `with`                      | a `with` value: one line, at most 4096 characters, no Cc or Cf        | Reuse keys, one file          | 7a1  | one-file   | 7a11  |                                                                             |
-| `with`                      | a `with` reference: text or exactly one earlier reference             | Reuse keys, one file          | 7a1  | one-file   | 7a11  |                                                                             |
-| Loops                       | the loop keys on a `uses` stage and a `uses` stage in a body          | Reuse keys, one file          | 7a1  | one-file   | 7a11  |                                                                             |
-| One `USES_` code for a stage | the count of a stage whose target is not read or whose `uses` value is not a valid name | Reuse keys, one file | 7a1 | one-file | 7a11 |                                                                    |
-| Where a name resolves       | a project file reaches project, user and shipped workflows            | Reuse keys, reach             | 7a2  | folder     | 7a3   |                                                                             |
-| Where a name resolves       | `library/x` from a project file past a project and a user `x`         | Reuse keys, reach             | 7a2  | folder     | 7a3   |                                                                             |
-| Where a name resolves       | a user file, a shipped file, a file outside a project                 | Reuse keys, reach             | 7a2  | unit only  |       | a folder case checks `root.yml` as a project file                           |
-| Which file a name finds     | a skipped file is passed over                                         | Reuse keys, reach             | 7a2  | unit only  |       | the stub's store holds no files to skip                                     |
-| Which file a name finds     | a name that matches no workflow: `USES_TARGET_MISSING`                | Reuse keys, reach             | 7a3  | folder     | 7a3   |                                                                             |
-| Which file a name finds     | a planned Library row: `USES_TARGET_MISSING`                          | Reuse keys, reach             | 7a3  | unit only  |       | a folder case's `library/` folder holds files and no planned row            |
-| Where a name resolves       | a bare `uses` value in a shipped workflow: `USES_TARGET_MISSING`      | Reuse keys, reach             | 7a3  | unit only  |       | a folder case checks `root.yml` as a project file                           |
-| A used workflow checks clean | a used workflow with an error: `USES_TARGET_INVALID`                 | Reuse keys, reach             | 7a3  | folder     | 7a3   |                                                                             |
-| One `USES_` code for a stage | the order of the codes of a stage with two causes                    | Reuse keys, reach             | 7a4  | folder     | 7a4   |                                                                             |
-| One `USES_` code for a stage | the `with` rules still checked beside a `USES_` code                 | Reuse keys, reach             | 7a4  | unit only  |       | a folder case of 7a3 and 7a4 has no `with` entry                            |
-| Cycles and depth            | a self use, a two-file cycle, a cycle back to `root.yml`, a cycle below the used workflow: `USES_CYCLE` | Reuse keys, reach | 7a4 | folder | 7a4 |                                                   |
-| Cycles and depth            | the same name in two places (clean)                                   | Reuse keys, reach             | 7a4  | folder     | 7a4   |                                                                             |
-| Cycles and depth            | A to B to C to D to E: `USES_TOO_DEEP`; A to B to C to D (clean); A to B to C to D to a missing E: `USES_TARGET_INVALID`   | Reuse keys, reach             | 7a4  | folder     | 7a4   |                                                                             |
-| Cycles and depth            | one workflow reached at two depths                                    | Reuse keys, reach             | 7a4  | unit only  |       | no check answer shows the depth found                                       |
-| `with`                      | a `with` key that is not a declared param, or is `goal`               | Reuse keys, the used workflow | 7a5  | folder     | 7a5   |                                                                             |
-| `with` | an undeclared key whose value holds a line feed: one `INVALID_VALUE` at the key | Reuse keys, the used workflow | 7a5 | folder | 7a5 | |
-| The child's params          | a required param of the used workflow with no value                   | Reuse keys, the used workflow | 7a5  | folder     | 7a5   |                                                                             |
-| The child's params | a same-name parent param with no `with` entry passes its value | Reuse keys, the used workflow | 7a5 | folder | 7a5 | |
-| The child's params | the child's default when the parent param has no value | Reuse keys, the used workflow | 7a5 | folder | 7a5 | |
-| The child's params | a `with` entry wins over a same-name parent param | Reuse keys, the used workflow | 7a5 | folder | 7a5 | |
-| The child's params | a required parent param of that name (clean) | Reuse keys, the used workflow | 7a5 | folder | 7a5 | |
-| One `USES_` code for a stage | the `with` key rule and the param rule not checked beside a `USES_` code or an invalid `uses` name | Reuse keys, the used workflow | 7a5 | folder | 7a5 | |
-| One `USES_` code for a stage | the `with` key rule and the param rule not checked beside an unread target | Reuse keys, the used workflow | 7a5 | unit only | | a folder case's resolver reads every target |
-| One `USES_` code for a stage | the reach of gates not checked beside a `USES_` code | Reuse keys, the used workflow | 7a8 | folder | 7a8 | |
-| One `USES_` code for a stage | the reach of gates not checked beside an unread target | Reuse keys, the used workflow | 7a8 | unit only | | a folder case's resolver reads every target |
-| A run has a worst case, with its children | the worst case of a used workflow: `LOOP_TOO_LONG`                    | Reuse keys, the used workflow | 7a7  | folder     | 7a7   |                                                                             |
-| One `USES_` code for a stage | the count of a stage with a `USES_` code                             | Reuse keys, the used workflow | 7a7  | folder     | 7a7   |                                                                             |
-| Loops                       | the reach of gates in a body, as a tail and with `on_exhausted`       | Reuse keys, the used workflow | 7a8  | folder     | 7a8   |                                                                             |
-| A used workflow checks clean | a used workflow reached twice is read and checked once | Reuse keys, reach | 7a3 | unit only | | no check answer shows how often a file is read |
-| Which file a name finds | a skipped file in front of a shipped one: `USES_TARGET_MISSING` that names `library/<name>` | Reuse keys, reach | 7a3 | unit only | | the stub's store holds no files to skip |
-| Where a name resolves | a canvas session with no project reaches user and shipped workflows only | Reuse keys, reach | 7a2 | unit only | | a folder case checks `root.yml` as a project file |
-| Loops | with no `on_fail`, only the `MISSING_KEY` of Loops | Reuse keys, the used workflow | 7a8 | folder | 7a8 | |
+| Spec bullet                               | Rule and outcome                                                                                                                                                                                                                               | Group                         | Adds | Case      | Holds | Reason for unit test only                                        |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ---- | --------- | ----- | ---------------------------------------------------------------- |
+| Stage kind                                | `uses` beside `agent`: `STAGE_KIND_AMBIGUOUS` only                                                                                                                                                                                             | Reuse keys, one file          | 7a   | one-file  | 7a9   |                                                                  |
+| Stage kind                                | a `uses` value that is a number: `WRONG_TYPE`                                                                                                                                                                                                  | Reuse keys, one file          | 7a   | one-file  | 7a9   |                                                                  |
+| Stage kind                                | a `uses` value `a/b`, `Library/x` or a name with `.yml`: `INVALID_NAME`                                                                                                                                                                        | Reuse keys, one file          | 7a   | one-file  | 7a9   |                                                                  |
+| Stage kind                                | a `uses` value `library/x` or a bare name (clean)                                                                                                                                                                                              | Reuse keys, one file          | 7a   | one-file  | 7a9   |                                                                  |
+| Keys a `uses` stage takes                 | `prompt`, `prompt_file`, `typed_input` and, once slice 6 has shipped, `parallel` on a `uses` stage: `INVALID_VALUE`                                                                                                                            | Reuse keys, one file          | 7a   | one-file  | 7a9   |                                                                  |
+| Keys a `uses` stage takes                 | `outcome`, `outputs` and `done_when` on a `uses` stage (clean)                                                                                                                                                                                 | Reuse keys, one file          | 7a   | one-file  | 7a9   |                                                                  |
+| Keys a `uses` stage takes                 | `with` on an agent, a `human_review` or a `human_input` stage: `INVALID_VALUE`                                                                                                                                                                 | Reuse keys, one file          | 7a1  | one-file  | 7a11  |                                                                  |
+| `with`                                    | `with` as a list, or a number value: `WRONG_TYPE`; `with: { Bad: 5 }`: `WRONG_TYPE` only                                                                                                                                                       | Reuse keys, one file          | 7a1  | one-file  | 7a11  |                                                                  |
+| `with`                                    | a key that breaks the param name pattern: `INVALID_NAME` at the key                                                                                                                                                                            | Reuse keys, one file          | 7a1  | one-file  | 7a11  |                                                                  |
+| `with`                                    | a value of 4097 characters, with a line feed or with a zero-width space: `INVALID_VALUE` at the value; a value of 4096 characters (clean)                                                                                                      | Reuse keys, one file          | 7a1  | one-file  | 7a11  |                                                                  |
+| `with`                                    | a value with a line feed and an unknown reference: one `INVALID_VALUE` at the value, none at the reference                                                                                                                                     | Reuse keys, one file          | 7a1  | one-file  | 7a11  |                                                                  |
+| `with`                                    | a reference with text around it, an unknown reference, or a reference to a later stage's output or to this stage's own: `INVALID_VALUE`; a lone reference and a `\{` escape (clean)                                                            | Reuse keys, one file          | 7a1  | one-file  | 7a11  |                                                                  |
+| Loops                                     | the three loop keys on a `uses` stage, and a `uses` stage as a tail and in a body (clean)                                                                                                                                                      | Reuse keys, one file          | 7a1  | one-file  | 7a11  |                                                                  |
+| Loops                                     | a loop key on, or a body stage of, a kind other than agent, `human_review` and `uses`: `INVALID_VALUE`                                                                                                                                         | Reuse keys, one file          | 7a1  | one-file  | 7a11  |                                                                  |
+| One `USES_` code for a stage              | a `uses` stage in a body of 3 passes counts 3 in the worst case, also with `uses: a/b`                                                                                                                                                         | Reuse keys, one file          | 7a1  | one-file  | 7a11  |                                                                  |
+| Where a name resolves                     | a project file reaches a project, a user and a shipped workflow (found)                                                                                                                                                                        | Reuse keys, reach             | 7a2  | folder    | 7a3   |                                                                  |
+| Where a name resolves                     | `library/x` from a project file while a project and a user `x` exist finds the shipped `x`                                                                                                                                                     | Reuse keys, reach             | 7a2  | folder    | 7a3   |                                                                  |
+| Where a name resolves                     | a user file reaches a user and a shipped workflow (found) and no project one; a shipped file reaches `library/<name>` (found) and no bare value; a file found from the working folder outside a project resolves as a project file             | Reuse keys, reach             | 7a2  | unit only |       | a folder case checks `root.yml` as a project file                |
+| Where a name resolves                     | a lookup with no project, as in a canvas session, reaches user and shipped workflows only                                                                                                                                                      | Reuse keys, reach             | 7a2  | unit only |       | a folder case checks `root.yml` as a project file                |
+| Which file a name finds                   | a skipped project file with a usable user file of that name (found), and a project file that is a link beside a shipped workflow of that name (nothing found)                                                                                  | Reuse keys, reach             | 7a2  | unit only |       | the stub's store holds no files to skip                          |
+| Which file a name finds                   | a name that matches no workflow, and a planned Library row (nothing found)                                                                                                                                                                     | Reuse keys, reach             | 7a2  | unit only |       | the resolver's answer is no check answer; 7a3 gives its code     |
+| One `USES_` code for a stage              | a resolver that reads nothing gives the answer of no resolver, and the stage counts 1 for each pass                                                                                                                                            | Reuse keys, reach             | 7a2  | unit only |       | a folder case's resolver reads every target                      |
+| Which file a name finds                   | a name that matches no workflow: `USES_TARGET_MISSING`                                                                                                                                                                                         | Reuse keys, reach             | 7a3  | folder    | 7a3   |                                                                  |
+| Which file a name finds                   | a planned Library row: `USES_TARGET_MISSING`                                                                                                                                                                                                   | Reuse keys, reach             | 7a3  | unit only |       | a folder case's `library/` folder holds files and no planned row |
+| Which file a name finds                   | a skipped file in front of a shipped one: `USES_TARGET_MISSING` that names `library/<name>`                                                                                                                                                    | Reuse keys, reach             | 7a3  | unit only |       | the stub's store holds no files to skip                          |
+| Where a name resolves                     | a bare `uses` value in a shipped workflow, and a project target from a user file: `USES_TARGET_MISSING`                                                                                                                                        | Reuse keys, reach             | 7a3  | unit only |       | a folder case checks `root.yml` as a project file                |
+| One `USES_` code for a stage              | a resolver that reads nothing: no `USES_TARGET_MISSING`                                                                                                                                                                                        | Reuse keys, reach             | 7a3  | unit only |       | a folder case's resolver reads every target                      |
+| A used workflow checks clean              | a used workflow with an error: `USES_TARGET_INVALID` with the first code by position, its line in the message and no value from the file                                                                                                       | Reuse keys, reach             | 7a3  | folder    | 7a3   |                                                                  |
+| A used workflow checks clean              | a used workflow reached twice is read and checked once                                                                                                                                                                                         | Reuse keys, reach             | 7a3  | unit only |       | no check answer shows how often a file is read                   |
+| Cycles and depth                          | a self use, a two-file cycle, a three-file cycle, a cycle back to `root.yml`, and a chain that enters a cycle without being on it (A to B to C to B): `USES_CYCLE` at the stage of the checked file that enters it, with no other `USES_` code | Reuse keys, reach             | 7a4  | folder    | 7a4   |                                                                  |
+| Cycles and depth                          | a cycle below the used workflow (A to B to C to D to C): `USES_CYCLE` at A's stage and no `USES_TOO_DEEP`                                                                                                                                      | Reuse keys, reach             | 7a4  | folder    | 7a4   |                                                                  |
+| Cycles and depth                          | the same name in two places (clean)                                                                                                                                                                                                            | Reuse keys, reach             | 7a4  | folder    | 7a4   |                                                                  |
+| Cycles and depth                          | A to B to C to D to E: `USES_TOO_DEEP` at A's stage; A to B to C to D (clean); A to B to C to D to a missing E: `USES_TARGET_INVALID` at A's stage and no `USES_TOO_DEEP`                                                                      | Reuse keys, reach             | 7a4  | folder    | 7a4   |                                                                  |
+| Cycles and depth                          | one workflow reached at two depths (A to X, and A to B to C to X to Y), whose depth is found for each chain                                                                                                                                    | Reuse keys, reach             | 7a4  | unit only |       | no check answer shows the depth found                            |
+| One `USES_` code for a stage              | a stage with two causes: one code, in the order of the spec                                                                                                                                                                                    | Reuse keys, reach             | 7a4  | folder    | 7a4   |                                                                  |
+| One `USES_` code for a stage              | a cycle in a stage that also has a broken `with` value: the `with` code beside `USES_CYCLE`                                                                                                                                                    | Reuse keys, reach             | 7a4  | unit only |       | a folder case of 7a3 and 7a4 has no `with` entry                 |
+| `with`                                    | the key `goal`, and a key that is not a declared param: `INVALID_VALUE` at the key                                                                                                                                                             | Reuse keys, the used workflow | 7a5  | folder    | 7a5   |                                                                  |
+| `with`                                    | an undeclared key whose value holds a line feed: one `INVALID_VALUE` at the key                                                                                                                                                                | Reuse keys, the used workflow | 7a5  | folder    | 7a5   |                                                                  |
+| `with`                                    | a key that breaks the param name pattern: `INVALID_NAME` at the key and no `INVALID_VALUE` there, also beside a `USES_` code                                                                                                                   | Reuse keys, the used workflow | 7a5  | folder    | 7a5   |                                                                  |
+| The child's params                        | a same-name parent param with no `with` entry passes its value                                                                                                                                                                                 | Reuse keys, the used workflow | 7a5  | folder    | 7a5   |                                                                  |
+| The child's params                        | an unset optional parent param leaves the child's default in force                                                                                                                                                                             | Reuse keys, the used workflow | 7a5  | folder    | 7a5   |                                                                  |
+| The child's params                        | a `with` entry wins over a same-name parent param                                                                                                                                                                                              | Reuse keys, the used workflow | 7a5  | folder    | 7a5   |                                                                  |
+| The child's params                        | a required child param met by a `with` entry (clean), also when the entry is a reference that renders empty                                                                                                                                    | Reuse keys, the used workflow | 7a5  | folder    | 7a5   |                                                                  |
+| The child's params                        | a required child param with no source: `INVALID_VALUE` at the `uses` value                                                                                                                                                                     | Reuse keys, the used workflow | 7a5  | folder    | 7a5   |                                                                  |
+| The child's params                        | a required child param with a default, with a required parent param of that name, or with a parent param of that name that has a default (clean)                                                                                               | Reuse keys, the used workflow | 7a5  | folder    | 7a5   |                                                                  |
+| The child's params                        | a required child param whose parent param of that name is optional with no default: `INVALID_VALUE` at the `uses` value                                                                                                                        | Reuse keys, the used workflow | 7a5  | folder    | 7a5   |                                                                  |
+| One `USES_` code for a stage              | no `with` key or param diagnostic beside a `USES_` code or an invalid `uses` name (`uses: a/b` with `with: { x: y }`: `INVALID_NAME` only)                                                                                                     | Reuse keys, the used workflow | 7a5  | folder    | 7a5   |                                                                  |
+| One `USES_` code for a stage              | no `with` key or param diagnostic beside a target the check does not read                                                                                                                                                                      | Reuse keys, the used workflow | 7a5  | unit only |       | a folder case's resolver reads every target                      |
+| A run has a worst case, with its children | a `uses` stage outside a body, in a body of 3 passes and as a tail, and a used workflow that has a loop, each counted with its child; a total of exactly 100 (clean); a total of 101: `LOOP_TOO_LONG` at the `uses` value                      | Reuse keys, the used workflow | 7a7  | folder    | 7a7   |                                                                  |
+| One `USES_` code for a stage              | a stage with a `USES_` code counts 1 for each pass, also in a body of 3 passes                                                                                                                                                                 | Reuse keys, the used workflow | 7a7  | folder    | 7a7   |                                                                  |
+| Loops                                     | a `uses` stage that reaches a `human_input` stage at depth 1 and at depth 3, in a body and as a tail: `INVALID_VALUE` at the `on_fail` value; one that reaches only a `human_review` stage (clean)                                             | Reuse keys, the used workflow | 7a8  | folder    | 7a8   |                                                                  |
+| Loops                                     | `on_exhausted: continue` on a `uses` stage that reaches a `human_review` stage at depth 1 and at depth 3: `INVALID_VALUE` at the `on_exhausted` value; `halt` there (clean)                                                                    | Reuse keys, the used workflow | 7a8  | folder    | 7a8   |                                                                  |
+| Loops                                     | the same with no `on_fail`: `MISSING_KEY` only                                                                                                                                                                                                 | Reuse keys, the used workflow | 7a8  | folder    | 7a8   |                                                                  |
+| One `USES_` code for a stage              | no reach diagnostic beside a `USES_` code: a `uses` stage with `USES_TARGET_INVALID` in a body whose target holds a `human_input` stage, and a target with a `USES_` code under `on_exhausted`                                                 | Reuse keys, the used workflow | 7a8  | folder    | 7a8   |                                                                  |
+| One `USES_` code for a stage              | no reach diagnostic beside a target the check does not read                                                                                                                                                                                    | Reuse keys, the used workflow | 7a8  | unit only |       | a folder case's resolver reads every target                      |
 
 The rule-group table gives the rule group of each step, in the subsections of
 [Reuse](workflows-spec.md#reuse-slice-7), and its estimated size:
@@ -1942,11 +1964,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   `workflow-canvas/api/corpus/stage-kind-ambiguous.yml` and its `.json` move to `run` too.
 - **Needs:** 5n.
 - **Tests:** a build at slice 7 that reports `intent.writes` and `stages[].run` as unsupported, and `stages[].parallel`
-  too when slice 6 has not shipped; the moved cases pass; and unit, one for each rule, each with its position:
-  - stage kind: `uses` with `agent` (`STAGE_KIND_AMBIGUOUS` only), a number (`WRONG_TYPE`), `a/b`, `Library/x` and a name
-    with `.yml` (`INVALID_NAME`), `library/x` and a bare name (clean);
-  - keys: `prompt`, `prompt_file`, `typed_input` and, when slice 6 has shipped, `parallel` on a `uses` stage
-    (`INVALID_VALUE`); `outcome`, `outputs` and `done_when` (clean);
+  too when slice 6 has not shipped; the moved cases pass; its rows of [Corpus cases](#slice-7-reuse); and unit:
   - `stage_prompt` golden cases: a `uses` stage listed as `name (uses <target>)` in `<earlier>` and in `<later>`, with
     the target as written;
   - `flow show` of a file with a `uses` stage prints `uses` and no expansion;
@@ -1986,19 +2004,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   table in `docs/design/workflows-spec.md` gets the two keys.
 - **Needs:** 7a.
 - **Tests:** the one-slice-per-key test with the `with` and `with.<name>` rows, the drift test, `keys.test.ts`,
-  `npm run api:lint` and the `openapi.test.ts` cases for the version paragraph and `info.version`; and unit, one for each rule, each with
-  its position:
-  - keys: `with` on an agent stage, a `human_review` stage and a `human_input` stage (`INVALID_VALUE`), and the loop keys
-    on a `uses` stage (clean);
-  - `with`: a list, a number value (`WRONG_TYPE`), `with: { Bad: 5 }` (`WRONG_TYPE` only), a value with a line feed and an
-    unknown reference (one `INVALID_VALUE` at the value, none at the reference), a value of 4096 characters and a lone reference (clean); a value of 4097
-    characters, a value with a line feed or a zero-width space (`INVALID_VALUE` at the value); a reference with text around it, an unknown reference, a reference to a
-    later stage's output and one to this stage's own output (`INVALID_VALUE`), a key that breaks the param name pattern
-    (`INVALID_NAME` at the key), and a `\{` escape (clean);
-  - loops: the three loop keys on a `uses` stage, and a `uses` stage as a tail and in a body (clean), a `uses` stage
-    in a body of 3 passes that counts 3 in the worst case, the same with `uses: a/b`, and a loop key or a
-    body stage that is none of agent, `human_review` and `uses` (`INVALID_VALUE`);
-  - `flow show` and the view of a `uses` stage carry `with` as written.
+  `npm run api:lint` and the `openapi.test.ts` cases for the version paragraph and `info.version`; its rows of [Corpus cases](#slice-7-reuse); and unit:
+  `flow show` and the view of a `uses` stage carry `with` as written.
 - **Demo:** in a build with `preview-slice-7`, `flow check` prints a code on each file with a broken `with` value or loop
   key.
 
@@ -2020,19 +2027,7 @@ The rule-group table gives the rule group of each step, in the subsections of
     farther.
   - **Callers.** The callers of 7a2 in [Resolver callers](#slice-7-reuse) pass the resolver here.
 - **Needs:** 7a1.
-- **Tests:** unit, on the resolver over place folders, each as the place found or nothing found:
-  - resolution: `library/x` from a project file while a project and a user file named `x` exist, which finds the shipped
-    one; a shipped workflow whose `library/<name>` is found; a user file reaching a user and a shipped workflow (found);
-    a project file reaching a project, a user and a shipped workflow (found); a user file reaching a project one
-    (nothing found); a shipped file with a bare `uses` value (nothing found); a planned Library row
-    (nothing found); a file found from the working folder outside a project, which resolves as a project file
-    (found for a project, a user and a shipped target); a name that matches no workflow (nothing found); a
-    skipped project file with a usable user file of that name (found); and a project file that is a link beside a
-    shipped workflow of that name (nothing found);
-  - reads nothing: a resolver that reads nothing gives the answer of no resolver, and the stage counts 1 for each
-    pass;
-  - no project: a lookup with no project reaches user and shipped workflows only (nothing found for a project
-    target).
+- **Tests:** its rows of [Corpus cases](#slice-7-reuse), on the resolver over place folders, each as the place found or nothing found.
 - **Demo:** a test resolves `review-code` from a project file and reads the place found.
 
 ### 7a3: Missing and broken targets
@@ -2050,13 +2045,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   `cli/konductor-rs/tests/fixtures/reuse/.konductor/workflows/`, with `ship-feature.yml` and `review-code.yml` as the
   spec writes them: the fixture of every later demo and test that names `ship-feature` or `review-code`.
 - **Needs:** 7a2, 7a9.
-- **Tests:** unit, one for each rule and code of the spec, each with its position:
-  - a workflow reached twice is read and checked once;
-  - the resolution cases of 7a2 through `flow check`, each one that finds nothing giving `USES_TARGET_MISSING`, and the
-    skipped file in front of a shipped one with the message that names `library/<name>`;
-  - a resolver that reads nothing gives no `USES_TARGET_MISSING`;
-  - `USES_TARGET_INVALID` with the first code by position and its line in the message and no value from the file;
-  - the corpus suite, with the folder cases that Adds lists.
+- **Tests:** its rows of [Corpus cases](#slice-7-reuse), through `flow check`; and the corpus suite, with the cases that Adds names.
 - **Demo:** `flow check` on a file whose `uses` names a missing workflow prints `USES_TARGET_MISSING`.
 
 ### 7a4: Cycles and depth
@@ -2066,16 +2055,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   lists `USES_CYCLE` and `USES_TOO_DEEP` after the codes of 7a3, in spec order, each raised through a resolver-backed
   check. 7a4 adds the folder cases that the Corpus cases table gives 7a4.
 - **Needs:** 7a3.
-- **Tests:** unit, each with its position:
-  - one workflow reached at two depths (A to X, and A to B to C to X to Y), whose depth is found for each chain;
-  - `USES_CYCLE` for a self use, a two-file cycle, a three-file cycle and a chain that enters a cycle without being on it
-    (A to B to C to B), and one whose cycle starts below the used workflow (A to B to C to D to C, `USES_CYCLE` at A's
-    stage and no `USES_TOO_DEEP`), reported at the stage in the checked file that enters it, with no other `USES_` code beside it,
-    and a cycle in a stage that also has a broken `with` value; the same name in two places is no cycle;
-    `USES_TOO_DEEP` at A's stage for A to B to C to D to E and clean for A to B to C to D; one code for a stage that has
-    two causes, in the order of the spec; a missing target as the fifth workflow of the chain (A to B to C to D to a missing E), which is no level
-    (`USES_TARGET_INVALID` at A's stage, no `USES_TOO_DEEP`);
-  - the corpus suite, with the folder cases that Adds lists.
+- **Tests:** its rows of [Corpus cases](#slice-7-reuse); and the corpus suite, with the cases that Adds names.
 - **Demo:** `flow check` on a file that uses itself prints `USES_CYCLE`.
 
 ### 7a5: The used workflow's `with` keys and params
@@ -2083,16 +2063,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** the rules that read the params of the used workflow: the `with` keys and the params of the child, and
   the `corpus-uses` cases that the Corpus cases table gives 7a5.
 - **Needs:** 7a4.
-- **Tests:** unit, each with its position:
-  - `with` keys: an undeclared key whose value holds a line feed (one `INVALID_VALUE` at the key); a stage whose `uses` value is `a/b`, with `with: { x: y }`, which reports `INVALID_NAME` only; the key `goal` and an unknown key (`INVALID_VALUE` at the key), a key that breaks the param name
-    pattern (`INVALID_NAME` at the key and no `INVALID_VALUE` there, also beside a `USES_` code), and no `with` key or param diagnostic
-    beside a stage with a `USES_` code;
-  - params: a pass-through, an unset optional parent param that leaves the child's default in force, a `with` that wins,
-    and a required param with no source (`INVALID_VALUE` at the `uses` value), with a default (clean), with a required
-    parent param of that name (clean), with a parent param of that name that has a default (clean), and with an optional
-    parent param of that name that has no default (`INVALID_VALUE` at the `uses` value).
-  - no `with` key or param diagnostic beside a target the check does not read;
-  - the corpus suite, with the cases that Adds names.
+- **Tests:** its rows of [Corpus cases](#slice-7-reuse); and the corpus suite, with the cases that Adds names.
 - **Demo:** `flow check` on a file whose `with` names a key the child has no param for prints `INVALID_VALUE` at the key.
 
 ### 7a6: The refusals on the real server
@@ -2111,11 +2082,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 - **Adds:** the worst case that counts used workflows, with the cases that the Corpus cases table gives 7a7.
 - **Needs:** 7a5.
-- **Tests:** unit, each with its position:
-  - worst case: a stage whose `uses` value is `a/b`, which counts 1 for each pass;
-  - worst case: a `uses` stage outside a body, in a body of 3 passes and as a tail, a used workflow that has a loop, a
-    total of exactly 100 and of 101 with the position at the `uses` value, and a stage with a `USES_` code counting 1 for each pass, also in a body of 3 passes;
-  - the corpus suite, with the cases that Adds names.
+- **Tests:** its rows of [Corpus cases](#slice-7-reuse); and the corpus suite, with the cases that Adds names.
 - **Demo:** `flow check` on a file whose used workflows make the worst case 101 prints `LOOP_TOO_LONG` at the
   `uses` value.
 
@@ -2123,15 +2090,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 - **Adds:** the `human_input` and `human_review` reach, with the cases that the Corpus cases table gives 7a8.
 - **Needs:** 7a7.
-- **Tests:** unit, each with its position:
-  - loops: a `uses` stage that reaches a `human_input` stage at depth 1 and at depth 3, in a body and as a tail
-    (`INVALID_VALUE` at the `on_fail` value), one that reaches only a `human_review` (clean), and a `uses` stage with
-    `USES_TARGET_INVALID` in a body whose target holds a `human_input` stage (no `INVALID_VALUE` beside the code);
-  - `on_exhausted: continue` on a `uses` stage that reaches a `human_review` stage at depth 1 and at depth 3
-    (`INVALID_VALUE` at the `on_exhausted` value), `halt` there (clean), the same with no `on_fail` (`MISSING_KEY`
-    only), and a target with a `USES_` code (no `INVALID_VALUE` beside the code);
-  - no reach diagnostic beside a target the check does not read;
-  - the corpus suite, with the cases that Adds names.
+- **Tests:** its rows of [Corpus cases](#slice-7-reuse); and the corpus suite, with the cases that Adds names.
 - **Demo:** `flow check` on `ship-feature` says ok, and on each broken file prints its code.
 
 ### 7b: The stub build and the rest of the first contract version
@@ -2158,7 +2117,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   `uses` stage as 7a and 7a1 give it, and both `uses` cases of `workflow-canvas/stub-api/core/validator.test.ts`
   changed as in 7a (the kind table row drops `uses`, and the `STAGE_KIND_AMBIGUOUS` case moves to `run`). The corpus
   test runs and skips the cases of `corpus-uses` at `STUB_BUILD` 7 as the Stub corpus table says. It checks a
-  case as the Resolver callers paragraph says. As a guard until 7g6, the stub's
+  case as the Resolver callers section says. As a guard until 7g6, the stub's
   `startRun` answers 422 `not_available` for a `uses` file at `STUB_BUILD` 7, as the real server does until 7h3.
   Its size is the stub ports of the kind, keys, `with` and loop rules of 7a and 7a1 in `validator.ts` and `model.ts`,
   the `startRun` guard, their validator test cases, and the corpus test's reader and skip lines.
@@ -2500,7 +2459,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** the `used` map in `workflow-engine/core/src/view.rs`, one entry for each `uses` stage, built from the
   reach of 7a8 and present when the file has errors, in the check answer of the core, and with it in
   `flow check --json`, the stub's check answer and the `.json` files of the folder cases of `corpus-uses`, which both
-  loaders compare; a one-file case has no map, as the Resolver callers paragraph says.
+  loaders compare; a one-file case has no map, as the Resolver callers section says.
 - **Needs:** 7a8, 7g4.
 - **Tests:** unit, on the core:
   - the `used` map: each field for a used workflow with a gate at depth 3; `params` in the order of the used
@@ -2672,10 +2631,8 @@ The rule-group table gives the rule group of each step, in the subsections of
     at that point (3b, and 6 when slice 6 has not shipped). `workflow-engine/core/tests/keys.rs` and
     `workflow-canvas/stub-api/core/keys.test.ts` assert slice 7 and that skip list with no feature or setting, and drop
     the variants that 7a and 7b added.
-  - **Resolver.** `check_text` takes the resolver as a required argument in every Rust caller: each Rust test that
-    does not test the reach and the engine's one-file corpus loader change to the empty resolver, and the
-    shipped-store probes of `workflow-engine/adapters/src/shipped.rs` take the resolver of 7a2, as the Resolver
-    callers paragraph says. The stub keeps it optional.
+  - **Resolver.** `check_text` needs a resolver in every Rust caller; who passes which one is in
+    [Resolver callers](#slice-7-reuse).
   - **Preview removed.** The `preview-slice-7` feature, the stub setting, the CI steps that use them and the
     `stage_fields` filters of `servedFields` and `contract_stage_fields` go, and so do the feature and setting gates of
     the `corpus-uses` readers. The `BUILD_SLICE` paragraph of
