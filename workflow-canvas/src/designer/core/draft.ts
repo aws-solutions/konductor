@@ -2,6 +2,7 @@
 import {
   gateKindOf,
   instructionOf,
+  withInstruction,
   isGate,
   type EditableCheck,
   type GateKind,
@@ -209,7 +210,9 @@ export function draftOf(
         ...(kind !== undefined && isGate(kind)
           ? {
               kind,
-              instruction: instructionOf({ kind, human_review, human_input }),
+              ...optionalInstruction(
+                instructionOf({ kind, human_review, human_input }),
+              ),
             }
           : {}),
         ...(on_fail === undefined
@@ -305,12 +308,19 @@ export function rebaseCheckSources(
   };
 }
 
+/** The instruction of a draft stage, left out when the file has none. */
+function optionalInstruction(instruction: string | undefined) {
+  return instruction === undefined ? {} : { instruction };
+}
+
 /** The stages of a draft as the API names them. */
 export function stagesOf(draft: Draft): StageKeys[] {
   return draft.stages.map(({ name, agent, kind, instruction }) => ({
     name,
     agent,
-    ...(kind === undefined ? {} : { kind, [kind]: instruction ?? '' }),
+    ...(kind === undefined
+      ? {}
+      : { kind, ...withInstruction(kind, instruction) }),
   }));
 }
 
@@ -753,6 +763,8 @@ export function setNotePath(
   const stage = draft.stages.find((candidate) => candidate.id === stageId);
   if (!stage) return draft;
   const outputs = stage.outputs ?? [];
+  // A review with more outputs than its one note path is refused by the check, and the panel cannot show the others.
+  if (outputs.length > 1) return draft;
   if (path === '') {
     return outputs.length === 0
       ? draft
@@ -1107,15 +1119,16 @@ export function removeParam(draft: Draft, id: string): Draft {
  */
 export function removeStage(draft: Draft, id: string): Draft {
   if (!canRemoveStage(draft)) return draft;
-  // A loop whose entry goes goes with it: `on_fail` would name no stage.
+  // A loop whose entry goes keeps the name it had, so the check reports
+  // that `on_fail` names no stage instead of the loop going without a word.
+  const gone = draft.stages.find((stage) => stage.id === id)?.name ?? '';
   const stages = draft.stages
     .filter((stage) => stage.id !== id)
-    .map((stage) => {
-      if (stage.loop?.entry !== id) return stage;
-      const left = { ...stage };
-      delete left.loop;
-      return left;
-    });
+    .map((stage) =>
+      stage.loop?.entry === id
+        ? { ...stage, loop: { ...stage.loop, entry: '', entryName: gone } }
+        : stage,
+    );
   return stages.length === draft.stages.length
     ? draft
     : followNames({ ...draft, stages });

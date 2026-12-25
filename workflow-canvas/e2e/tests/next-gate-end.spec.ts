@@ -120,7 +120,7 @@ test('says why a gate that needed a person stopped the run', async ({
   await expect(
     page.getByTestId('run-stage-panel').locator('.wf-stage-detail-reason'),
   ).toHaveText(
-    'This gate needed a person, and none could be asked: the run had no terminal to ask at, or the input ended.',
+    'This gate needed a person, and none could be asked: the run had no terminal to ask at, the input ended, or the test script had no usable answer for it.',
   );
 });
 
@@ -162,11 +162,11 @@ test('says one plain sentence for a failed gate that has no detail', async ({
     .getByTestId('run-stage-panel')
     .locator('.wf-stage-detail-reason');
   await expect(reason).toHaveText(
-    'The gate stopped the run before a person answered.',
+    'The run ended before this gate got an answer.',
   );
   await expect(reason).not.toContainText('agent was not found');
   await expect(page.getByTestId('run-live-status')).toContainText(
-    'before a person answered.',
+    'The run ended before this gate got an answer.',
   );
   await expect(page.getByTestId('run-live-status')).not.toContainText(
     'agent was not found',

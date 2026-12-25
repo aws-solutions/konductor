@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { isGate } from '../api/types';
+import { instructionOf, isGate, withInstruction } from '../api/types';
 import { ApiError } from '../api/api';
 import type {
   CheckResult,
@@ -41,8 +41,10 @@ function stageViewsOf(view: CheckView): StageView[] {
       name: stage.name,
       kind,
       agent: textOf(stage.agent),
-      // The instruction of a gate is under the key of its kind.
-      ...(isGate(kind) ? { [kind]: textOf(stage[kind]) } : {}),
+      // The instruction of a gate is under the key of its kind, and left out when the file has none.
+      ...(isGate(kind)
+        ? withInstruction(kind, instructionOf({ ...stage, kind }))
+        : {}),
       range: stage.range as LineRange,
     };
   });

@@ -36,11 +36,17 @@ describe('the loop of a draft stage', () => {
     expect(loopKeysOf(draft, draft.stages[1]!).on_fail).toBe('draft');
   });
 
-  it('drops all three keys when on_fail is cleared, and the loop with its entry', () => {
+  it('drops all three keys when on_fail is cleared', () => {
     const cleared = setLoop(looping(), 's2', undefined);
     expect(loopKeysOf(cleared, cleared.stages[1]!)).toEqual({});
+  });
+
+  it('keeps the loop keys of a tail whose entry is deleted, naming the stage that went', () => {
     const gone = removeStage(looping(), 's1');
-    expect(gone.stages[0]?.loop).toBeUndefined();
+    expect(loopKeysOf(gone, gone.stages[0]!)).toEqual({
+      on_fail: 'write',
+      max_iterations: 4,
+    });
   });
 
   it('says a move that puts the entry after its tail would break the loop', () => {

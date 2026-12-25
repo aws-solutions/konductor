@@ -16,7 +16,7 @@ import {
 import { FieldForm, type FieldFormChange } from './FieldForm';
 import { ParamsPanel, type ParamChange } from './ParamsPanel';
 import { OutputsPanel, type OutputChange } from './OutputsPanel';
-import { NotePathPanel } from './NotePathPanel';
+import { NotePathPanel, REVIEW_OUTPUTS_REASON } from './NotePathPanel';
 import { KindChoice, type KindName } from './KindChoice';
 import { ChecksPanel } from './ChecksPanel';
 import { LoopPanel, type LayoutLoop } from './LoopPanel';
@@ -343,8 +343,14 @@ export function DesignerLayout({
       {stage.gate === 'human_review' && onNotePathChange && (
         <NotePathPanel
           outputs={stage.outputs ?? []}
-          disabled={stage.outputsStructuralDisabled}
-          disabledReason={stage.outputsStructuralDisabledReason}
+          disabled={
+            stage.outputsStructuralDisabled || (stage.outputs?.length ?? 0) > 1
+          }
+          disabledReason={
+            (stage.outputs?.length ?? 0) > 1
+              ? REVIEW_OUTPUTS_REASON
+              : stage.outputsStructuralDisabledReason
+          }
           onChange={onNotePathChange}
         />
       )}

@@ -49,6 +49,12 @@ describe('shownStage', () => {
     expect(shownStage(run, undefined)?.name).toBe('b');
   });
 
+  it('is the last blocked stage, which halted the run, when two are blocked', () => {
+    const run = runOf(stage('a', 'blocked'), stage('b', 'blocked'));
+
+    expect(shownStage(run, undefined)?.name).toBe('b');
+  });
+
   it('is the first stage otherwise, and undefined for a run with none', () => {
     expect(shownStage(runOf(stage('a'), stage('b')), undefined)?.name).toBe(
       'a',
@@ -128,7 +134,7 @@ describe('runEndText', () => {
   });
 
   it.each([
-    [true, 'The gate stopped the run before a person answered.'],
+    [true, 'The run ended before this gate got an answer.'],
     [false, 'Said SESSION_FAILED.'],
   ])(
     "says a stage the file declares a gate (run is the file's: %s) blocked with SESSION_FAILED",
@@ -188,6 +194,16 @@ describe('runEndText', () => {
       'Said OUTPUT_MISSING. The file is one of these: GREETING.md, NOTES.md.',
     );
     expect(runEndText(run, VIEW, false, said)).toBe('Said OUTPUT_MISSING.');
+  });
+
+  it('explains the later blocked stage after a loop exhausted with continue', () => {
+    const run = ended(
+      'halted',
+      { ...stage('a', 'blocked'), reason: 'LOOP_EXHAUSTED' },
+      { ...stage('b', 'blocked'), reason: 'TIMEOUT' },
+    );
+
+    expect(runEndText(run, VIEW, true, said)).toBe('Said TIMEOUT.');
   });
 
   it('adds no line when no stage stopped the run', () => {

@@ -6,6 +6,10 @@ import SpaceBetween from '@cloudscape-design/components/space-between';
 import type { DraftOutput } from '../designer/core/draft';
 import { pathValueError } from '../designer/core/link-validation';
 
+/** Why the note path of a review that lists more than one output cannot be edited here. */
+export const REVIEW_OUTPUTS_REASON =
+  'A review has one output, its note path. Take the others out in the YAML.';
+
 /**
  * The note path of a review: the one file where the note of the person is written, on approve and on reject. A review
  * has no other output. The note is offered to the person only when the path is there, so the empty text takes it out.
