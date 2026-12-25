@@ -67,7 +67,7 @@ Claude native files. Those exports are slice 14.
 | 7a13 | Depth                                                                              | Run `flow check` on a chain of five workflows                                                           | 7a4                                  |
 | 7a5  | The used workflow's `with` keys and params                                         | Run `flow check` on a file whose `with` names a key the child has no param for                          | 7a13                                 |
 | 7a6  | The refusals on the real server                                                    | Read the 422 `not_available` of `startRun` on a file with a `uses` stage                                | 7a                                   |
-| 7a7  | The worst case                                                                     | Run `flow check` on a file that uses another workflow                                                   | 7a5                                  |
+| 7a7  | The worst case                                                                     | Run `flow check` on a file whose used workflows make the worst case 101                                 | 7a5                                  |
 | 7a8  | The reach of gates                                                                 | Run `flow check` on a loop over a `uses` stage that reaches a `human_input` stage                       | 7a7                                  |
 | 7b   | The stub build and the rest of the first contract version                          | Read the `with` key rows and the four codes in the contract                                             | 7a8                                  |
 | 7b2  | The stub validator                                                                 | See the stub and the engine agree on the one-file cases of 7a and 7a1                                   | 7b, 7a1, 7a6                         |
@@ -1737,7 +1737,8 @@ these exceptions is split (size rule 6).
    A step holds more than one rule group when it adds a rule that belongs to a group other than its own; a later step's
    test of an earlier rule does not count. A reason's `repeats()` value belongs to the step that adds the reason, and the
    `stage_state` events of a change belong to the step that makes the change. A field of a run or stage state, and its
-   replay, that a step's behavior writes belongs to that step, and so do the loaded bytes that a child run reads. A row whose group names no Reuse subsection (7b, 7k and 7k2) holds only what
+   replay, that a step's behavior writes belongs to that step, and so do the loaded bytes that a child run reads. A code of
+   [Reuse codes](workflows-spec.md#reuse-codes) belongs to the step that adds it, with its row. A row whose group names no Reuse subsection (7b, 7k and 7k2) holds only what
    its cell names.
 4. **Limits.** A step has at most 400 lines of code, and at most 1000 lines of code, tests and mechanical lines
    together.
@@ -1800,8 +1801,8 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
   can implement it, as `workflow-engine/adapters/tests/corpus.rs` implements `WorkflowSource` for its `NoFiles`.
 - A check that passes no resolver, or the empty resolver, builds no `used` map.
 
-**Run guards.** This table is the one place that says which step refuses a route that starts or continues a `uses`
-run, and which step lifts the refusal, on the real server and in the stub; the steps name it and do not restate it. A
+**Run guards.** This table is the one place that says which step refuses a route that starts, continues or stops a
+`uses` run, and which step lifts the refusal, on the real server and in the stub; the steps name it and do not restate it. A
 refusal is 422 `not_available` with the message of 7a. `Stub reaches it` is the first step at which the stub can be
 asked the route for a `uses` run: it reads a `uses` file from 7b2 and holds child runs from 7g5. The stub serves a
 route before the real server, because its steps come first, and it refuses the route from the step that reaches it
@@ -1814,6 +1815,7 @@ one.
 | `resumeRun` of a `uses` run          | 7a6            | 7h3          | 7b2             | 7b2          | 7g6        |
 | `answerStage` by a child run's id    | 7h2            | 7h4          | 7g5             | 7g5          | 7g6        |
 | `sendStageInput` by a child run's id | 7h2            | 7h4          | 7g5             | 7g5          | 7g6        |
+| `stopRun` by a child run's id        | 7h2            | 7h4          | 7g5             | 7g5          | 7g6        |
 
 **Stub corpus.** This table is the one place that says which `corpus-uses` cases the stub corpus test runs at each stub
 step; the steps name it and do not restate it. A skipped case names the step that runs it.
@@ -2147,7 +2149,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** the `human_input` and `human_review` reach, with the cases whose `Holds` in the Corpus cases table is 7a8.
 - **Needs:** 7a7.
 - **Tests:** its rows of [Corpus cases](#slice-7-reuse); and the corpus suite, with the cases that Adds names.
-- **Demo:** `flow check` on `ship-feature` says ok, and on each broken file prints its code.
+- **Demo:** `flow check` on a loop over a `uses` stage that reaches a `human_input` stage prints `INVALID_VALUE` at
+  the `on_fail` value.
 
 ### 7b: The stub build and the rest of the first contract version
 
