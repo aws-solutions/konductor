@@ -177,7 +177,7 @@ If you save a change, you are asked again.
 Each stage card shows its state and its latest lines. Pick a card to see that stage in the
 **Agent view** on the side: what it is doing now, how long it has taken, and what its agent prints.
 
-When a stage has passed or is blocked, **Kept output** shows what its session gave back.
+When an agent stage has passed or is blocked, **Kept output** shows what its session gave back.
 
 ---
 
@@ -282,7 +282,7 @@ holds makes `flow view` exit `74`.
 
 - **The address is a key.** Anyone who opens it within 60 seconds gets the page and can run recipes. Do
   not paste it anywhere others can read.
-- **A stage runs with your rights.** Read a recipe before you trust it, as you would a script.
+- **An agent stage runs with your rights.** Read a recipe before you trust it, as you would a script.
 - **Secrets.** Kept output hides values that look like secrets. This is best effort, and it can miss
   one. Do not type secrets into a goal, a param or a message.
 - **The page folder.** `flow view` will not serve a page folder it found itself when every user can

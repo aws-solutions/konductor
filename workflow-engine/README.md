@@ -173,13 +173,13 @@ marker in their environment (`members.rs`, which holds each process through a pi
 
 **Harnesses.**
 
-- `kiro_harness.rs` runs one headless Kiro CLI session for each stage and passes no `--trust-tools`, so the agent file
+- `kiro_harness.rs` runs one headless Kiro CLI session for each agent stage and passes no `--trust-tools`, so the agent file
   alone says what may run without asking.
-- `claude_harness.rs` runs one headless Claude Code session for each stage. It maps the agent's `tools` to
+- `claude_harness.rs` runs one headless Claude Code session for each agent stage. It maps the agent's `tools` to
   `--allowedTools` rules and reads its stream-json output line by line into console lines and stage records, never a
   tool result. For a `typed_input` stage given a `StageInputs` (`core/src/input.rs`) it takes the prompt and typed
   messages on standard input, one turn at a time.
-- The ACP harnesses (`acp_harness.rs`) run one ACP adapter for each stage (see below).
+- The ACP harnesses (`acp_harness.rs`) run one ACP adapter for each agent stage (see below).
 - The `fake` harness replays scripted replies and is for tests only. A script entry may have `writes`, a list of files
   the session writes, so a test can show a stage that leaves its declared outputs behind. `writes` makes the fake
   harness write files, so a script is code you run.

@@ -113,7 +113,7 @@ that ships in lettered steps tags a key with the step (`3a`).
   no default and no value, and not `required`, renders as the empty string. An empty string is a value and satisfies
   `required`.
 - **Stage kind.** A stage has exactly one stage-kind key (`STAGE_KIND_MISSING`, `STAGE_KIND_AMBIGUOUS`). This release
-  knows one, `agent`, which names an installed Konductor agent and is required in that kind. [Slice
+  knows three. `agent` names an installed Konductor agent and is required in that kind, and [slice
   5](#human-gates-slice-5) adds `human_review` and `human_input`. A stage with no stage-kind
   key, including one with no `agent`, is `STAGE_KIND_MISSING`, not `MISSING_KEY`. `flow check` does not require the
   agent to be installed; `flow run` does. A stage `name` is unique (`DUPLICATE_STAGE`), and `start`,

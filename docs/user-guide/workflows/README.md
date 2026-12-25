@@ -94,7 +94,7 @@ through a small one with no AI first.
 
 ## Trust
 
-A stage runs an agent with your rights. So some recipes run only after you approve them:
+An agent stage runs an agent with your rights. So some recipes run only after you approve them:
 
 - every recipe in the project's `.konductor/workflows/`
 - every recipe with a `run` check, which starts a program

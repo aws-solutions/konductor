@@ -626,7 +626,7 @@ pub enum FlowAction {
         /// bytes or more needs the canvas.
         #[arg(long = "param", value_name = "NAME=VALUE")]
         param: Vec<String>,
-        /// The program that runs each stage: `kiro-cli`, `claude`,
+        /// The program that runs each agent stage: `kiro-cli`, `claude`,
         /// `kiro-cli-acp`, `claude-acp` or `fake` (`fake` is for tests). The
         /// two ACP values run the stage in an ACP adapter (`kiro-cli acp` or
         /// `claude-agent-acp`) and are never chosen without the flag. Without
@@ -666,7 +666,7 @@ pub enum FlowAction {
         /// the page starts with nothing open, and you open, copy or make one
         /// there.
         name: Option<String>,
-        /// The program that runs each stage of a run started from the
+        /// The program that runs each agent stage of a run started from the
         /// canvas: `kiro-cli`, `claude` or `fake` (`fake` is for tests).
         /// Without it the one runner harness that `konductor install`
         /// recorded is used. With both installed, or neither, it is required.

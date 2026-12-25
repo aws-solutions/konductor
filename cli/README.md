@@ -1252,7 +1252,7 @@ directory or anything bigger is treated as not there, and a link is never follow
   ends the run with `SESSION_FAILED`. A workflow with a gate needs a terminal to ask at: with none, a harness other than
   `fake` exits `64`, and the message names the first gate. A multi-line answer needs a run that `flow view` started.
 
-  On `kiro-cli`, each stage is one headless session, `kiro-cli chat --no-interactive --agent <id>` with the engine flag
+  On `kiro-cli`, each agent stage is one headless session, `kiro-cli chat --no-interactive --agent <id>` with the engine flag
   and the prompt, started in the project root. The agent file says which engine runs it: a file with `allowedTools` is
   Kiro CLI V2 and gets `--v2`, and a file with `permissions.rules` is V3 and gets `--v3`. The runner passes neither
   `--trust-tools` nor `--trust-all-tools`, so the agent file is the one place that says what the session may run without
@@ -1284,7 +1284,7 @@ directory or anything bigger is treated as not there, and a link is never follow
   found, the session runs directly, `flow run` prints one `warning:` line on stderr at the start, and the limit lasts
   only while the owner does: after a SIGKILL of the owner the session has no limit until the next run ends it.
 
-  On `claude`, each stage is one headless session, `claude -p "<prompt>" --output-format stream-json --verbose --agent
+  On `claude`, each agent stage is one headless session, `claude -p "<prompt>" --output-format stream-json --verbose --agent
   <id> --allowedTools "<rule>,<rule>"`, started in the project root. `--agent` runs the session as the stage's agent,
   with its prompt, model and `tools`, and the `tools` list also caps which tools the session has. The prompt comes right
   after `-p`, so `--allowedTools` cannot take it as a rule. `--allowedTools` gets one rule for each tool in the agent's

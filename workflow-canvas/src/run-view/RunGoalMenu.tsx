@@ -13,7 +13,7 @@ import { joinedGoalSentence, startsOnEnter } from './run-start';
 import { CANNOT_STOP_RUN, type RunStopState } from './run-stop';
 
 const GOAL_DESCRIPTION =
-  'What the run should achieve. Every stage is given it.';
+  'What the run should achieve. Every agent stage is given it.';
 
 /**
  * Run in the page header, with the goal of the run behind it. Run opens a
