@@ -1689,14 +1689,14 @@ The release step, 7k, raises the build slice in the engine and the stub together
 touches more than one layer; its guides are 7k2, in the same release. A step that breaks the rule is split.
 
 The table below gives each step's estimated size in changed lines, added plus removed. Its columns are the files
-touched; lines of code, which are the lines of every file that is not a test file, CI, Cargo, CHANGELOG and doc lines
-among them; lines of tests, which are the lines of test files (under `tests/`, `*.test.ts` and `*.test.tsx`,
+touched; lines of code, which are the lines of every file that is not a test file, with CI, Cargo, CHANGELOG and doc
+lines counted here; lines of tests, which are the lines of test files (under `tests/`, `*.test.ts` and `*.test.tsx`,
 `test-support/` and `e2e/`), of a test module inside a source file, and of fixtures, golden files and corpus cases; and
 mechanical lines, which are one-line additions or changes that a change forces elsewhere, such as a field set to its
 default in each struct literal that builds it or an argument passed at each call of a function. A mechanical line is
-counted in that column only. A step over about 400 changed lines of code, or one that holds more than one rule group,
-is split; test and mechanical lines do not count toward that line. A size finding on a step under that line is answered
-by its estimate.
+counted in that column only, and once, as the line it adds or changes. A step over 400 changed lines of code, or one
+that holds more than one rule group, is split; test and mechanical lines do not count toward that limit. A size finding
+on a step under that limit is answered by its measured size once its pull request is open, and by its estimate before.
 
 The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reuse-slice-7):
 
