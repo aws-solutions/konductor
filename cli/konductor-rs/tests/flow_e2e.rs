@@ -417,13 +417,21 @@ fn a_uses_file_checks_clean_shows_its_value_and_flow_run_refuses_it() {
     let project = Project::new("uses");
     let text = "format: konductor/1\nversion: 0.1.0\nname: parent\nintent:\n  outcome: Review.\nstages:\n  - name: check\n    uses: review-code\n";
     project.write("parent.yml", text);
+    // The used workflow does not check clean and has a stage `inner`, so reading or expanding it would show.
+    project.write(
+        "review-code.yml",
+        "format: konductor/1\nversion: 0.1.0\nname: review-code\nintent:\n  outcome: Review.\nstages:\n  - name: inner\n    agent: 5\n",
+    );
     let output = project.flow(&["check", "parent", "--json"]);
     assert_eq!(exit(&output), 0, "{}", stdout(&output));
     let output = project.flow(&["show", "parent"]);
     assert_eq!(exit(&output), 0, "{}", stderr(&output));
     let shown = stdout(&output);
     assert!(shown.contains("\"uses\": \"review-code\""), "{shown}");
-    assert!(!shown.contains("\"agent\""), "{shown}");
+    assert!(
+        !shown.contains("\"agent\"") && !shown.contains("inner"),
+        "{shown}"
+    );
     assert_eq!(shown.matches("\"name\":").count(), 2, "{shown}");
     let output = project.flow(&["run", "parent", "--harness", "claude"]);
     assert_eq!(exit(&output), 64, "{}", stderr(&output));

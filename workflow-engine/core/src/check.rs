@@ -709,7 +709,8 @@ impl<'a> Checker<'a> {
         if let Some(kind) = gate_kind {
             return self.read_gate(kind, map, at, index, &entries, name);
         }
-        if let Some(entry) = entries.get("uses") {
+        // As with a gate, `agent` wins: a stage with both is an agent stage reported as ambiguous.
+        if let (false, Some(entry)) = (entries.contains_key("agent"), entries.get("uses")) {
             return self.read_uses(entry, map, at, index, &entries, name);
         }
         let agent = entries

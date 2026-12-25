@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::{check, codes, only, place};
+use common::{check, check_with, codes, only, place, MemorySource};
 
 const HEAD: &str = "format: konductor/1
 version: 0.1.0
@@ -39,7 +39,12 @@ fn one(lines: &str) -> (&'static str, String, (usize, usize, usize, usize)) {
 
 #[test]
 fn a_uses_stage_checks_clean_and_its_target_is_not_read() {
-    let checked = check(&wf("uses: review-code\non_fail: write\nmax_iterations: 3"));
+    // A target that would not check clean is beside it, so a check that read it would report.
+    let source = MemorySource::with("review-code.yml", b"stages: 5\n");
+    let checked = check_with(
+        &wf("uses: review-code\non_fail: write\nmax_iterations: 3"),
+        &source,
+    );
     assert_eq!(checked.diagnostics, vec![]);
     let workflow = checked.workflow.expect("valid");
     let stage = &workflow.stages[1];
@@ -59,11 +64,11 @@ fn a_bare_name_and_a_library_name_are_clean() {
 #[test]
 fn uses_beside_agent_is_only_stage_kind_ambiguous() {
     assert_eq!(
-        one("uses: review-code\nagent: k-developer"),
+        one("uses: review-code\nagent: k-developer\nprompt: Do it."),
         (
             "STAGE_KIND_AMBIGUOUS",
             "stages.check".to_string(),
-            (11, 5, 14, 1)
+            (11, 5, 15, 1)
         )
     );
 }
