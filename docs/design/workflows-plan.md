@@ -1674,16 +1674,16 @@ the release-binary test asserts slice 4 until 5n.
 ## Slice 7: Reuse
 
 A stage can run another workflow as a child run. The rules are in the [spec](workflows-spec.md#reuse-slice-7). The
-slice has forty-nine steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
+slice has forty-nine steps, each its own pull request. The steps before 7k leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
 and `with` report as the spec's [Keys](workflows-spec.md#keys) rule says until 7k raises the constant in the engine
 (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine key
 and the canvas control reach a user in the same release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
 crate, and the adapters and CLI crates forward it. With the feature on, the build slice is 7 and the skipped slices are
 3b and 6, because no engine code or canvas control serves the keys of slice 6. If slice 6 ships first, the list holds 3b
-only, and 7a leaves it so. If slice 6 ships while 7a to 7j are open, its release step drops 6 from the skip lists
+only, and 7a leaves it so. If slice 6 ships while the steps before 7k are open, its release step drops 6 from the skip lists
 of `preview-slice-7` and `STUB_BUILD` 7 and from the tests that assert them. The stub has no build setting: its build is the constant `BUILD_SLICE` in
 `workflow-canvas/stub-api/core/keys.ts`. 7b adds the setting `STUB_BUILD`, which the stub's test harness, `stub-api/main.ts` and `stub-api/web-servers.ts`
-read, for the stub demos, Playwright and the screenshots. Tests, demos and CI jobs of 7a to 7j
+read, for the stub demos, Playwright and the screenshots. Tests, demos and CI jobs of the steps before 7k
 build with the feature, and the release-binary test asserts the released slice (5, or 6 if slice 6 ships first) until 7k.
 
 **Step size.** Each step changes one layer: the engine (the core crate, the adapters crate outside `src/canvas/`, and
@@ -1783,7 +1783,7 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
 - Until 7k the shipped-store probes pass none. From 7k they pass the resolver of 7a2 from the shipped place, which
   finds nothing to read, because no shipped text holds a `uses` stage in slice 7.
 - The stub's two callers pass the stub resolver with the place rule of `checkWorkflow`. `startRun` and `resumeRun` go
-  through `check`, so 7g4 wires them, and 7g6 lifts the guard of 7b2 on both.
+  through `check`, so 7g4 wires them; their refusals are in Run guards.
 - A test passes one when it tests the reach. Until 7k, the corpus loaders of both the engine and the stub pass none
   for a one-file case and one over the case's place folders for a folder case, so a one-file case keeps the answer it
   was written with.
@@ -1797,6 +1797,21 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
 - The resolver port of 7a2 is a public trait of the core crate, as `WorkflowSource` is, so a crate outside the core
   can implement it, as `workflow-engine/adapters/tests/corpus.rs` implements `WorkflowSource` for its `NoFiles`.
 - A check that passes no resolver, or the empty resolver, builds no `used` map.
+
+**Run guards.** This table is the one place that says which step refuses a route that starts or continues a `uses`
+run, and which step lifts the refusal, on the real server and in the stub; the steps name it and do not restate it. A
+refusal is 422 `not_available` with the message of 7a. `Stub reaches it` is the first step at which the stub can be
+asked the route for a `uses` run: it reads a `uses` file from 7b2 and holds child runs from 7g5. The stub serves a
+route before the real server, because its steps come first, and it refuses the route from the step that reaches it
+until the step that serves it, so at no step does the stub answer a `uses` run that the real server refuses and the
+stub cannot run.
+
+| Route                                | Server refuses | Server lifts | Stub reaches it | Stub refuses | Stub lifts |
+| ------------------------------------ | -------------- | ------------ | --------------- | ------------ | ---------- |
+| `startRun` of a `uses` file          | 7a6            | 7h3          | 7b2             | 7b2          | 7g6        |
+| `resumeRun` of a `uses` run          | 7a6            | 7h3          | 7b2             | 7b2          | 7g6        |
+| `answerStage` by a child run's id    | 7h3            | 7h4          | 7g5             | 7g5          | 7g6        |
+| `sendStageInput` by a child run's id | 7h3            | 7h4          | 7g5             | 7g5          | 7g6        |
 
 **Stub corpus.** This table is the one place that says which `corpus-uses` cases the stub corpus test runs at each stub
 step; the steps name it and do not restate it. A skipped case names the step that runs it.
@@ -2106,11 +2121,11 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7a6: The refusals on the real server
 
-- **Adds:** in the real server, `startRun` answers 422 `not_available` for a file with a `uses` stage (the code of a
-  planned Library row, reused for a `uses` file, checked after `invalid_workflow`) until 7h3 lifts it; the workflow
-  routes (`checkWorkflow`, `saveWorkflow`, `openWorkflow` and `createWorkflow`, as 5a refused a gate file there) refuse
-  a `uses` file that checks clean the same way until 7h lifts it; and `resumeRun` refuses it until 7h3. Each is a
-  preview-only answer outside the contract, with the message of 7a.
+- **Adds:** in the real server, the refusals of [Run guards](#slice-7-reuse) that name 7a6, with the code of a planned
+  Library row, reused for a `uses` file and checked after `invalid_workflow`; and the workflow routes (`checkWorkflow`,
+  `saveWorkflow`, `openWorkflow` and `createWorkflow`, as 5a refused a gate file there) refuse a `uses` file that
+  checks clean the same way until 7h lifts it. Each is a preview-only answer outside the contract, with the message of
+  7a.
 - **Needs:** 7a.
 - **Tests:** the 422 `not_available` of `startRun`, `resumeRun` and each workflow route on a `uses` file that checks
   clean, each with that message; `getWorkflow` of the same file, which is not refused.
@@ -2155,15 +2170,14 @@ The rule-group table gives the rule group of each step, in the subsections of
   `uses` stage as 7a and 7a1 give it, and both `uses` cases of `workflow-canvas/stub-api/core/validator.test.ts`
   changed as in 7a (the kind table row drops `uses`, and the `STAGE_KIND_AMBIGUOUS` case moves to `run`). The corpus
   test runs and skips the cases of `corpus-uses` at `STUB_BUILD` 7 as the Stub corpus table says. It checks a
-  case as the Resolver callers section says. As a guard until 7g6, the stub's
-  `startRun` and `resumeRun` answer 422 `not_available` for a `uses` file at `STUB_BUILD` 7, as the real server does
-  until 7h3.
+  case as the Resolver callers section says. At `STUB_BUILD` 7 the stub has the refusals
+  of [Run guards](#slice-7-reuse) that name 7b2.
   Its size is the stub ports of the kind, keys, `with` and loop rules of 7a and 7a1 in `validator.ts` and `model.ts`,
-  the `startRun` and `resumeRun` guard, their validator test cases, and the corpus test's reader and skip lines.
+  those refusals, their validator test cases, and the corpus test's reader and skip lines.
 - **Needs:** 7b, 7a1.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders for the rules of 7a and
-  7a1, the stub corpus test with the cases that the Stub corpus table runs at 7b2, and the 422 `not_available` of the
-  stub's `startRun` and `resumeRun` on a `uses` file.
+  7a1, the stub corpus test with the cases that the Stub corpus table runs at 7b2, and the refusals of
+  Run guards that name 7b2.
 - **Demo:** the stub loader gives the engine's answer on each one-file case of 7a and 7a1.
 
 ### 7b4: The stub resolver and its codes
@@ -2475,7 +2489,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 - **Adds:** in the stub, `parent` and `child_run` on fixture runs read through `getRun` and `getRunEvents`, a `listRuns`
   that leaves out child runs, the 404 `no_output` of a `uses` stage, and `getRunWorkflow` of a fixture child run (its
-  kept copy, `changed` against its own hash, by its `scope` and name).
+  kept copy, `changed` against its own hash, by its `scope` and name), and the refusals of
+  [Run guards](#slice-7-reuse) that name 7g5.
 - **Needs:** 7g3, 7g4.
 - **Tests:** the stub suite, with one case for each: a fixture run whose `uses` stage has a `child_run` and the child run
   itself, a `listRuns` that leaves out a child run, the 404 `no_output`, and `getRunWorkflow` of a child run. The cases
@@ -2484,7 +2499,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7g6: The stub runs and acts on child runs
 
-- **Adds:** the lift of 7b2's guard on the stub's `startRun` and `resumeRun`,
+- **Adds:** the lifts of [Run guards](#slice-7-reuse) that name 7g6,
   the stub run model: a `uses` stage that starts a child run, a repeat that starts another, a child that
   waits, `stopRun`, `answerStage` and `sendStageInput` that take a child run's id, the 409 `gate_unverified` and
   `answer_open` false of a waiting `uses` stage, and the `cannot_resume` reason `child_run` ahead of `not_halted`.
@@ -2553,7 +2568,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 ### 7h3: The real server starts and resumes reuse runs
 
 - **Adds:** the callers of 7h3 in [Resolver callers](#slice-7-reuse), so the check of `startRun` and `resumeRun` and their trust state read the reach,
-  the lift of 7a6's refusal on `startRun` and `resumeRun`, and the 409 `cannot_resume` reason `child_run`.
+  the lifts and refusals of [Run guards](#slice-7-reuse) that name 7h3, and the 409 `cannot_resume` reason
+  `child_run`.
 - **Needs:** 7h2.
 - **Tests:** the shared stub suite against the real server, with the 7g6 skips that name 7h3 removed; a resume by a child run's id (409 `cannot_resume`), and an unknown id (404, not `child_run`); a used
   workflow broken between run and resume, where `resumeRun` answers 422 `invalid_workflow` with its diagnostic;
@@ -2565,8 +2581,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7h4: The real server acts on child runs
 
-- **Adds:** a child run counted as started by the server that started the run at the top, `stopRun`, `answerStage` and
-  `sendStageInput` by a child run's id, and the 409 `gate_unverified` and `answer_open` false of a waiting `uses` stage.
+- **Adds:** a child run counted as started by the server that started the run at the top, the lifts of
+  [Run guards](#slice-7-reuse) that name 7h4, `stopRun`, `answerStage` and `sendStageInput` by a child run's id, and the 409 `gate_unverified` and `answer_open` false of a waiting `uses` stage.
 - **Needs:** 7g6, 7h3.
 - **Tests:** the cases of 7g6 against the real server, with their skips removed; a child run that waits and is answered
   by its id; typed input sent to a child stage by its id; `answerStage` on a waiting `uses` stage (409
@@ -2999,6 +3015,8 @@ Each stub gives Adds, Needs and Demo. A full section is written when the slice i
 - **4, loops.** Specified in [Slice 4: Loops](#slice-4-loops).
 - **5, human gates.** Specified in [Slice 5: Human gates](#slice-5-human-gates).
 - **6, parallel stages.** Adds `stages[].parallel`. Needs 1g. Demo: you can run the review passes at the same time.
+  Its release step tests `parallel` on a `uses` stage (`INVALID_VALUE`, the row of slice 7's Corpus cases) and, while
+  the steps of slice 7 before 7k are open, drops 6 from the skip lists of `preview-slice-7` and `STUB_BUILD` 7.
 - **7, reuse.** Specified in [Slice 7: Reuse](#slice-7-reuse).
 - **8, layers and patches.** Adds `renamed_from` and `required` and the patch layers. Needs 7k. Demo: you can change a
   shipped workflow without copying it.
