@@ -1792,7 +1792,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | 7i4  | canvas         | Reuse canvas: the loop choices and the graph                                                  | 4 / 140 / 200 / 0          |
 | 7j   | canvas         | Reuse canvas: the Execution tab, the link                                                     | 7 / 150 / 220 / 0          |
 | 7j2  | canvas         | Reuse canvas: the Execution tab, the end sentences                                            | 3 / 60 / 180 / 0           |
-| 7k   | every layer    | The release: the build slice, the feature and the filters removed                                            | 80 / 200 / 160 / 25        |
+| 7k   | every layer    | The release: the build slice, the feature and the filters removed                                            | 80 / 200 / 160 / 50        |
 | 7k2  | docs           | The release: the user guide, the canvas guide and the READMEs                                                | 20 / 150 docs / 0 / 0      |
 
 - **Why:** a review or a plan that many workflows need should be written once, with its own loops, gates and checks.
@@ -1823,7 +1823,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   as written, and no `agent`, a preview-only shape outside the contract until 7g. `stage_prompt` lists a `uses` stage as
   `name (uses <target>)`, with golden cases for it in `<earlier>` and `<later>`. `flow run` of a file with a `uses`
   stage exits 64 with the message "this build does not run used workflows here" until 7e9 lifts it, and as a guard for
-  every other caller the runner blocks a `uses` stage it reaches with `SESSION_FAILED` and that message until 7e. The agent checks,
+  every other caller the runner blocks a `uses` stage it reaches with `SESSION_FAILED` and that message until 7e. The ambiguity check, the hash scan,
   the trust summary and the trust question treat a `uses` stage as the spec's [Keys a `uses` stage takes](workflows-spec.md#reuse-keys) bullet says. This is one behavior, a `uses` file that checks and is refused at run, as 5a was for gates. The cases of
   `workflow-engine/core/tests/codes.rs` and `cli/konductor-rs/tests/flow_e2e.rs` that use `uses` as an unsupported key
   move to `run` (a case that lists `run` beside `uses` drops `uses`). `workflow-engine/core/tests/keys.rs` gets a `with_effective_key` value for `stages[].uses`, and
@@ -1845,7 +1845,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   - the view of a `uses` stage, with `kind` `uses` and `uses` and no `agent`;
   - the exit 64 of `flow run` of a `uses` file, with that message, and a runner below `flow run` that blocks the
     `uses` stage with `SESSION_FAILED` and that message;
-  - `flow check` of a `uses` file, clean with no agent check run, and the trust question of a `uses` stage, which shows
+  - `flow check` of a `uses` file, clean with no ambiguity check or hash scan for the stage, and the trust question of a `uses` stage, which shows
     its target and no prompt, and the trust summary of a `uses` file, which lists no agent for the stage.
 - **Demo:** in a build with `preview-slice-7`, `flow check` says ok on a file with a `uses` stage whose target it does
   not read, and `flow run` of it prints the refusal.
