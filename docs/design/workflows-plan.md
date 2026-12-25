@@ -282,7 +282,7 @@ flowchart LR
 | 7c2  | 7c                                   | The lock and the folders read the `parent` that 7c adds.                                                                                                       |
 | 7d   | 7a13                                 | The reach of a file is what 7a2 finds, with the cycles and the depth that 7a4 and 7a13 stop.                                                                    |
 | 7d2  | 7d, 7a12                             | The summary and the confirmation read the reach that 7d hashes, beside the line of a `uses` stage that 7a12 gives.                                              |
-| 7d3  | 7a5, 7d2                             | Start refusals read the reach and the child params that 7a5 computes. Ordered after 7d2: both change the start of `run_workflow`.                              |
+| 7d3  | 7a5, 7d2                             | Ordered after 7d2: both change the start of `run_workflow`. Start refusals read the reach and the child params that 7a5 computes.                              |
 | 7e   | 7a8, 7c2, 7d3                        | The runner needs the child's params, the lock and folders of a tree, refusals made before any session, and the reach of gates of 7a8, so a loop over a `uses` stage that reaches a gate never runs. |
 | 7e2  | 7e                                   | Params, output baseline and outcome are read by the child run that 7e starts.                                                                                  |
 | 7e3  | 7e2                                  | The end of a child run needs a child run that starts.                                                                                                          |
@@ -352,9 +352,9 @@ it. A key belongs to a lettered step when the slice's keys arrive in more than o
 `intent.writes` is 3b.
 
 A step that is cut again takes a number after its letter, so 1f is 1f-1, 1f-2 and 1f-3. In slice 7 a step split from
-another takes the next number above every number the slice has used after its letter, a dropped step's number
-included, so 7a12 and 7a13 come after the numbers of dropped steps and 7b4 after 7b3, and the ids of open pull requests
-stay stable.
+another takes the next number after its letter above every number the slice has given a step, so no number is given
+twice and the ids of open pull requests stay stable. The slice has given 7a numbers up to 7a13 and 7b numbers up to 7b4, so the next step split from a
+7a step is 7a14, and from a 7b step 7b5.
 
 Slice 1 is cut into nine steps, an optional tenth, 1f-3, that the first release does not need, a second part of 1g,
 1g-2, that adds the later contract operations and fields (D47) and that the first release needs, 1h, the run
