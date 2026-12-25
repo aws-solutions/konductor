@@ -1713,8 +1713,8 @@ these exceptions is split (size rule 6).
    mechanical line is not also counted as a test line.
 3. **Rule group.** A step's rule group is the text before the colon in its row of the rule-group table, or the whole cell when it
    has no colon. A stub step that holds the rules of named engine steps holds each of their rule groups, so it holds one only
-   when those steps share one. A step holds
-   one rule group.
+   when those steps share one. A step holds one rule group. A step holds more than one rule group when it adds a rule
+   that the subsection of a step with another rule group lists.
 4. **Limits.** A step has at most 400 lines of code, and at most 1000 lines of code, tests and mechanical lines
    together.
 5. **Corpus steps.** The corpus cases of a rule go in the step of the rule, or in the first step after it that makes
@@ -1775,7 +1775,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7a11 | engine         | Reuse keys, one file: the corpus cases of 7a1                                                                                    | 48 / 0 / 950 / 0           |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 35 / 178 / 180 / 51        |
 | 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 37 / 90 / 820 / 0          |
-| 7a4  | engine         | Reuse keys, reach: cycles and depth                                                           | 31 / 80 / 600 / 0          |
+| 7a4  | engine         | Reuse keys, reach: cycles and depth                                                           | 39 / 80 / 720 / 0          |
 | 7a5  | engine         | Reuse keys, the used workflow: the `with` keys and the child params                              | 35 / 60 / 610 / 0          |
 | 7a6  | server         | Reuse keys, one file: the real server's refusals of a `uses` file                                | 4 / 70 / 90 / 0            |
 | 7a7  | engine         | Reuse keys, the used workflow: the worst case                                                    | 19 / 60 / 350 / 0          |
@@ -1981,8 +1981,10 @@ The rule-group table gives the rule group of each step, in the subsections of
   A cycle back to the root of a folder case is `USES_CYCLE` in the engine loader. `workflow-engine/core/tests/codes.rs`
   lists `USES_CYCLE` and `USES_TOO_DEEP` after the codes of 7a3, in spec order, each raised through a resolver-backed
   check. 7a4 adds a folder case, in the form of 7a3, for each of: a self use, a two-file cycle, a cycle back to
-  `root.yml`, a cycle below the used workflow, `USES_TOO_DEEP` at depth 5, depth 4 clean, and a missing fifth workflow. The other
-  rules of 7a4 are engine unit tests only, because each gives a code at a position that one of these cases already shows.
+  `root.yml`, a cycle below the used workflow, `USES_TOO_DEEP` at depth 5, depth 4 clean, a missing fifth workflow, a stage with
+  two causes (the code the spec order picks), and the same name in two places (clean). The other rules of 7a4 are
+  engine unit tests only: each gives a code at a position that one of these cases already shows, and a workflow reached
+  at two depths shows nothing that a check answer holds.
 - **Needs:** 7a3.
 - **Tests:** unit, each with its position:
   - one workflow reached at two depths (A to X, and A to B to C to X to Y), whose depth is found for each chain;
