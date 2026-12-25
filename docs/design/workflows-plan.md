@@ -1817,8 +1817,8 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
 | `checkText`             | `workflow-canvas/stub-api/core/workflow-api.ts`   | check, save, create                                           | 7g4             |
 | `invalidReady`          | `workflow-canvas/stub-api/core/library.ts`        | the Library ready probe                                       | none            |
 
-- Until 7k the engine's shipped-store probes pass none. From 7k they pass the resolver of 7a2 from the shipped place, which
-  finds nothing to read, because no shipped text holds a `uses` stage in slice 7.
+- Until 7k the engine's shipped-store probes pass none. From 7k they pass a resolver over an empty Library, which
+  finds nothing, because the probes run while the Library is built and no shipped text holds a `uses` stage in slice 7.
 - Each caller that passes one resolves from the place of the text it checks, in the engine and the stub: the shipped place for the
   Library get route, a Library run of `startRun` and the engine's shipped-store probes, the destination for Library copy and
   `createWorkflow` (the stub's Library copy checks only the shipped text, from the shipped place), and the root's place (the place rule of `checkWorkflow`) for the rest. `startRun` and `resumeRun` go through the stub's
@@ -2024,7 +2024,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7j   | canvas         | Reuse canvas: the Execution tab, the link                                                     | 8 / 200 / 250 / 0          |
 | 7j2  | canvas         | Reuse canvas: the Execution tab, the end sentences                                            | 3 / 50 / 200 / 0           |
 | 7k   | every layer    | The release: the build slice, the resolver at every Rust caller, the feature and the filters removed, the contract patch, the Library rows and the CHANGELOG line | 80 / 200 / 200 / 75        |
-| 7k2  | docs           | The release: the user guide, the canvas guide and the READMEs                                                | 21 / 150 / 50 / 0          |
+| 7k2  | docs           | The release: the user guide with its example pair, fake script and run test, `docs/guides/your-first-workflow.md`, the canvas guide and `cli/README.md` | 21 / 150 / 50 / 0          |
 
 - **Why:** a review or a plan that many workflows need should be written once, with its own loops, gates and checks.
 - **YAML keys:** `stages[].uses` and `stages[].with`, and the loop keys, `outputs` and `done_when` on a `uses` stage.
@@ -2157,7 +2157,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Tests:** the test files that Adds names (`codes.rs` and `corpus.rs`); its unit-only rows of [Corpus cases](#slice-7-reuse), through `flow check`, except the reads-nothing row, which runs in
   the core crate, and the reached-twice row, which runs on a resolver that counts reads; a unit test of the message of
   `USES_TARGET_INVALID`, which names the used workflow, the code of its first error by position and the line, and
-  no value from it; and the corpus suite, with the cases that Adds names.
+  no value from it; `flow check ship-feature` on the fixture, which passes; and the corpus suite, with the cases that
+  Adds names.
 - **Demo:** `flow check` on a file whose `uses` names a missing workflow prints `USES_TARGET_MISSING`.
 
 ### 7a4: Cycles
@@ -2613,6 +2614,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   - `flow check --json` of `ship-feature`, which carries the `used` map; the stub's `checkWorkflow` and `saveWorkflow`
     answers for a file with a `uses` stage, with the `used` map; the corpus suites of both loaders (the stub's in `corpus.test.ts`) with the
     `used` map in each folder case; and a file with no `uses` stage.
+  - The stub cases for the real server are skipped against it, each skip naming 7h.
 - **Demo:** `flow check --json ship-feature` prints the `used` entry of `review-code`.
 
 ### 7h: The real server's workflow routes
@@ -2631,7 +2633,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Tests:** the test files that Adds names (`harness.ts`, `openapi.test.ts`, `real-server-skips.ts`, `validate.test.ts`, `workflow.rs` and `workflow.test.ts`); the lifts of
   [Run guards](#slice-7-reuse) that name 7h; the `uses` entry of `stage_fields` served by the stub and the real server and equal to the contract
   example at build 7, and absent at the released build (5, or 6 if slice 6 ships first); the workflow-route cases of
-  7g4 against the real server, with their skips removed; the `used` entries of `uses: a/b` and of a stage
+  7g4 and 7g7 against the real server, with their skips removed; the `used` entries of `uses: a/b` and of a stage
   with `USES_TARGET_INVALID`, as the [`used` map](workflows-spec.md#reuse-canvas) gives them, and one with each field for a used workflow that holds a gate at depth 3 (`asks_input` and `asks_review` true,
   `params` without `goal`); `scope` on a project root, a user root and a root with no file; `checkWorkflow` of an unsaved text, where a
   user-place root reaches user and shipped workflows and not a project one, a root with no file, checked as a project
@@ -2820,7 +2822,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   (`workflow-engine/examples/hello-reuse.yml` and `hello-review.yml`) with its fake script `hello-reuse.fake.json`, a test in `cli/konductor-rs/tests/flow_run_e2e.rs` that runs
   `hello-reuse` on that script, as the loop and gate examples have, in the Markdown guide
   and in `tools/build-user-guide/html_workflow_edits.py`, and `docs/guides/your-first-workflow.md` (the slice list and
-  the reuse line). It updates `cli/README.md` and adds the sections Add a Workflow stage and Follow a child run to
+  the reuse line). It updates the `flow` overview of `cli/README.md` to name reuse, beside the command lines that 7e8
+  and 7e9 add, and adds the sections Add a Workflow stage and Follow a child run to
   `docs/user-guide/workflows/use-the-canvas.md` with their screenshots. Do not tag a release between the merge of 7k and the merge of 7k2, so the tagged
   release that holds 7k holds it too.
 - **Needs:** 7k.
