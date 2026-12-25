@@ -1686,20 +1686,25 @@ the stub constants, the served entries (a check answer of the stub among them), 
 each other, with the contract version that holds them, and the CI lines that build with the step's
 feature.
 The release step, 7k, raises the build slice in the engine and the stub together (D13) and is the one step that
-touches more than one layer; its guides are 7k2, in the same release. A step that breaks the rule is split. The table below gives each step's estimated size: files touched, changed lines
-of code (every line outside a test, CI, Cargo and CHANGELOG lines among them), changed lines of tests, and mechanical
-lines, which are one-line additions that a change forces elsewhere, such as a field set to its default in each struct
-literal that builds it. A mechanical line is counted in that column only. A step over about 400 changed lines of code,
-or one that holds more than one rule group, is split; test and mechanical lines do not count toward that line. A size
-finding on a step under that line is answered by its estimate.
+touches more than one layer; its guides are 7k2, in the same release. A step that breaks the rule is split.
+
+The table below gives each step's estimated size in changed lines, added plus removed. Its columns are the files
+touched; lines of code, which are the lines of every file that is not a test file, CI, Cargo, CHANGELOG and doc lines
+among them; lines of tests, which are the lines of test files (under `tests/`, `*.test.ts` and `*.test.tsx`,
+`test-support/` and `e2e/`), of a test module inside a source file, and of fixtures, golden files and corpus cases; and
+mechanical lines, which are one-line additions or changes that a change forces elsewhere, such as a field set to its
+default in each struct literal that builds it or an argument passed at each call of a function. A mechanical line is
+counted in that column only. A step over about 400 changed lines of code, or one that holds more than one rule group,
+is split; test and mechanical lines do not count toward that line. A size finding on a step under that line is answered
+by its estimate.
 
 The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reuse-slice-7):
 
 | Step | Layer          | Rule group                                                                                    | Size: files / code / tests / mechanical |
 | ---- | -------------- | --------------------------------------------------------------------------------------------- | -------------------------- |
-| 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal | 45 / 250 / 345 / 24        |
+| 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal | 45 / 245 / 325 / 24        |
 | 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 34 / 150 / 240 / 25        |
-| 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 6 / 160 / 180 / 0          |
+| 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 35 / 160 / 180 / 69        |
 | 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 7 / 90 / 260 / 0           |
 | 7a4  | engine         | Reuse keys, reach: cycles and depth                                                           | 3 / 80 / 180 / 0           |
 | 7a5  | engine         | Reuse keys, the used workflow: the `with` keys and the child params                              | 3 / 60 / 130 / 0           |
@@ -1741,7 +1746,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | 7i4  | canvas         | Reuse canvas: the loop choices and the graph                                                  | 4 / 140 / 200 / 0          |
 | 7j   | canvas         | Reuse canvas: the Execution tab, the link                                                     | 7 / 150 / 220 / 0          |
 | 7j2  | canvas         | Reuse canvas: the Execution tab, the end sentences                                            | 3 / 60 / 180 / 0           |
-| 7k   | every layer    | The release: the build slice, the feature and the filters removed                                            | 80 / 200 / 160 / 0         |
+| 7k   | every layer    | The release: the build slice, the feature and the filters removed                                            | 80 / 200 / 160 / 70        |
 | 7k2  | docs           | The release: the user guide, the canvas guide and the READMEs                                                | 20 / 150 docs / 0 / 0      |
 
 - **Why:** a review or a plan that many workflows need should be written once, with its own loops, gates and checks.
