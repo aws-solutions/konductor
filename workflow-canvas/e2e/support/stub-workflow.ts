@@ -108,7 +108,8 @@ export async function stopLiveRuns(request: APIRequestContext): Promise<void> {
   };
   await expect.poll(stopAll, { timeout: 15_000 }).toEqual([]);
   // The owner of a run writes that it halted before it lets go of the workspace, which an open or a start is refused
-  // for (409 `already_running`). Opening the root again changes nothing, so it is the probe of the lock.
+  // for (409 `already_running`). Opening the root again changes nothing, so it is the probe of the lock: the poll waits for the 200, and any other
+  // answer fails the case with its status.
   const name = await rootName(request);
   await expect
     .poll(
@@ -121,5 +122,5 @@ export async function stopLiveRuns(request: APIRequestContext): Promise<void> {
         ).status(),
       { timeout: 15_000 },
     )
-    .not.toBe(409);
+    .toBe(200);
 }
