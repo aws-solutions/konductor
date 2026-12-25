@@ -59,7 +59,7 @@ export interface GateAnswering {
 /**
  * Gives the form what the waiting stage asks, and sends its answer. The event stream carries only `wait_ends_at`, so
  * a stage that waits with no `instruction` is read from the run, at once and again every `GATE_READ_MS` until a read
- * of the same pass says it waits. The read is aborted when the run, the stage or the pass changes. A post is not
+ * of the same pass gives its `instruction`. The read is aborted when the run, the stage or the pass changes. A post is not
  * aborted when the form goes, because the owner may take the answer all the same.
  */
 export function useGateAnswer({
