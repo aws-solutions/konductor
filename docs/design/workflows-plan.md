@@ -263,7 +263,7 @@ flowchart LR
 | 5m   | 5h, 5j, 5k2, 5l3                     | It runs the whole slice through the real server.                                                                               |
 | 5n   | 5g, 5m                               | The constant moves once, when the engine, the terminal and the canvas all honor the keys (D13).                                                            |
 | 7a   | 5n                                   | The stage kind and the `flow run` refusal come first, as a gate's did in 5a.                                                                                   |
-| 7a12 | 7a                                   | The trust checks read the `uses` stage that 7a reads, and 7a with them measures 1019 changed lines: 860 by `git diff --numstat docs/workflows-slice-7-reuse-spec...feat/workflows-7a-uses-kind`, and 159 by `git diff --numstat feat/workflows-7a-uses-kind...feat/workflows-7a12-uses-trust`, over the 1000-line limit (slice 7 size rules 4 and 7).     |
+| 7a12 | 7a                                   | The trust checks read the `uses` stage that 7a reads.                                                                                                                                                                                                                                                                                                     |
 | 7a1  | 7a                                   | The `with` values and the loop rules read the `uses` stage that 7a reads.                                                                                      |
 | 7a2  | 7a1                                  | Cross-file reading is a step of its own, after the rules of one file.                                                                                          |
 | 7a3  | 7a2                                  | The target codes read what the resolver of 7a2 finds, and their cases join the corpus of 7a.                                                                   |
@@ -2005,7 +2005,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   stage takes, in the core types and in `flow check` and `flow show` output (`flow show` prints `uses` and does not
   expand the used workflow), and the view of a `uses` stage in `workflow-engine/core/src/view.rs`: `kind` `uses`, `uses`
   as written, and no `agent`, a preview-only shape outside the contract until 7g. `stage_prompt` lists a `uses` stage as
-  `name (uses <target>)`, with golden cases for it in `<earlier>` and `<later>`. `flow run` of a file with a `uses`
+  `name (uses <target>)`, with golden cases for it in the `Earlier stages:` and `Later stages:` lines. `flow run` of a file with a `uses`
   stage exits 64 with the message "this build does not run used workflows here" until 7e9 lifts it, and as a guard for
   every other caller the runner blocks a `uses` stage it reaches with `SESSION_FAILED` and that message until 7e. A `uses` file checks and is refused at
   run, as 5a was for gates; 7a12 adds what trust shows for it. The cases of
@@ -2023,7 +2023,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Needs:** 5n.
 - **Tests:** a build at slice 7 that reports `intent.writes` and `stages[].run` as unsupported, and `stages[].parallel`
   too when slice 6 has not shipped; the moved cases pass; its rows of [Corpus cases](#slice-7-reuse); and unit:
-  - `stage_prompt` golden cases: a `uses` stage listed as `name (uses <target>)` in `<earlier>` and in `<later>`, with
+  - `stage_prompt` golden cases: a `uses` stage listed as `name (uses <target>)` in the `Earlier stages:` and the `Later stages:` line, with
     the target as written;
   - `flow show` of a file with a `uses` stage prints `uses` and no expansion;
   - the view of a `uses` stage, with `kind` `uses` and `uses` and no `agent`;
@@ -2038,7 +2038,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** the ambiguity check, the trust hash, the trust summary and the trust question treat a `uses` stage as the
   spec's [Keys a `uses` stage takes](workflows-spec.md#reuse-keys) bullet says, in `workflow-engine/core/src/trust.rs`,
   `cli/konductor-rs/src/cli/flow.rs` and `cli/konductor-rs/src/cli/flow/trust_ask.rs`; 7d2 adds the summary and
-  question lines of the used workflows, not the line of a `uses` stage.
+  question lines of the used workflows, not the line of a `uses` stage. It is split from 7a by size rule 7: 7a with
+  the trust checks measured 1019 changed lines, over a limit of rule 4.
 - **Needs:** 7a.
 - **Tests:** unit: the ambiguity check and the trust summary of a file with a `uses` stage, which flag and list no
   agent for it, also through `flow trust`; the trust question of a `uses` stage, which names its `uses` value in place
@@ -2189,13 +2190,14 @@ The rule-group table gives the rule group of each step, in the subsections of
   changed as in 7a (the kind table row drops `uses`, and the `STAGE_KIND_AMBIGUOUS` case moves to `run`). The corpus
   test runs and skips the cases of `corpus-uses` at `STUB_BUILD` 7 as the Stub corpus table says. It checks a
   case as the Resolver callers section says. At `STUB_BUILD` 7 the stub has the refusals
-  of [Run guards](#slice-7-reuse) that name 7b2.
+  of [Run guards](#slice-7-reuse) that name 7b2, and its workflow routes refuse a `uses` file that checks clean
+  with 422 `not_available` until 7g4 serves it, as the real server does from 7a6 until 7h.
   Its size is the stub ports of the kind, keys, `with` and loop rules of 7a and 7a1 in `validator.ts` and `model.ts`,
-  those refusals, their validator test cases, and the corpus test's reader and skip lines.
+  those refusals and the workflow-route refusal, their validator test cases, and the corpus test's reader and skip lines.
 - **Needs:** 7b, 7a1, 7a6.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders for the rules of 7a and
   7a1, the stub corpus test with the cases that the Stub corpus table runs at 7b2, and the refusals of
-  Run guards that name 7b2.
+  Run guards that name 7b2, and the 422 `not_available` of each workflow route on a `uses` file that checks clean.
 - **Demo:** the stub loader gives the engine's answer on each one-file case of 7a and 7a1.
 
 ### 7b4: The stub resolver and its codes
@@ -2433,13 +2435,13 @@ The rule-group table gives the rule group of each step, in the subsections of
     sends; and the stage kind `uses` and its `stage_fields` entry, in the schema and in the `getWorkflow` example. The
     entry has `name`, `uses` of type `name`, required, with the pattern of the spec and `max_length` 72, and
     `outcome`, with `with` left to the `used` view, sent only when the build reads slice 7.
-  - **Stub filter.** `servedFields` in `workflow-canvas/stub-api/test-support/harness.ts` keeps only the kinds that the
+  - **Stub filter.** 7g adds `servedFields` to `workflow-canvas/stub-api/test-support/harness.ts`, which keeps only the kinds that the
     server under test serves at its build: on the stub `stageFieldsOf(STUB_BUILD)`, and on the real server the kinds
     without `uses` until 7h. `stub-api/http/workflow.test.ts` uses it at its lines that compare with `STAGE_FIELDS` and
     with the example, `stub-api/http/gates.test.ts` at its build 5 case, and `stub-api/http/ui-wire.test.ts` where it
     compares a served `GET /api/workflow` with `STAGE_FIELDS`. 7k removes it.
   - **Engine filter.** `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs` drops the `uses`
-    kind until 7h. The code of slice 5 had the same two filters for the gate kinds, and 5n removed them.
+    kind until 7h.
   - **Stub entry.** 7g adds the `uses` entry to `STAGE_FIELDS` and the optional `uses` key to `StageFields`, because
     `workflow-canvas/stub-api/core/contract-drift.test.ts` compares `STAGE_FIELDS` itself with the example.
     `stageFieldsOf` in `stub-api/core/fields.ts` leaves both out at every build until 7g4 serves them at build 7, and
@@ -2493,7 +2495,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7g4: The stub serves reuse workflow documents
 
-- **Adds:** in the stub, the `uses` entry that 7g puts in `STAGE_FIELDS`, which `stageFieldsOf` serves from here at
+- **Adds:** in the stub, the lift of 7b2's workflow-route refusal, the `uses` entry that 7g puts in `STAGE_FIELDS`, which `stageFieldsOf` serves from here at
   `STUB_BUILD` 7, the place rule of `checkWorkflow` (the root's place, a project file for a root with no file), the callers of 7g4 in
   [Resolver callers](#slice-7-reuse), `scope` on a workflow
   document, and the `used` map on the workflow routes, kept out of the stub's check answer until 7g7.
@@ -2520,12 +2522,14 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 - **Adds:** the lifts of [Run guards](#slice-7-reuse) that name 7g6,
   the stub run model: a `resumeRun` of a halted parent that starts a child run from its first stage, a
-  `uses` stage that starts a child run, a repeat that starts another, a child that
-  waits, `stopRun`, `answerStage` and `sendStageInput` that take a child run's id, the 409 `gate_unverified` and
+  `uses` stage that starts a child run, a child that fails, which gives the `uses` stage `CHILD_FAILED` with its
+  `detail`, a repeat that starts another, a child that waits, with the `wait_ends_at` of its gate on each `uses`
+  stage on the way, `stopRun`, `answerStage` and `sendStageInput` that take a child run's id, the 409 `gate_unverified` and
   `answer_open` false of a waiting `uses` stage, and the `cannot_resume` reason `child_run` ahead of `not_halted`.
 - **Needs:** 7g5.
 - **Tests:** the stub suite, with a case for each lift of [Run guards](#slice-7-reuse) that names 7g6, and cases
-  for a resume of a halted parent that starts a child run from its first stage, a run that starts a child run, a repeat that starts another child run, a
+  for a child that fails (`CHILD_FAILED` and its `detail` on the `uses` stage), a waiting child whose gate's
+  `wait_ends_at` is on the `uses` stage, for a resume of a halted parent that starts a child run from its first stage, a run that starts a child run, a repeat that starts another child run, a
   waiting child answered by its id, typed input sent to a running child stage by its id, a stop by a child run's id and by a passed child's id (409 `not_running`), the 409 `gate_unverified` and `answer_open` false for a
   waiting `uses` stage, and the `child_run` reason of `cannot_resume` for a running child run's id, ahead of
   `not_halted`. The cases for the real server are skipped against it, each skip naming 7h3 for the start, resume,
@@ -2750,7 +2754,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   (`workflow-engine/examples/hello-reuse.yml`, `hello-review.yml` and `hello-reuse.fake.json`), in the Markdown guide
   and in `tools/build-user-guide/html_workflow_edits.py`, and `docs/guides/your-first-workflow.md` (the slice list and
   the reuse line). It updates `cli/README.md` and adds the sections Add a Workflow stage and Follow a child run to
-  `docs/user-guide/workflows/use-the-canvas.md` with their screenshots. It lands before the release is tagged, so the
+  `docs/user-guide/workflows/use-the-canvas.md` with their screenshots. No release is tagged between the merge of 7k and the merge of 7k2: it lands before the release is tagged, so the
   release that holds 7k holds it too.
 - **Needs:** 7k.
 - **Checks:** the user guide builds, and the example pair runs on the fake harness with its fake script.

@@ -1427,7 +1427,9 @@ stages:
   other `USES_` code. A chain of `uses` has at most 3 levels below the checked file, so a stage whose used workflow
   already has a chain of 3 or more levels below it is `USES_TOO_DEEP`, at its `uses` value. In either case the used
   workflow is not checked further, and the stage counts as the rule above says. A chain A to B to C to D is clean, and
-  A to B to C to D to E is `USES_TOO_DEEP` at the `uses` value of A's stage.
+  A to B to C to D to E is `USES_TOO_DEEP` at the `uses` value of A's stage. A stage of the checked file is
+  `USES_CYCLE` when a chain below it closes a cycle, so A to B to C to D to C is `USES_CYCLE` at the `uses` value of
+  A's stage.
 - **A run has a worst case, with its children.** The worst case of [Load rules](#load-rules) counts a `uses` stage as the worst
   case of its used workflow: that file's own sum, its own `uses` stages included. Inside a body it is multiplied by the
   `max_iterations` of the loop, as an agent stage is. A total over 100
