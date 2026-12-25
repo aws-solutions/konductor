@@ -58,7 +58,8 @@ Claude native files. Those exports are slice 14.
 | 5m   | End to end on the real server                                                      | Run a workflow with gates from the canvas                                                               | 5h, 5j, 5k2, 5l3                |
 | 5n   | The slice 5 release                                                                | Pause for approval or an answer                                                                         | 5g, 5m                                   |
 | 6    | Parallel stages                                                                    | Run review passes at the same time                                                                      | 1g                                   |
-| 7a   | The `uses` stage kind, its trust checks and the `flow run` refusal                 | Run `flow check` on a file with a `uses` stage, and read the `flow run` refusal                         | 5n                                   |
+| 7a   | The `uses` stage kind and the `flow run` refusal                                   | Run `flow check` on a file with a `uses` stage, and read the `flow run` refusal                         | 5n                                   |
+| 7a12 | The trust checks of a `uses` stage                                                 | Run `flow trust` on a file with a `uses` stage and read its one agent                                   | 7a                                   |
 | 7a1  | The `with` values and the loop rules                                               | Run `flow check` on a file with a broken `with` value                                                   | 7a                                   |
 | 7a2  | The resolver                                                                       | Resolve `review-code` from a project file in a test and read the place found                            | 7a1                                  |
 | 7a3  | Missing and broken targets                                                         | Run `flow check` on a file whose `uses` names a missing workflow                                        | 7a2                                  |
@@ -74,7 +75,7 @@ Claude native files. Those exports are slice 14.
 | 7c   | Run state, events and the reason                                                   | Read a parent and its child run from run states                                                         | 7a                                   |
 | 7c2  | The lock and the folders of a tree                                                 | Read a child run as live under its parent's lock                                                        | 7c                                   |
 | 7d   | The trust hash of the reach                                                        | Read a `trust_hash` that changes when a used workflow is edited                                         | 7a4                                  |
-| 7d2  | The trust summary and confirmation                                                 | Run `flow trust ship-feature` and read `review-code` and its agent                                      | 7d                                   |
+| 7d2  | The trust summary and confirmation                                                 | Run `flow trust ship-feature` and read `review-code` and its agent                                      | 7d, 7a12                             |
 | 7d3  | Refusals over the reach                                                            | Refuse a run at the start for a problem in a used workflow                                              | 7a5, 7d2                             |
 | 7e   | The runner starts a child run                                                      | Read a parent and a passing child run from a test on the fake harness                                   | 7a8, 7c2, 7d3                        |
 | 7e2  | Params, bytes and outcome of a child run                                           | Read a `with` value in a child's prompt on the fake harness                                             | 7e                                   |
@@ -163,6 +164,7 @@ flowchart LR
     s1g --> s6["6"]
     s5n --> s7a["7a"]
     s7a --> s7a1["7a1"]
+    s7a --> s7a12["7a12"]
     s7a1 --> s7a2["7a2"]
     s7a2 --> s7a3["7a3"]
     s7a3 --> s7a4["7a4"]
@@ -176,7 +178,7 @@ flowchart LR
     s7b4 --> s7b3["7b3"]
     s7a --> s7c["7c"]
     s7a4 --> s7d["7d"]
-    s7d --> s7d2["7d2"]
+    s7d & s7a12 --> s7d2["7d2"]
     s7a5 & s7d2 --> s7d3["7d3"]
     s7c --> s7c2["7c2"]
     s7a8 & s7c2 & s7d3 --> s7e["7e"]
@@ -259,6 +261,7 @@ flowchart LR
 | 5m   | 5h, 5j, 5k2, 5l3                     | It runs the whole slice through the real server.                                                                               |
 | 5n   | 5g, 5m                               | The constant moves once, when the engine, the terminal and the canvas all honor the keys (D13).                                                            |
 | 7a   | 5n                                   | The stage kind and the `flow run` refusal come first, as a gate's did in 5a.                                                                                   |
+| 7a12 | 7a                                   | The trust checks read the `uses` stage that 7a reads, and 7a with them is over the 1000-line limit (slice 7 size rule 4).                                      |
 | 7a1  | 7a                                   | The `with` values and the loop rules read the `uses` stage that 7a reads.                                                                                      |
 | 7a2  | 7a1                                  | Cross-file reading is a step of its own, after the rules of one file.                                                                                          |
 | 7a3  | 7a2                                  | The target codes read what the resolver of 7a2 finds, and their cases join the corpus of 7a.                                                                   |
@@ -274,7 +277,7 @@ flowchart LR
 | 7c   | 7a                                   | The state fields read the stage kind that 7a adds.                                                                                                             |
 | 7c2  | 7c                                   | The lock and the folders read the `parent` that 7c adds.                                                                                                       |
 | 7d   | 7a4                                  | The reach of a file is what 7a2 finds, with the cycles that 7a4 stops.                                                                                          |
-| 7d2  | 7d                                   | The summary and the confirmation read the reach that 7d hashes.                                                                                                 |
+| 7d2  | 7d, 7a12                             | The summary and the confirmation read the reach that 7d hashes, beside the line of a `uses` stage that 7a12 gives.                                              |
 | 7d3  | 7a5, 7d2                             | Start refusals read the reach that 7d hashes and the child params that 7a5 computes.                                                                           |
 | 7e   | 7a8, 7c2, 7d3                        | The runner needs the child's params, the lock and folders of a tree, and refusals made before any session.                                                     |
 | 7e2  | 7e                                   | Params, bytes and outcome are read by the child run that 7e starts.                                                                                            |
@@ -1668,7 +1671,7 @@ the release-binary test asserts slice 4 until 5n.
 ## Slice 7: Reuse
 
 A stage can run another workflow as a child run. The rules are in the [spec](workflows-spec.md#reuse-slice-7). The
-slice has forty-seven steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
+slice has forty-eight steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
 and `with` report as the spec's [Keys](workflows-spec.md#keys) rule says until 7k raises the constant in the engine
 (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine key
 and the canvas control reach a user in the same release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
@@ -1847,6 +1850,7 @@ checked at that Outcome from its `Holds` step.
 | A used workflow checks clean              | a used workflow reached twice is read and checked once                                                                                                                                                                             | Reuse keys, reach             | 7a3  | unit only |       |         |                                                                                                                        | no check answer shows how often a file is read                   |
 | Cycles and depth                          | a self use (S to S), a two-file cycle (T to U to T), a three-file cycle (V to W to X to V), a cycle back to `root.yml` (root to R to root), and a chain that enters a cycle without being on it (A to B to C to B)                 | Reuse keys, reach             | 7a4  | folder    | 7a4   | 9       | `USES_CYCLE` only at the `uses` value of the stage in the checked file that enters it                                  |                                                                  |
 | Cycles and depth                          | a cycle below the used workflow (A to B to C to D to C)                                                                                                                                                                            | Reuse keys, reach             | 7a4  | folder    | 7a4   | 3       | `USES_CYCLE` only at the `uses` value of A's stage                                                                     |                                                                  |
+| Cycles and depth                          | a cycle whose chain is also too deep (A to B to C to D to E to B)                                                                                                                                                                  | Reuse keys, reach             | 7a4  | folder    | 7a4   | 4       | `USES_CYCLE` only at the `uses` value of A's stage                                                                     |                                                                  |
 | Cycles and depth                          | the same name in two places                                                                                                                                                                                                        | Reuse keys, reach             | 7a4  | folder    | 7a4   | 2       | clean, pins `USES_CYCLE`                                                                                               |                                                                  |
 | Cycles and depth                          | A to B to C to D to E                                                                                                                                                                                                              | Reuse keys, reach             | 7a4  | folder    | 7a4   | 4       | `USES_TOO_DEEP` at the `uses` value of A's stage                                                                       |                                                                  |
 | Cycles and depth                          | A to B to C to D                                                                                                                                                                                                                   | Reuse keys, reach             | 7a4  | folder    | 7a4   | 3       | clean, pins `USES_TOO_DEEP`                                                                                            |                                                                  |
@@ -1884,11 +1888,12 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 | Step | Layer          | Rule group                                                                                    | Size: files / code / tests / mechanical |
 | ---- | -------------- | --------------------------------------------------------------------------------------------- | -------------------------- |
-| 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal, the ambiguity check, the trust hash, the trust summary and question | 57 / 250 / 700 / 24        |
+| 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal                                                                      | 55 / 200 / 600 / 24        |
+| 7a12 | engine         | Reuse keys, one file: the ambiguity check, the trust hash, the trust summary and question of a `uses` stage                                                                                           | 4 / 50 / 100 / 0           |
 | 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 62 / 150 / 700 / 24        |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 35 / 200 / 200 / 70        |
 | 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 21 / 100 / 400 / 0         |
-| 7a4  | engine         | Reuse keys, reach: cycles and depth                                                           | 45 / 100 / 750 / 0         |
+| 7a4  | engine         | Reuse keys, reach: cycles and depth                                                           | 50 / 100 / 850 / 0         |
 | 7a5  | engine         | Reuse keys, the used workflow: the `with` keys and the child params                              | 30 / 50 / 600 / 0          |
 | 7a6  | server         | Reuse keys, one file: the real server's refusals of a `uses` file                                | 4 / 50 / 100 / 0           |
 | 7a7  | engine         | Reuse keys, the used workflow: the worst case                                                    | 14 / 50 / 250 / 0          |
@@ -1952,7 +1957,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   port decides what the call passes (slice 11b); outputs of a used workflow named by the parent in a reference (the parent declares the `outputs` it needs);
   editing a used workflow in place from the parent's canvas; a resume that continues a child run.
 
-### 7a: The `uses` stage kind, its trust checks and the `flow run` refusal
+### 7a: The `uses` stage kind and the `flow run` refusal
 
 - **Adds:** the `preview-slice-7` feature and its skipped-slice list; the rules for the stage kind and the keys a `uses`
   stage takes, in the core types and in `flow check` and `flow show` output (`flow show` prints `uses` and does not
@@ -1960,8 +1965,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   as written, and no `agent`, a preview-only shape outside the contract until 7g. `stage_prompt` lists a `uses` stage as
   `name (uses <target>)`, with golden cases for it in `<earlier>` and `<later>`. `flow run` of a file with a `uses`
   stage exits 64 with the message "this build does not run used workflows here" until 7e9 lifts it, and as a guard for
-  every other caller the runner blocks a `uses` stage it reaches with `SESSION_FAILED` and that message until 7e. The ambiguity check, the trust hash,
-  the trust summary and the trust question treat a `uses` stage as the spec's [Keys a `uses` stage takes](workflows-spec.md#reuse-keys) bullet says; 7d2 adds the summary and question lines of the used workflows, not the line of a `uses` stage. This is one behavior, a `uses` file that checks, shows in trust as a stage with no agent, and is refused at run, as 5a was for gates. The cases of
+  every other caller the runner blocks a `uses` stage it reaches with `SESSION_FAILED` and that message until 7e. A `uses` file checks and is refused at
+  run, as 5a was for gates; 7a12 adds what trust shows for it. The cases of
   `workflow-engine/core/tests/codes.rs` and `cli/konductor-rs/tests/flow_e2e.rs` that use `uses` as an unsupported key
   move to `run` (a case that lists `run` beside `uses` drops `uses`). `workflow-engine/core/tests/keys.rs` gets a `with_effective_key` value for `stages[].uses`, and
   `this_build_is_slice_5` and `a_build_skips_the_slices_of_the_list_even_when_it_is_past_them` assert slice 7 and the
@@ -1983,12 +1988,21 @@ The rule-group table gives the rule group of each step, in the subsections of
   - the view of a `uses` stage, with `kind` `uses` and `uses` and no `agent`;
   - the exit 64 of `flow run` of a `uses` file, with that message, and a runner below `flow run` that blocks the
     `uses` stage with `SESSION_FAILED` and that message;
-  - the ambiguity check and the trust summary of a file with a `uses` stage, which flag and list no agent for it, and
-    the trust question of a `uses` stage, which names its `uses` value in place of an agent and shows no prompt, and
-    the trust hash, to which it adds no agent and no file of its own;
   - the corpus suite, with the cases that Adds names.
 - **Demo:** in a build with `preview-slice-7`, `flow check` says ok on a file with a `uses` stage whose target it does
   not read, and `flow run` of it prints the refusal.
+
+### 7a12: The trust checks of a `uses` stage
+
+- **Adds:** the ambiguity check, the trust hash, the trust summary and the trust question treat a `uses` stage as the
+  spec's [Keys a `uses` stage takes](workflows-spec.md#reuse-keys) bullet says, in `workflow-engine/core/src/trust.rs`,
+  `cli/konductor-rs/src/cli/flow.rs` and `cli/konductor-rs/src/cli/flow/trust_ask.rs`; 7d2 adds the summary and
+  question lines of the used workflows, not the line of a `uses` stage.
+- **Needs:** 7a.
+- **Tests:** unit: the ambiguity check and the trust summary of a file with a `uses` stage, which flag and list no
+  agent for it, also through `flow trust`; the trust question of a `uses` stage, which names its `uses` value in place
+  of an agent and shows no prompt; and the trust hash, to which it adds no agent and no file of its own.
+- **Demo:** `flow trust` on a file with an agent stage and a `uses` stage lists the one agent.
 
 ### 7a1: The `with` values and the loop rules
 
@@ -2205,7 +2219,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   the rule that a user or shipped workflow needs confirmation when a workflow it reaches has a `run` check or a
   `typed_input` stage, and for a Run from the page the stage texts and outcomes of each reached workflow in the
   question of `flow view`, within its 200 rows and 16 KiB.
-- **Needs:** 7d.
+- **Needs:** 7d, 7a12.
 - **Tests:** unit: the question of a Run from the page for a root that reaches a project workflow, which shows that
   workflow's stage prompt and `outcome` under its place and name, and one over 200 rows with the reached texts,
   which is not asked; the summary lists each used workflow's place and agents, a grandchild's included, and a used
