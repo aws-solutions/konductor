@@ -1794,7 +1794,7 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
 - A test passes one when it tests the reach. Until 7k, the corpus loaders of both the engine and the stub pass none
   for a one-file case and one over the case's place folders for a folder case, so a one-file case keeps the answer it
   was written with.
-- In 7k the resolver of `check_text` stops being an `Option`, and every Rust caller passes one. A test that does not test the reach, and the engine's
+- 7k makes the resolver of `check_text` a required argument, and every Rust caller passes one. A test that does not test the reach, and the engine's
   corpus loader for a one-file case, pass the empty resolver, which marks every target as not read rather than
   missing. The stub keeps the resolver optional.
 - The empty resolver implements the resolver port and reads nothing. The core and adapters crates each define their
@@ -1803,7 +1803,8 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
   the others.
 - The resolver port of 7a2 is a public trait of the core crate, as `WorkflowSource` is, so a crate outside the core
   can implement it, as `workflow-engine/adapters/tests/corpus.rs` implements `WorkflowSource` for its `NoFiles`.
-- A check that passes no resolver, or the empty resolver, builds no `used` map.
+- A check that passes no resolver, or the empty resolver, is the check of one file alone of the
+  [`used` map](workflows-spec.md#reuse-canvas).
 
 **Run guards.** This table is the one place that says which step refuses a route that starts, continues or stops a
 `uses` run, and which step lifts the refusal, on the real server and in the stub; the steps name it and do not restate it. A
@@ -1956,7 +1957,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7e6  | engine         | What a used workflow does: the time limits                                                    | 3 / 50 / 100 / 0           |
 | 7e7  | engine         | What a used workflow does: waiting, and its `stage_state` events                              | 3 / 100 / 100 / 0          |
 | 7e8  | engine         | State of a child run: stop, a dead owner                                                      | 3 / 100 / 150 / 0          |
-| 7e9  | engine         | What a used workflow does: console, the terminal and the exit 64 of a reached gate            | 4 / 100 / 150 / 0          |
+| 7e9  | engine         | What a used workflow does: console, the terminal and the exit 64 of a reached gate            | 8 / 100 / 150 / 0          |
 | 7f   | engine         | Resume, verify and trust: resume, verify                                                      | 4 / 100 / 250 / 0          |
 | 7g   | contract       | Reuse canvas: the contract list, the stage kind                                               | 11 / 150 / 150 / 0         |
 | 7g2  | contract       | Reuse canvas: the contract list, workflow documents                                           | 2 / 100 / 50 / 0           |
@@ -2039,8 +2040,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** the ambiguity check, the trust hash, the trust summary and the trust question treat a `uses` stage as the
   spec's [Keys a `uses` stage takes](workflows-spec.md#reuse-keys) bullet says, in `workflow-engine/core/src/trust.rs`,
   `cli/konductor-rs/src/cli/flow.rs` and `cli/konductor-rs/src/cli/flow/trust_ask.rs`; 7d2 adds the summary and
-  question lines of the used workflows, not the line of a `uses` stage. It is split from 7a by size rule 7: 7a with
-  the trust checks measured over 1000 changed lines before the split, more than size rule 4 allows.
+  question lines of the used workflows, not the line of a `uses` stage. It is split from 7a by size rule 7: 7a and its
+  trust checks together measure over 1000 changed lines, more than size rule 4 allows.
 - **Needs:** 7a.
 - **Tests:** unit: the ambiguity check and the trust summary of a file with a `uses` stage, which flag and list no
   agent for it, also through `flow trust`; the trust question of a `uses` stage, which names its `uses` value in place
@@ -2060,12 +2061,12 @@ The rule-group table gives the rule group of each step, in the subsections of
   `with.<name>` rows in the key table of `workflow-canvas/api/openapi.yaml` (the slice 7 row of its reserved-keys table
   stays the stage kind `stages[].uses` until 7g moves it, so the drift test counts each key once), and adds them to
   `workflow-canvas/stub-api/core/keys.ts` and `keys.test.ts`: constants a test compares. It sets `info.version` and
-  writes the version paragraph. Row 7 of the Reserved keys
+  writes the version paragraph, with its cases in `workflow-canvas/api/openapi.test.ts`. Row 7 of the Reserved keys
   table in `docs/design/workflows-spec.md` gets the two keys. 7a1 adds the `corpus-uses` cases whose `Holds` in the Corpus cases
   table is 7a1, in the form of 7a. Its mechanical lines are the `with` default in the same stage literals as the
   `uses: None` of 7a.
 - **Needs:** 7a.
-- **Tests:** the test files that Adds names (`keys.rs`); the one-slice-per-key test with the `with` and `with.<name>` rows, the drift test, `keys.test.ts`,
+- **Tests:** the test files that Adds names (`keys.rs`, `keys.test.ts` and `openapi.test.ts`); the one-slice-per-key test with the `with` and `with.<name>` rows, the drift test, `keys.test.ts`,
   `npm run api:lint` and the `openapi.test.ts` cases for the version paragraph and `info.version`; its rows of [Corpus cases](#slice-7-reuse);
   the corpus suite, with the cases that Adds names; and unit: `flow show` and the view of a `uses` stage carry `with`
   as written.
@@ -2077,8 +2078,9 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:**
   - **Port.** A resolver port beside `WorkflowSource`, with a place type in the core crate that `Scope` of the adapters
     maps to. It finds a name from a place and returns the place found, the bytes, the files it skipped and the found
-    workflow's `WorkflowSource` for its prompt files. The port can answer that it reads nothing, which the check
-    treats as not read and not as missing, and `check_text` takes the resolver as an `Option` argument.
+    workflow's `WorkflowSource` for its prompt files. The port says whether it reads files at all, not name by
+    name; a check through a port that reads no files treats each target as not read and not as
+    missing, and is the check of one file alone of the [`used` map](workflows-spec.md#reuse-canvas), and `check_text` takes the resolver as an `Option` argument.
   - **Adapter.** The resolver in the adapters, built on a sibling of `Lookup::find_in` that starts at a place and goes
     farther.
   - **Callers.** The callers of 7a2 in [Resolver callers](#slice-7-reuse) pass the resolver here. Until 7a7 a stage
@@ -2406,14 +2408,15 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** the console names `<stage>/<child stage>`, the terminal prompt of a child's gate, the lift of 7a's refusal
   on `flow run`, with the exit 64 for a reached gate and no terminal, and the matching lines of `cli/README.md` and
   `workflow-engine/README.md`; and, as a guard in `workflow-engine/adapters/src/canvas/api.rs`, the refusals of
-  [Run guards](#slice-7-reuse) that name 7e9.
+  [Run guards](#slice-7-reuse) that name 7e9, with their cases in `workflow-engine/adapters/tests/canvas/resume.rs`,
+  `gates.rs`, `typed_input.rs` and `stop.rs`.
 - **Needs:** 7e8, 7f.
 - **Tests:** functional: the console names, a grandchild's as `a/b/c`; a gate in a child answered at the terminal prompt of `flow run`, which names
   it `<stage>/<child stage>`, and the child going on; a run whose child halts, which exits 1; a `flow run` with no terminal and gates in two children, which
   exits 64 with the path of the first in a depth-first walk; a parent gate after a `uses` stage whose child holds a
   gate, where the message names `<stage>/<gate>` of the child; and on the fake harness the same file runs with no exit 64;
   the same file untrusted, with no terminal, which exits 77 and not 64; and the refusals of
-  [Run guards](#slice-7-reuse) that name 7e9, on the real server.
+  [Run guards](#slice-7-reuse) that name 7e9, on the real server, in `resume.rs`, `gates.rs`, `typed_input.rs` and `stop.rs`.
 - **Demo:** in a build with `preview-slice-7`, `flow run ship-feature` runs the used workflow.
 
 ### 7f: Resume and verify
@@ -2455,7 +2458,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   - **Moved case.** The case of `workflow-canvas/src/api/workflow-extras.test.ts` that uses `uses` as an unknown kind
     moves to `run`.
 - **Needs:** 7b3.
-- **Tests:** the test files that Adds names (`contract-drift.test.ts`, `field-rules-contract.test.ts`, `workflow-extras-contract.test.ts` and `workflow-extras.test.ts`); `npm run api:lint`, the `openapi.test.ts` cases for `StageKind` with `uses`, for the version paragraph and
+- **Tests:** the test files that Adds names (`contract-drift.test.ts`, `field-rules-contract.test.ts`, `gates.test.ts`, `harness.ts`, `ui-wire.test.ts`, `workflow-extras-contract.test.ts`, `workflow-extras.test.ts`, `workflow.rs` and `workflow.test.ts`); `npm run api:lint`, the `openapi.test.ts` cases for `StageKind` with `uses`, for the version paragraph and
   `info.version`, for a key listed once and for the amended `StageFields` description, the stub's `workflow.test.ts`,
   `gates.test.ts` and `ui-wire.test.ts` and the engine's `workflow.rs` with the filter above, the drift test, and schema cases for
   each field above, `stages[].uses` as a key-table row and no reserved row 7, and a `uses` stage that also carries
@@ -2505,7 +2508,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   document, and the `used` map on the workflow routes, kept out of the stub's check answer until 7g7.
 - **Needs:** 7g2.
 - **Tests:** the stub suite, with one case for each: each place rule of `checkWorkflow`, `scope` on a project root, a
-  user root and a root with no file, a `used` view with each field, its `params` in the order of the used workflow's file, and one that is `null` for `uses: a/b` and for a
+  user root and a root with no file, a `used` view with each field, its `params` in the order of the used workflow's file, and the views of `uses: a/b` and of a
   stage with a `USES_` code. The cases for the real server are skipped against it, each skip naming 7h.
 - **Demo:** `curl` on the stub answers a workflow document with a `uses` stage, its `used` map and its `scope`.
 
@@ -2543,18 +2546,19 @@ The rule-group table gives the rule group of each step, in the subsections of
 ### 7g7: The `used` map in the check answer
 
 - **Adds:** the `used` map in `workflow-engine/core/src/view.rs`, one entry for each `uses` stage, built from the
-  reach of 7a8 and present when the file has errors, in the check answer of the core, and with it in
-  `flow check --json`, the stub's check answer in `workflow-canvas/stub-api/core/workflow-api.ts` and the `.json` files of the folder cases of `corpus-uses`, which both
-  loaders compare, so both corpus readers compare `used`, the stub's in `workflow-canvas/stub-api/core/corpus.test.ts`; a one-file case has no map, as the Resolver callers section says. 7g7 adds about 15 lines of
+  reach of 7a8, in the check answer of the core, and with it in
+  `flow check --json`, the stub's check answer in `workflow-canvas/stub-api/core/workflow-api.ts` (which serves there the map that 7g4
+  builds for the workflow routes, and adds no stub rule) and the `.json` files of the folder cases of `corpus-uses`, which both
+  loaders compare, so both corpus readers compare `used`, the stub's in `workflow-canvas/stub-api/core/corpus.test.ts`. 7g7 adds about 15 lines of
   `used` map to each folder case of Corpus cases.
 - **Needs:** 7a8, 7g4.
 - **Tests:** unit, on the core:
-  - the `used` map: each field for a used workflow with a gate at depth 3; `params` in the order of the used
-    workflow's file, with two params declared out of name order; no map for a file with no `uses` stage, and none from a check that passes no resolver or the empty one;
-    one entry for two `uses` stages of one name; no entry for a stage with no `name` or with `uses` and `agent`; an
-    entry that is `null` for `uses: a/b` and for a stage with `USES_TARGET_MISSING`.
+  - the cases of the [`used` map](workflows-spec.md#reuse-canvas): each field for a used workflow with a gate at
+    depth 3; `params` in the order of the used workflow's file, with two params declared out of name order; a file
+    with no `uses` stage, and a check that passes no resolver or the empty one; two `uses` stages of one name; a stage
+    with no `name` or with `uses` and `agent`; `uses: a/b`, and a stage with `USES_TARGET_MISSING`.
   - `flow check --json` of `ship-feature`, which carries the `used` map; the corpus suites of both loaders (the stub's in `corpus.test.ts`) with the
-    `used` map in each folder case; a file with no `uses` stage, whose answer has no map.
+    `used` map in each folder case; and a file with no `uses` stage.
 - **Demo:** `flow check --json ship-feature` prints the `used` entry of `review-code`.
 
 ### 7h: The real server's workflow routes
@@ -2570,15 +2574,15 @@ The rule-group table gives the rule group of each step, in the subsections of
   `validate.test.ts` and `workflow.test.ts` answer on
   both servers. It removes the entries of `workflow-canvas/stub-api/test-support/real-server-skips.ts` that its Tests lift.
 - **Needs:** 7a6, 7d, 7g4, 7g7.
-- **Tests:** the test files that Adds names (`openapi.test.ts`, `validate.test.ts`, `workflow.rs` and `workflow.test.ts`); the `uses` entry of `stage_fields` served by the stub and the real server and equal to the contract
+- **Tests:** the test files that Adds names (`harness.ts`, `openapi.test.ts`, `real-server-skips.ts`, `validate.test.ts`, `workflow.rs` and `workflow.test.ts`); the `uses` entry of `stage_fields` served by the stub and the real server and equal to the contract
   example at build 7, and absent at the released build (5, or 6 if slice 6 ships first); the workflow-route cases of
-  7g4 against the real server, with their skips removed; a `used` view that is `null` for `uses: a/b` and for a stage
+  7g4 against the real server, with their skips removed; the `used` views of `uses: a/b` and of a stage
   with `USES_TARGET_INVALID`, and one with each field for a used workflow that holds a gate at depth 3 (`asks_input` and `asks_review` true,
   `params` without `goal`); `scope` on a project root, a user root and a root with no file; `checkWorkflow` of an unsaved text, where a
   user-place root reaches user and shipped workflows and not a project one, a root with no file, checked as a project
   file, and a `name` that is not the root, which answers 403 `read_only_workflow` and checks nothing; `checkWorkflow` in a session with no project, where a `uses` value that names only a
   working-folder file is `USES_TARGET_MISSING`; the `used` entry of a file whose required child param has no source,
-  present beside its `INVALID_VALUE`; the `used` map on the answers of `openWorkflow` and `createWorkflow` for a file
+  beside its `INVALID_VALUE`; the `used` map on the answers of `openWorkflow` and `createWorkflow` for a file
   with a `uses` stage; and `trusted` false from `getWorkflow` of a
   trusted file whose used workflow was edited.
 - **Demo:** `curl` to the server of `flow view` answers a workflow with a `uses` stage, its `used` view and its `scope`.
@@ -2730,11 +2734,10 @@ The rule-group table gives the rule group of each step, in the subsections of
     the variants that 7a and 7b added.
   - **Resolver.** `check_text` needs a resolver in every Rust caller; who passes which one is in
     [Resolver callers](#slice-7-reuse).
-  - **Preview removed.** The `preview-slice-7` feature, the stub setting, the CI steps that use them and the
-    `stage_fields` filters of `servedFields` and `contract_stage_fields` go, with their call sites in
-    `stub-api/http/workflow.test.ts`, `stub-api/http/gates.test.ts`, `stub-api/http/ui-wire.test.ts` and
-    `workflow-engine/adapters/tests/canvas/workflow.rs`, and so do the feature and setting gates of
-    the `corpus-uses` readers. The `BUILD_SLICE` paragraph of
+  - **Preview removed.** The `preview-slice-7` feature, the stub setting, the CI steps that use them,
+    `servedFields` and its call sites in `stub-api/http/workflow.test.ts`, `stub-api/http/gates.test.ts` and
+    `stub-api/http/ui-wire.test.ts`, and the feature and setting gates of the `corpus-uses` readers go, and
+    `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs` drops its `uses` filter. The `BUILD_SLICE` paragraph of
     `workflow-engine/README.md` is updated, and the `STUB_BUILD=7` paragraph and the `preview-slice-7` line leave
     `workflow-canvas/README.md`.
   - **Contract.** The next contract patch version, with a paragraph that says it changes descriptions only and that the
