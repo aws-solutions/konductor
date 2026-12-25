@@ -732,7 +732,7 @@ under `--json`, so a script cannot feed it back to `--trust` (D68).
 `flow check` prints the trust hash of the file it checked, in a `trust_hash` field of `--json`. Its `--json` also
 carries the `used` map of [Reuse canvas](#reuse-canvas), which is left out for a file with no `uses` stage
 and for a check that reads no other file: the check of one file alone, in the engine or the stub, which the conformance corpus
-uses for its one-file cases and which no route of a server makes. A check that reads other files and finds no
+uses for its one-file cases and whose answer no route of a server returns. A check that reads other files and finds no
 target keeps the map, with a `null` entry. When the repo tool
 configuration cannot be read in full, `flow check` prints "trust hash: none" with the reason, leaves `trust_hash` out of
 its `--json` output and keeps its normal exit code, because it is not a trust command, while `flow run` and `flow trust`
@@ -1622,7 +1622,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     `SaveResponse` of `saveWorkflow` and on the answer of `checkWorkflow`, beside the view and present when
     the file has errors, and left out for a file with no `uses` stage
     and for a check that reads no other file: the check of one file alone, in the engine or the stub, which the conformance corpus
-    uses for its one-file cases and which no route of a server makes. A check that reads other files and finds no
+    uses for its one-file cases and whose answer no route of a server returns. A check that reads other files and finds no
     target keeps the map, with a `null` entry. It has one entry for each `uses` stage by its
     name: the first stage of a name only, and no entry for a stage whose `name` is missing or not a string or that
     has two stage-kind keys. An entry is a `used` view,

@@ -1721,8 +1721,8 @@ skip or test its own behavior is split (size rule 6).
    such as a field set to its default in each struct literal or an argument passed at each call of a function. A call
    or literal that the formatter rewraps because of that change counts as one mechanical line. A
    mechanical line is not also counted as a test line.
-3. **Rule group.** Except for a stub step (below), a step's rule group is the text before the colon in its row of the rule-group table, or the whole cell when it
-   has no colon. A stub step that holds the rules of named engine steps holds each of their rule groups, so it holds one only
+3. **Rule group.** Except for a stub step that holds the rules of named steps (below), a step's rule group is the text before the colon in its row of the rule-group table, or the whole cell when it
+   has no colon. A stub step that holds the rules of named steps holds each of their rule groups, so it holds one only
    when those steps share one. A step holds one rule group. A rule of a [Reuse](workflows-spec.md#reuse-slice-7)
    subsection belongs to the group that names that subsection; a rule that more than one subsection states belongs to
    the group of the step whose rule-group cell names it. The three groups of Reuse keys split its bullets so:
@@ -1739,7 +1739,7 @@ skip or test its own behavior is split (size rule 6).
    canvas group holds the run rules that its routes serve, under that one group. A field of a run or stage state, with its
    read and its replay, belongs to the step that adds it, and a later step whose behavior writes it holds only the
    write; the loaded bytes that a child run reads belong to the step that loads them. A code of
-   [Reuse codes](workflows-spec.md#reuse-codes) belongs to the step that adds it, with its row. A rule that these sentences give to a step takes that step's group. A row that is not a stub step of named engine steps and whose group names no Reuse subsection (7b, 7k and 7k2)
+   [Reuse codes](workflows-spec.md#reuse-codes) belongs to the step that adds it, with its row. A rule that these sentences give to a step takes that step's group. A row that is not a stub step of named steps and whose group names no Reuse subsection (7b, 7k and 7k2)
    holds only what
    its cell names.
 4. **Limits.** A step has at most 400 lines of code, and at most 1000 lines of code, tests and mechanical lines
@@ -1837,8 +1837,8 @@ declare no `required` param without a default, so the rules of 7a5, 7a7 and 7a8 
 
 **Corpus cases.** This table is the one place that lists the check outcomes of each rule of the spec's
 [Reuse keys](workflows-spec.md#reuse-keys) and the corpus case each gets; the steps name it and do not restate it. A
-rule's Spec bullet is the bullet of Reuse keys that states it, and in a Loops row the Other stage kinds bullet of
-[Loop keys](workflows-spec.md#loop-keys) that it extends. One-file and folder cases sit in
+rule's Spec bullet is the bullet of Reuse keys that states it; a Loops row's is the Loops bullet of Reuse keys, and the two rows on other
+kinds also extend the Other stage kinds bullet of [Loop keys](workflows-spec.md#loop-keys). One-file and folder cases sit in
 `workflow-canvas/api/corpus-uses/` in the forms of 7a and 7a3. The other subsections of
 [Reuse](workflows-spec.md#reuse-slice-7) state rules of a run and have no corpus cases of their own, except the `used`
 map of Reuse canvas, which 7g7 adds to the folder cases. `Adds` is the step that adds the rule, and `Holds` is the step
@@ -1963,7 +1963,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7g5  | stub           | Reuse canvas: the contract list, child runs read, served by the stub, and the refusals of Run guards that name 7g5 | 3 / 100 / 100 / 0          |
 | 7g6  | stub           | Reuse canvas: the contract list, runs and actions by a child run's id, served by the stub     | 3 / 150 / 250 / 0          |
 | 7g7  | engine         | Reuse canvas: the `used` map, built and in the check answer                                   | 40 / 150 / 650 / 0         |
-| 7h   | server         | Reuse canvas: the contract list, the workflow routes, served by the real server                  | 10 / 100 / 200 / 0         |
+| 7h   | server         | Reuse canvas: the contract list, the workflow routes, served by the real server                  | 12 / 100 / 200 / 0         |
 | 7h2  | server         | Reuse canvas: the contract list, the read side of child runs, served by the real server          | 3 / 100 / 100 / 0          |
 | 7h3  | server         | Reuse canvas: the contract list, `startRun` and `resumeRun`, real server                      | 2 / 50 / 150 / 0           |
 | 7h4  | server         | Reuse canvas: the contract list, actions by a child run's id, real server                     | 3 / 100 / 150 / 0          |
@@ -2542,8 +2542,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 - **Adds:** the `used` map in `workflow-engine/core/src/view.rs`, one entry for each `uses` stage, built from the
   reach of 7a8 and present when the file has errors, in the check answer of the core, and with it in
-  `flow check --json`, the stub's check answer and the `.json` files of the folder cases of `corpus-uses`, which both
-  loaders compare, so both corpus readers compare `used`; a one-file case has no map, as the Resolver callers section says. 7g7 adds about 15 lines of
+  `flow check --json`, the stub's check answer in `workflow-canvas/stub-api/core/workflow-api.ts` and the `.json` files of the folder cases of `corpus-uses`, which both
+  loaders compare, so both corpus readers compare `used`, the stub's in `workflow-canvas/stub-api/core/corpus.test.ts`; a one-file case has no map, as the Resolver callers section says. 7g7 adds about 15 lines of
   `used` map to each folder case of Corpus cases.
 - **Needs:** 7a8, 7g4.
 - **Tests:** unit, on the core:
@@ -2551,7 +2551,7 @@ The rule-group table gives the rule group of each step, in the subsections of
     workflow's file, with two params declared out of name order; no map for a file with no `uses` stage, and none from a check that passes no resolver or the empty one;
     one entry for two `uses` stages of one name; no entry for a stage with no `name` or with `uses` and `agent`; an
     entry that is `null` for `uses: a/b` and for a stage with `USES_TARGET_MISSING`.
-  - `flow check --json` of `ship-feature`, which carries the `used` map; the corpus suites of both loaders with the
+  - `flow check --json` of `ship-feature`, which carries the `used` map; the corpus suites of both loaders (the stub's in `corpus.test.ts`) with the
     `used` map in each folder case; a file with no `uses` stage, whose answer has no map.
 - **Demo:** `flow check --json ship-feature` prints the `used` entry of `review-code`.
 
@@ -2561,12 +2561,12 @@ The rule-group table gives the rule group of each step, in the subsections of
   the workflow routes, the `used` view that 7g7
   builds, the `uses` entry of `stage_fields` served from `workflow-engine/core/src/view.rs` at build 7, with
   `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs` keeping the `uses` kind of the contract
-  example under `preview-slice-7`, `servedFields` keeping the `uses` kind for the real server under `preview-slice-7`, and the place of `checkWorkflow`, with the `used` map that 7g7 puts in the check
+  example under `preview-slice-7`, `servedFields` in `workflow-canvas/stub-api/test-support/harness.ts` keeping the `uses` kind for the real server under `preview-slice-7`, and the place of `checkWorkflow`, with the `used` map that 7g7 puts in the check
   answer.
   It adds the `POST /api/validate` and `GET /api/workflow` examples with a `uses` stage and its `used` map, in the next patch
-  version of the contract, with its `openapi.test.ts` cases for the version paragraph and `info.version`, which
+  version of the contract in `workflow-canvas/api/openapi.yaml`, with its `openapi.test.ts` cases for the version paragraph and `info.version`, which
   `validate.test.ts` and `workflow.test.ts` answer on
-  both servers.
+  both servers. It removes the entries of `workflow-canvas/stub-api/test-support/real-server-skips.ts` that its Tests lift.
 - **Needs:** 7a6, 7d, 7g4, 7g7.
 - **Tests:** the test files that Adds names (`openapi.test.ts`, `validate.test.ts`, `workflow.rs` and `workflow.test.ts`); the `uses` entry of `stage_fields` served by the stub and the real server and equal to the contract
   example at build 7, and absent at the released build (5, or 6 if slice 6 ships first); the workflow-route cases of
@@ -2584,7 +2584,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 ### 7h2: The real server reads child runs
 
 - **Adds:** `parent` and `child_run` in `getRun` and `getRunEvents`, the 404 `no_output` for a `uses` stage, a
-  `listRuns` that does not list a child run, and `GET /api/runs/{id}/workflow` of a child run.
+  `listRuns` that does not list a child run, and `GET /api/runs/{id}/workflow` of a child run. It removes the entries of
+  `workflow-canvas/stub-api/test-support/real-server-skips.ts` that its Tests lift.
 - **Needs:** 7e9, 7f, 7g5, 7h.
 - **Tests:** the cases of 7g5 against the real server, with their skips removed; the 404 `no_output` of a `uses`
   stage; a `listRuns` that leaves out a child run; `getRun` of a child run after the parent ends, and of a `child_run`
@@ -2597,7 +2598,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 - **Adds:** the callers of 7h3 in [Resolver callers](#slice-7-reuse), so the check of `startRun` and `resumeRun` and their trust state read the reach,
   the lifts of [Run guards](#slice-7-reuse) that name 7h3, and the 409 `cannot_resume` reason
-  `child_run`.
+  `child_run`. It removes the entries of `workflow-canvas/stub-api/test-support/real-server-skips.ts` that its Tests lift.
 - **Needs:** 7h2, 7g6.
 - **Tests:** the shared stub suite against the real server, with the 7g6 skips that name 7h3 removed, the lifts
   of [Run guards](#slice-7-reuse) that name 7h3 among them; a resume by a child run's id (409 `cannot_resume`), and an unknown id (404, not `child_run`); a used
@@ -2611,7 +2612,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 ### 7h4: The real server acts on child runs
 
 - **Adds:** a child run counted as started by the server that started the run at the top, the lifts of
-  [Run guards](#slice-7-reuse) that name 7h4, `stopRun`, `answerStage` and `sendStageInput` by a child run's id, and the 409 `gate_unverified` and `answer_open` false of a waiting `uses` stage.
+  [Run guards](#slice-7-reuse) that name 7h4, `stopRun`, `answerStage` and `sendStageInput` by a child run's id, and the 409 `gate_unverified` and `answer_open` false of a waiting `uses` stage. It removes the entries of
+  `workflow-canvas/stub-api/test-support/real-server-skips.ts` that its Tests lift.
 - **Needs:** 7g6, 7h3.
 - **Tests:** the cases of 7g6 against the real server, with their skips removed, the lifts of
   [Run guards](#slice-7-reuse) that name 7h4 among them; a child run that waits and is answered
