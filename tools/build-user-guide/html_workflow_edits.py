@@ -67,7 +67,7 @@ _WORKFLOWS = _page(
     [
         _sec("wf-words", "The words", "The words", h1="WORD", h2="WHAT IT IS", rows=[
             {"k": "Recipe", "v": "A YAML file that lists stages. The command line and the file paths call it a workflow."},
-            {"k": "Stage", "v": "One step of a recipe. Each stage hands its prompt to one Konductor agent, in a fresh session."},
+            {"k": "Stage", "v": "One step of a recipe. An agent stage hands its prompt to one Konductor agent, in a fresh session. A gate stage asks a person."},
             {"k": "Run", "v": "One start of a recipe, from its first stage, or the stage a resume starts at, to its end. Stages run one after the other. A blocked stage halts the run, unless a loop sends the run back."},
             {"k": "Goal and params", "v": "What you give a run when you start it. The goal says what the run should achieve. Params are the other values the recipe asks for."},
             {"k": "Trust", "v": "Your approval of a recipe before it runs. Konductor asks again when the recipe text changes."},
@@ -79,7 +79,7 @@ _WORKFLOWS = _page(
              h1="ROW", h2="SOP · RECIPE", rows=[
                  {"k": "Started by", "v": "SOP: you, in a Kiro CLI or Claude Code chat · Recipe: konductor flow run or the canvas"},
                  {"k": "Who keeps order", "v": "SOP: the agent, following the SOP text · Recipe: the konductor CLI, one stage at a time"},
-                 {"k": "Sessions", "v": "SOP: one chat · Recipe: one fresh session per stage"},
+                 {"k": "Sessions", "v": "SOP: one chat · Recipe: one fresh session per agent stage"},
                  {"k": "Pages", "v": "SOP: SOP workflows · Recipe: this chapter"},
              ],
              note="Each Library recipe has the name of an SOP, such as library/k-plan. It is that SOP's job, written as stages the CLI runs."),
@@ -481,7 +481,7 @@ WORKFLOW_EDITS = [
      '        { k: "Runtime", v: "The program that executes'),
     ("glossary: Stage",
      '        { k: "STRIDE", v:',
-     '        { k: "Stage", v: "One step of a recipe. Each stage hands its prompt to one agent, in a fresh session." },\n'
+     '        { k: "Stage", v: "One step of a recipe. An agent stage hands its prompt to one agent, in a fresh session. A gate stage asks a person." },\n'
      '        { k: "STRIDE", v:'),
     ("glossary: Trust",
      '        { k: "tmux / zellij", v: "Terminal multiplexers supported by konductor-mux-orchestrator, which auto-detects whichever is active and dispatches specialists into separate panes." }\n',

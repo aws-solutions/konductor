@@ -32,7 +32,7 @@ once in a file, and Konductor runs them the same way each time.
 | Word | What it is |
 | --- | --- |
 | **Recipe** | A YAML file that lists stages. The command line and the file paths call it a workflow. |
-| **Stage** | One step of a recipe. Each stage hands its prompt to one Konductor agent, in a fresh session. |
+| **Stage** | One step of a recipe. An agent stage hands its prompt to one Konductor agent, in a fresh session. A gate stage asks a person. |
 | **Run** | One start of a recipe, from its first stage, or the stage a resume starts at, to its end. Stages run one after the other. A blocked stage halts the run, unless a loop sends the run back. |
 | **Goal** and **params** | What you give a run when you start it. The goal says what the run should achieve. Params are the other values the recipe asks for. |
 | **Trust** | Your approval of a recipe before it runs. Konductor asks again when the recipe text changes. |
@@ -49,7 +49,7 @@ Both describe multi-step work. They run in different ways.
 | --- | --- | --- |
 | Started by | You, in a Kiro CLI or Claude Code chat | `konductor flow run` or the canvas |
 | Who keeps order | The agent, following the SOP text | The `konductor` CLI, one stage at a time |
-| Sessions | One chat | One fresh session per stage |
+| Sessions | One chat | One fresh session per agent stage |
 | Pages | [SOP workflows](../sop-workflows/README.md) | This chapter |
 
 Each Library recipe has the name of an SOP, such as `library/k-plan`. It is that SOP's job, written as

@@ -605,8 +605,9 @@ pub enum FlowAction {
         /// The workflow name, which is its file name without `.yml`.
         name: String,
     },
-    /// Run a workflow: one fresh session per stage, in order. A stage
-    /// passes on a valid result line, and a blocked stage halts the run.
+    /// Run a workflow: one fresh session per agent stage, in order. A gate
+    /// stage asks a person. A stage passes on a valid result line, and a
+    /// blocked stage halts the run.
     /// The state is kept in `.konductor/runs/<run-id>/state.json`. Exit 0
     /// when the run passed, 1 when it halted, 64 for a usage error, 65 when
     /// the workflow has errors, 75 when another run is active.

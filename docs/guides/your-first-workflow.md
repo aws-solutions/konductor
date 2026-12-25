@@ -5,7 +5,7 @@
 [← User guide](../user-guide/README.md)
 
 A workflow is a YAML file. It states an outcome and lists stages, and each stage is handed to one Konductor
-agent. Each stage runs in its own fresh session, one after the other.
+agent, or to a person at a gate. Each agent stage runs in its own fresh session, one after the other.
 
 On this page you copy a small workflow into a scratch project, check it, run it with no AI, and then see what
 changes when you run it for real.
