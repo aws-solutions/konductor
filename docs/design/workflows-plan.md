@@ -1695,7 +1695,8 @@ request a reviewer can read in one sitting. These may cross a layer:
 - a guard that keeps another layer refusing the behavior until its own step lands;
 - the doc lines that describe the step's own behavior;
 - the stub constants, and the served entries of the stub and of the real server, wherever the code that serves
-  them sits, a check answer among them, with the test filters that 7g puts in front of them;
+  them sits: the `uses` entry of `STAGE_FIELDS` and `stage_fields`, the `with` key rows, and the `used` map of a
+  check answer, with the test filters that 7g puts in front of them;
 - the contract examples and the contract's key rows that a test compares with each other, with the contract version
   that holds them;
 - the CI lines that build with the step's feature;
@@ -1735,7 +1736,8 @@ these exceptions is split (size rule 6).
 
    A step holds more than one rule group when it adds a rule that belongs to a group other than its own; a later step's
    test of an earlier rule does not count. A reason's `repeats()` value belongs to the step that adds the reason, and the
-   `stage_state` events of a change belong to the step that makes the change. A row whose group names no Reuse subsection (7b, 7k and 7k2) holds only what
+   `stage_state` events of a change belong to the step that makes the change. A field of a run or stage state, and its
+   replay, that a step's behavior writes belongs to that step, and so do the loaded bytes that a child run reads. A row whose group names no Reuse subsection (7b, 7k and 7k2) holds only what
    its cell names.
 4. **Limits.** A step has at most 400 lines of code, and at most 1000 lines of code, tests and mechanical lines
    together.
@@ -1810,8 +1812,8 @@ one.
 | ------------------------------------ | -------------- | ------------ | --------------- | ------------ | ---------- |
 | `startRun` of a `uses` file          | 7a6            | 7h3          | 7b2             | 7b2          | 7g6        |
 | `resumeRun` of a `uses` run          | 7a6            | 7h3          | 7b2             | 7b2          | 7g6        |
-| `answerStage` by a child run's id    | 7h3            | 7h4          | 7g5             | 7g5          | 7g6        |
-| `sendStageInput` by a child run's id | 7h3            | 7h4          | 7g5             | 7g5          | 7g6        |
+| `answerStage` by a child run's id    | 7h2            | 7h4          | 7g5             | 7g5          | 7g6        |
+| `sendStageInput` by a child run's id | 7h2            | 7h4          | 7g5             | 7g5          | 7g6        |
 
 **Stub corpus.** This table is the one place that says which `corpus-uses` cases the stub corpus test runs at each stub
 step; the steps name it and do not restate it. A skipped case names the step that runs it.
@@ -2128,7 +2130,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   7a.
 - **Needs:** 7a.
 - **Tests:** the 422 `not_available` of `startRun`, `resumeRun` and each workflow route on a `uses` file that checks
-  clean, each with that message; `getWorkflow` of the same file, which is not refused.
+  clean, each with that message, the refusals of [Run guards](#slice-7-reuse) that name 7a6 among them;
+  `getWorkflow` of the same file, which is not refused.
 - **Demo:** in a build with `preview-slice-7`, `startRun` of a file with a `uses` stage answers 422 `not_available`.
 
 ### 7a7: The worst case
@@ -2493,18 +2496,21 @@ The rule-group table gives the rule group of each step, in the subsections of
   [Run guards](#slice-7-reuse) that name 7g5.
 - **Needs:** 7g3, 7g4.
 - **Tests:** the stub suite, with one case for each: a fixture run whose `uses` stage has a `child_run` and the child run
-  itself, a `listRuns` that leaves out a child run, the 404 `no_output`, and `getRunWorkflow` of a child run. The cases
+  itself, a `listRuns` that leaves out a child run, the 404 `no_output`, `getRunWorkflow` of a child run, and the 422 `not_available` of each
+  refusal of [Run guards](#slice-7-reuse) that names 7g5. The cases
   for the real server are skipped against it, each skip naming 7h2.
 - **Demo:** `curl` on the stub answers a fixture run with a `child_run` and the child run itself.
 
 ### 7g6: The stub runs and acts on child runs
 
 - **Adds:** the lifts of [Run guards](#slice-7-reuse) that name 7g6,
-  the stub run model: a `uses` stage that starts a child run, a repeat that starts another, a child that
+  the stub run model: a `resumeRun` of a halted parent that starts a child run from its first stage, a
+  `uses` stage that starts a child run, a repeat that starts another, a child that
   waits, `stopRun`, `answerStage` and `sendStageInput` that take a child run's id, the 409 `gate_unverified` and
   `answer_open` false of a waiting `uses` stage, and the `cannot_resume` reason `child_run` ahead of `not_halted`.
 - **Needs:** 7g5.
-- **Tests:** the stub suite, with cases for a run that starts a child run, a repeat that starts another child run, a
+- **Tests:** the stub suite, with a case for each lift of [Run guards](#slice-7-reuse) that names 7g6, and cases
+  for a resume of a halted parent that starts a child run from its first stage, a run that starts a child run, a repeat that starts another child run, a
   waiting child answered by its id, typed input sent to a running child stage by its id, a stop by a child run's id and by a passed child's id (409 `not_running`), the 409 `gate_unverified` and `answer_open` false for a
   waiting `uses` stage, and the `child_run` reason of `cannot_resume` for a running child run's id, ahead of
   `not_halted`. The cases for the real server are skipped against it, each skip naming 7h3 for the start, repeat
@@ -2556,9 +2562,11 @@ The rule-group table gives the rule group of each step, in the subsections of
 ### 7h2: The real server reads child runs
 
 - **Adds:** `parent` and `child_run` in `getRun` and `getRunEvents`, the 404 `no_output` for a `uses` stage, a
-  `listRuns` that does not list a child run, and `GET /api/runs/{id}/workflow` of a child run.
+  `listRuns` that does not list a child run, and `GET /api/runs/{id}/workflow` of a child run, with the refusals of
+  [Run guards](#slice-7-reuse) that name 7h2.
 - **Needs:** 7e9, 7f, 7g5, 7h.
-- **Tests:** the cases of 7g5 against the real server, with their skips removed; the 404 `no_output` of a `uses`
+- **Tests:** the cases of 7g5 against the real server, with their skips removed, the refusals of
+  [Run guards](#slice-7-reuse) that name 7h2 among them; the 404 `no_output` of a `uses`
   stage; a `listRuns` that leaves out a child run; `getRun` of a child run after the parent ends, and of a `child_run`
   whose folder was discarded (404); `GET /api/runs/{child}/workflow` answering `changed` false, then true after the used
   workflow is edited.
@@ -2568,10 +2576,11 @@ The rule-group table gives the rule group of each step, in the subsections of
 ### 7h3: The real server starts and resumes reuse runs
 
 - **Adds:** the callers of 7h3 in [Resolver callers](#slice-7-reuse), so the check of `startRun` and `resumeRun` and their trust state read the reach,
-  the lifts and refusals of [Run guards](#slice-7-reuse) that name 7h3, and the 409 `cannot_resume` reason
+  the lifts of [Run guards](#slice-7-reuse) that name 7h3, and the 409 `cannot_resume` reason
   `child_run`.
 - **Needs:** 7h2, 7g6.
-- **Tests:** the shared stub suite against the real server, with the 7g6 skips that name 7h3 removed; a resume by a child run's id (409 `cannot_resume`), and an unknown id (404, not `child_run`); a used
+- **Tests:** the shared stub suite against the real server, with the 7g6 skips that name 7h3 removed, the lifts
+  of [Run guards](#slice-7-reuse) that name 7h3 among them; a resume by a child run's id (409 `cannot_resume`), and an unknown id (404, not `child_run`); a used
   workflow broken between run and resume, where `resumeRun` answers 422 `invalid_workflow` with its diagnostic;
   `startRun` of a trusted project workflow whose used workflow was edited, which answers 409 `trust_required`, with
   `trusted` false from `getWorkflow`; `startRun` of a file whose used workflow is broken, which answers 422
@@ -2584,7 +2593,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** a child run counted as started by the server that started the run at the top, the lifts of
   [Run guards](#slice-7-reuse) that name 7h4, `stopRun`, `answerStage` and `sendStageInput` by a child run's id, and the 409 `gate_unverified` and `answer_open` false of a waiting `uses` stage.
 - **Needs:** 7g6, 7h3.
-- **Tests:** the cases of 7g6 against the real server, with their skips removed; a child run that waits and is answered
+- **Tests:** the cases of 7g6 against the real server, with their skips removed, the lifts of
+  [Run guards](#slice-7-reuse) that name 7h4 among them; a child run that waits and is answered
   by its id; typed input sent to a child stage by its id; `answerStage` on a waiting `uses` stage (409
   `gate_unverified`); `getRun` of a parent while a child gate waits, where the `uses` stage and the run read `waiting`,
   `answer_open` is false and `wait_ends_at` is the gate's; a stop by a child run's id; an answer by a child run's id to
