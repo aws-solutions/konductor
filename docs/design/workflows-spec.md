@@ -730,10 +730,7 @@ before the trust question, so a taken port costs no answer.
 `flow verify`, the run's workflow), and it permits that command only. A mismatch exits 77 and prints both hashes. The refusal for a run with no terminal does not carry the hash, in text or
 under `--json`, so a script cannot feed it back to `--trust` (D68).
 `flow check` prints the trust hash of the file it checked, in a `trust_hash` field of `--json`. Its `--json` also
-carries the `used` map of [Reuse canvas](#reuse-canvas), which is left out for a file with no `uses` stage
-and for a check that reads no other file: the check of one file alone, in the engine or the stub, which the conformance corpus
-uses for its one-file cases and whose answer no route of a server returns. A check that reads other files and finds no
-target keeps the map, with a `null` entry. When the repo tool
+carries the `used` map of [Reuse canvas](#reuse-canvas), which is left out for a file with no `uses` stage. When the repo tool
 configuration cannot be read in full, `flow check` prints "trust hash: none" with the reason, leaves `trust_hash` out of
 its `--json` output and keeps its normal exit code, because it is not a trust command, while `flow run` and `flow trust`
 still exit 77 with `tool_config_unreadable` (D26). The scan exists for `flow run` and `flow trust`, which need a project
@@ -1621,7 +1618,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   - in the second version, a `used` map on the workflow documents of `getWorkflow`, `openWorkflow` and `createWorkflow`, on the
     `SaveResponse` of `saveWorkflow` and on the answer of `checkWorkflow`, beside the view and present when
     the file has errors, and left out for a file with no `uses` stage
-    and for a check that reads no other file: the check of one file alone, in the engine or the stub, which the conformance corpus
+    and for a check that has no way to read other files: the check of one file alone, in the engine or the stub, which the conformance corpus
     uses for its one-file cases and whose answer no route of a server returns. A check that reads other files and finds no
     target keeps the map, with a `null` entry. It has one entry for each `uses` stage by its
     name: the first stage of a name only, and no entry for a stage whose `name` is missing or not a string or that

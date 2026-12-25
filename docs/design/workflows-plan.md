@@ -281,7 +281,7 @@ flowchart LR
 | 7c2  | 7c                                   | The lock and the folders read the `parent` that 7c adds.                                                                                                       |
 | 7d   | 7a13                                 | The reach of a file is what 7a2 finds, with the cycles and the depth that 7a4 and 7a13 stop.                                                                    |
 | 7d2  | 7d, 7a12                             | The summary and the confirmation read the reach that 7d hashes, beside the line of a `uses` stage that 7a12 gives.                                              |
-| 7d3  | 7a5, 7d2                             | Start refusals read the reach and the summary lines of 7d2 and the child params that 7a5 computes.                                                             |
+| 7d3  | 7a5, 7d2                             | Start refusals read the reach and the child params that 7a5 computes, after 7d2, because both change the start of `run_workflow`.                              |
 | 7e   | 7a8, 7c2, 7d3                        | The runner needs the child's params, the lock and folders of a tree, refusals made before any session, and the reach of gates of 7a8, so a loop over a `uses` stage that reaches a gate never runs. |
 | 7e2  | 7e                                   | Params, bytes and outcome are read by the child run that 7e starts.                                                                                            |
 | 7e3  | 7e2                                  | The end of a child run needs a child run that starts.                                                                                                          |
@@ -1787,8 +1787,10 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
 
 - Until 7k the shipped-store probes pass none. From 7k they pass the resolver of 7a2 from the shipped place, which
   finds nothing to read, because no shipped text holds a `uses` stage in slice 7.
-- The stub's two callers pass the stub resolver with the place rule of `checkWorkflow`. `startRun` and `resumeRun` go
-  through `check`, so 7g4 wires them; their refusals are in Run guards.
+- Each caller resolves from the place of the text it checks, in the engine and the stub: the shipped place for the
+  Library get route and the shipped-store probes, the destination for Library copy and `createWorkflow`, and the
+  root's place (the place rule of `checkWorkflow`) for the rest. `startRun` and `resumeRun` go through the stub's
+  `check`, so 7g4 wires them; their refusals are in Run guards.
 - A test passes one when it tests the reach. Until 7k, the corpus loaders of both the engine and the stub pass none
   for a one-file case and one over the case's place folders for a folder case, so a one-file case keeps the answer it
   was written with.
