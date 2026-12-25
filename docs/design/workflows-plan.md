@@ -1721,7 +1721,7 @@ skip or test its own behavior is split (size rule 6).
    such as a field set to its default in each struct literal or an argument passed at each call of a function. A call
    or literal that the formatter rewraps because of that change counts as one mechanical line. A
    mechanical line is not also counted as a test line.
-3. **Rule group.** A step's rule group is the text before the colon in its row of the rule-group table, or the whole cell when it
+3. **Rule group.** Except for a stub step (below), a step's rule group is the text before the colon in its row of the rule-group table, or the whole cell when it
    has no colon. A stub step that holds the rules of named engine steps holds each of their rule groups, so it holds one only
    when those steps share one. A step holds one rule group. A rule of a [Reuse](workflows-spec.md#reuse-slice-7)
    subsection belongs to the group that names that subsection; a rule that more than one subsection states belongs to
@@ -1805,7 +1805,8 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
 
 **Run guards.** This table is the one place that says which step refuses a route that starts, continues or stops a
 `uses` run, and which step lifts the refusal, on the real server and in the stub; the steps name it and do not restate it. A
-refusal is 422 `not_available` with the message of 7a. `Stub reaches it` is the first step at which the stub can be
+refusal is 422 `not_available` with the message of 7a. A `uses` run is a run whose workflow file holds a `uses`
+stage when the route is asked. `Stub reaches it` is the first step at which the stub can be
 asked the route for a `uses` run: it reads a `uses` file from 7b2 and holds child runs from 7g5. The stub serves a
 route before the real server, because its steps come first, and it refuses the route from the step that reaches it
 until the step that serves it, so the stub answers a route for a `uses` run only from the step at which it can run
@@ -1836,7 +1837,8 @@ declare no `required` param without a default, so the rules of 7a5, 7a7 and 7a8 
 
 **Corpus cases.** This table is the one place that lists the check outcomes of each rule of the spec's
 [Reuse keys](workflows-spec.md#reuse-keys) and the corpus case each gets; the steps name it and do not restate it. A
-rule's Spec bullet is the bullet of Reuse keys that states it. One-file and folder cases sit in
+rule's Spec bullet is the bullet of Reuse keys that states it, and in a Loops row the Other stage kinds bullet of
+[Loop keys](workflows-spec.md#loop-keys) that it extends. One-file and folder cases sit in
 `workflow-canvas/api/corpus-uses/` in the forms of 7a and 7a3. The other subsections of
 [Reuse](workflows-spec.md#reuse-slice-7) state rules of a run and have no corpus cases of their own, except the `used`
 map of Reuse canvas, which 7g7 adds to the folder cases. `Adds` is the step that adds the rule, and `Holds` is the step
@@ -1854,7 +1856,7 @@ checked at that Outcome from its `Holds` step.
 | Stage kind                                | a `uses` value `a/b`, `Library/x` or a name with `.yml`                                                                                                                                                                                                                                                  | Reuse keys, one file          | 7a   | one-file  | 7a    |         | `INVALID_NAME` at the `uses` value                                                                                                        |                                                                                                                                     |
 | Stage kind                                | a `uses` value `library/x` or a bare name                                                                                                                                                                                                                                                                | Reuse keys, one file          | 7a   | one-file  | 7a    |         | clean, pins `INVALID_NAME`                                                                                                                |                                                                                                                                     |
 | Keys a `uses` stage takes                 | `prompt`, `prompt_file` and `typed_input` on a `uses` stage                                                                                                                                                                                                                                              | Reuse keys, one file          | 7a   | one-file  | 7a    |         | `INVALID_VALUE` at the key's value                                                                                                        |                                                                                                                                     |
-| Keys a `uses` stage takes                 | `parallel` on a `uses` stage, once slice 6 has shipped                                                                                                                                                                                                                                                   | Reuse keys, one file          | 7a   | unit only |       |         | `INVALID_VALUE` at the key's value                                                                                                        | its answer depends on whether slice 6 has shipped: 7a tests the answer of its build, and when slice 6 ships after 7a, the release step of slice 6 tests this one |
+| Keys a `uses` stage takes                 | `parallel` on a `uses` stage, once slice 6 has shipped                                                                                                                                                                                                                                                   | Reuse keys, one file          | 7a   | unit only |       |         | `INVALID_VALUE` at the key's value once slice 6 has shipped; before, `NOT_SUPPORTED_BY_THIS_BUILD`, which 7a tests                        | its answer depends on whether slice 6 has shipped: 7a tests the answer of its build, and when slice 6 ships after 7a, the release step of slice 6 tests this one |
 | Keys a `uses` stage takes                 | `outcome`, `outputs` and `done_when` on a `uses` stage                                                                                                                                                                                                                                                   | Reuse keys, one file          | 7a   | one-file  | 7a    |         | clean, pins `INVALID_VALUE`                                                                                                               |                                                                                                                                     |
 | Keys a `uses` stage takes                 | `with` on an agent, a `human_review` or a `human_input` stage                                                                                                                                                                                                                                            | Reuse keys, one file          | 7a1  | one-file  | 7a1   |         | `INVALID_VALUE` at the `with` value                                                                                                       |                                                                                                                                     |
 | `with`                                    | `with` as a list, or an entry with a number value                                                                                                                                                                                                                                                        | Reuse keys, one file          | 7a1  | one-file  | 7a1   |         | `WRONG_TYPE` at the value                                                                                                                 |                                                                                                                                     |
@@ -2002,13 +2004,14 @@ The rule-group table gives the rule group of each step, in the subsections of
   expand the used workflow), and the view of a `uses` stage in `workflow-engine/core/src/view.rs`: `kind` `uses`, `uses`
   as written, and no `agent`, a preview-only shape outside the contract until 7g. `stage_prompt` lists a `uses` stage as
   `name (uses <target>)`, with golden cases for it in the `Earlier stages:` and `Later stages:` lines. `flow run` of a file with a `uses`
-  stage exits 64 with the message "this build does not run used workflows here" until 7e9 lifts it, and as a guard for
+  stage exits 64 with the message "This build does not run used workflows here." until 7e9 lifts it, and as a guard for
   every other caller the runner blocks a `uses` stage it reaches with `SESSION_FAILED` and that message until 7e. A `uses` file checks and is refused at
   run, as 5a was for gates; 7a12 adds what trust shows for it. The cases of
   `workflow-engine/core/tests/codes.rs` and `cli/konductor-rs/tests/flow_e2e.rs` that use `uses` as an unsupported key
   move to `run` (a case that lists `run` beside `uses` drops `uses`). `workflow-engine/core/tests/keys.rs` gets a `with_effective_key` value for `stages[].uses`, and
   `this_build_is_slice_5` and `a_build_skips_the_slices_of_the_list_even_when_it_is_past_them` assert slice 7 and the
-  skip list `3b`, 6 with the feature on and keep 5 and `3b` without it, as 5a did.
+  skip list `3b`, 6 with the feature on and keep 5 and `3b` without it, as 5a did; if slice 6 ships first, they
+  assert `3b` alone with the feature on and keep 6 and `3b` without it.
   `.github/workflows/workflow-engine.yml` lints and tests with `preview-slice-7`, and
   `.github/workflows/workflow-canvas-real-server.yml` builds the binary with it. The corpus file
   `workflow-canvas/api/corpus/stage-kind-ambiguous.yml` and its `.json` move to `run` too. The mechanical lines
@@ -2173,11 +2176,11 @@ The rule-group table gives the rule group of each step, in the subsections of
   in 7b2, 7b4 and 7b3. `workflow-canvas/README.md` gets the `STUB_BUILD=7` paragraph and the `preview-slice-7` line for
   the `WC_SERVER_BIN` suite.
   `workflow-canvas/stub-api/core/keys.test.ts` asserts the skip list `3b` at the stub's released build and `3b`, 6 at
-  `STUB_BUILD` 7.
+  `STUB_BUILD` 7, or `3b` alone at 7 if slice 6 ships first.
 - **Needs:** 7a8.
 - **Tests:** the drift test, `npm run api:lint` with a schema case for the amended `LOOP_TOO_LONG` row, the
   `openapi.test.ts` cases for the version paragraph and for each key listed once, and `keys.test.ts`.
-- **Demo:** the contract lists the `with` key rows and the four codes, and the stub at `STUB_BUILD` 7 skips `3b`.
+- **Demo:** the contract lists the `with` key rows and the four codes, and the stub at `STUB_BUILD` 7 skips `3b`, and 6 when slice 6 has not shipped.
 
 ### 7b2: The stub validator
 
