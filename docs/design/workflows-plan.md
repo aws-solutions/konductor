@@ -59,7 +59,7 @@ Claude native files. Those exports are slice 14.
 | 5n   | The slice 5 release                                                                | Pause for approval or an answer                                                                         | 5g, 5m                                   |
 | 6    | Parallel stages                                                                    | Run review passes at the same time                                                                      | 1g                                   |
 | 7a   | The `uses` stage kind and the `flow run` refusal                                   | Run `flow check` on a file with a `uses` stage, and read the `flow run` refusal                         | 5n                                   |
-| 7a12 | The trust checks of a `uses` stage                                                 | Run `flow trust` on a file with a `uses` stage and read its one agent                                   | 7a                                   |
+| 7a12 | The trust checks of a `uses` stage                                                 | Run `flow trust` on a file with an agent stage and a `uses` stage and read its one agent                | 7a                                   |
 | 7a1  | The `with` values and the loop rules                                               | Run `flow check` on a file with a broken `with` value                                                   | 7a                                   |
 | 7a2  | The resolver                                                                       | Resolve `review-code` from a project file in a test and read the place found                            | 7a1                                  |
 | 7a3  | Missing and broken targets                                                         | Run `flow check` on a file whose `uses` names a missing workflow                                        | 7a2                                  |
@@ -1701,7 +1701,7 @@ the corpus cases of size rule 5, and the lines that pass the resolver at the cal
 
 The release step, 7k, raises the build slice in the engine and the stub together (D13) and is the one step that
 changes the behavior of more than one layer; its guides are 7k2, in the same
-[tagged release](#rules-for-every-slice), the one exception to docs that ship in the
+[tagged release](#rules-for-every-slice), the one exception to docs and an example file that ship in the
 same change as the feature. A step whose lines in another layer do more than wire, serve,
 skip or test its own behavior is split (size rule 6).
 
@@ -1780,7 +1780,7 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
 | `resume_run`            | `workflow-engine/adapters/src/canvas/api.rs`      | `resumeRun`                                                   | 7h3             |
 | `from_rows`             | `workflow-engine/adapters/src/shipped.rs`         | the shipped-store probe                                       | 7k              |
 | `text_problem`          | `workflow-engine/adapters/src/shipped.rs`         | the shipped-store probe                                       | 7k              |
-| `check`                 | `workflow-canvas/stub-api/core/workflow-api.ts`   | open, get, Library get, Library copy, `startRun`, `resumeRun` | 7g4             |
+| `check`                 | `workflow-canvas/stub-api/core/workflow-api.ts`   | open, get, Library get, Library copy, `startRun`, `resumeRun`, the other program's run of a busy workspace | 7g4             |
 | `checkText`             | `workflow-canvas/stub-api/core/workflow-api.ts`   | check, save, create                                           | 7g4             |
 | `invalidReady`          | `workflow-canvas/stub-api/core/library.ts`        | the Library ready probe                                       | none            |
 
@@ -1935,7 +1935,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7a7  | engine         | Reuse keys, the used workflow: the worst case                                                    | 14 / 50 / 250 / 0          |
 | 7a8  | engine         | Reuse keys, the used workflow: the reach of gates                                                | 27 / 50 / 500 / 0          |
 | 7b   | stub, contract | The stub build and the rows of the first contract version                                                    | 6 / 100 / 100 / 0          |
-| 7b2  | stub           | The rules of 7a and 7a1, in the stub                                                                         | 6 / 200 / 100 / 0          |
+| 7b2  | stub           | The rules of 7a, 7a1 and 7a6, in the stub                                                                    | 6 / 200 / 100 / 0          |
 | 7b4  | stub           | The rules of 7a2, 7a3, 7a4 and 7a13, in the stub                                                             | 4 / 200 / 100 / 0          |
 | 7b3  | stub           | The rules of 7a5, 7a7 and 7a8, in the stub                                                       | 3 / 100 / 100 / 0          |
 | 7c   | engine         | State of a child run: the state of a run and of a `uses` stage, `child_run` on events         | 25 / 100 / 100 / 70        |
@@ -1957,7 +1957,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7g2  | contract       | Reuse canvas: the contract list, workflow documents                                           | 2 / 100 / 50 / 0           |
 | 7g3  | contract       | Reuse canvas: the contract list, runs and actions                                             | 4 / 100 / 100 / 0          |
 | 7g4  | stub           | Reuse canvas: the contract list, workflow documents, served by the stub                       | 4 / 100 / 100 / 0          |
-| 7g5  | stub           | Reuse canvas: the contract list, child runs read, served by the stub                          | 3 / 100 / 100 / 0          |
+| 7g5  | stub           | Reuse canvas: the contract list, child runs read, served by the stub, and the refusals of Run guards that name 7g5 | 3 / 100 / 100 / 0          |
 | 7g6  | stub           | Reuse canvas: the contract list, runs and actions by a child run's id, served by the stub     | 3 / 150 / 250 / 0          |
 | 7g7  | engine         | Reuse canvas: the `used` map, built and in the check answer                                   | 40 / 150 / 650 / 0         |
 | 7h   | server         | Reuse canvas: the contract list, the workflow routes, served by the real server                  | 10 / 100 / 200 / 0         |
@@ -2034,7 +2034,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   spec's [Keys a `uses` stage takes](workflows-spec.md#reuse-keys) bullet says, in `workflow-engine/core/src/trust.rs`,
   `cli/konductor-rs/src/cli/flow.rs` and `cli/konductor-rs/src/cli/flow/trust_ask.rs`; 7d2 adds the summary and
   question lines of the used workflows, not the line of a `uses` stage. It is split from 7a by size rule 7: 7a with
-  the trust checks measured 1019 changed lines, more than size rule 4 allows.
+  the trust checks measured over 1000 changed lines before the split, more than size rule 4 allows.
 - **Needs:** 7a.
 - **Tests:** unit: the ambiguity check and the trust summary of a file with a `uses` stage, which flag and list no
   agent for it, also through `flow trust`; the trust question of a `uses` stage, which names its `uses` value in place
