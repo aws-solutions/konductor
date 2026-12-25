@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+format: konductor/1
+name: gates
+version: 0.1.0
+intent:
+  outcome: Write a greeting, have a person read it, and have a person say what is in scope
+params:
+  goal:
+    description: What the workflow should accomplish.
+    default: Add a greeting to the README
+stages:
+  - name: draft
+    agent: k-developer
+    outcome: Add the greeting to README.md
+  - name: approve
+    human_review: Read the greeting and decide.
+    outcome: The greeting is read
+    outputs: { note: REVIEW-NOTE.md }
+    on_fail: draft
+    max_iterations: 2
+  - name: scope
+    human_input: Which part should it touch?
+    outputs: { area: AREA.md, limit: LIMIT.md }
+  - name: wrap-up
+    agent: k-developer

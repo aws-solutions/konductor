@@ -313,7 +313,7 @@ One `package.json` serves the whole folder.
 
 In `e2e/`, `tests/` holds the Playwright tests and `editing/` the ones that save
 to the stub. `capture/` is the screenshot capture, `support/` the shared page
-objects and helpers, and `screenshots/` the committed PNGs. In `scripts/`,
+objects and helpers, `real/` the workflow that the real-server cases run, and `screenshots/` the committed PNGs. In `scripts/`,
 `dev-real.sh` and `e2e-real.sh` share their setup through `real-server.sh`. In
 `api/`, the Library table is `library.json` and the corpus is `corpus/`.
 
@@ -868,15 +868,25 @@ Every diagnostic code has a case. There is no case with a valid `prompt_file`, b
 files. To add one, write the `.yml`, run `UPDATE_CORPUS=1 cargo test -p workflow-adapters --test corpus` in
 `workflow-engine/`, and check that the stub agrees. For a listed divergence, write the stub's answer to `<case>.json`.
 
-`scripts/e2e-real.sh <path to konductor>` runs both Playwright projects against the real server, 332 cases (229 in `functional` and 103 in `editing`), none left
-out. The script keeps a list of the cases that it leaves out, and the list is empty. It makes a
-temporary project with the sample workflow, a `review.md` prompt file and Kiro agent files, puts a stand-in `kiro-cli`
+`scripts/e2e-real.sh <path to konductor>` runs both Playwright projects against the real server. The script's skip list is empty, and the gate cases are switched on separately, as the paragraph below says. It makes a
+temporary project with the sample workflow, the gates workflow `e2e/real/gates.yml`, a `review.md` prompt file and Kiro agent files, puts a stand-in `kiro-cli`
 first on the `PATH` (it waits two seconds and reports success, so a stage shows `Running`), trusts the workflow, starts
 `flow view hello --harness kiro-cli`, and runs Playwright with `WC_API_TARGET` and `WC_LAUNCH_CODE` set from the
 printed address, inside the 60 seconds that the code lasts, and with `WC_SCRATCH_PROJECT=1`. The e2e tests read the
 launch code from `WC_LAUNCH_CODE` and fall back to the stub's own code. The same tests run with `--harness fake`
 against a server started with `KONDUCTOR_LAUNCH_CODE`, but the ones that assert the harness `kiro-cli` or a stage that
 is `Running` then fail on purpose, because the fake harness reports `fake` and finishes at once.
+
+A person at each gate is run through the real server by `e2e/editing/zz-real-gates.spec.ts`: a review is approved with a note,
+a review is rejected and the run repeats its draft and asks again on pass 2, an input is answered and each question's
+file is read from the project, and a run is stopped while it waits. They run the workflow `e2e/real/gates.yml`, which
+the script copies to the temporary project and trusts, and they read the files of the gates from the folder that
+`WC_REAL_PROJECT` names. The script turns them on with `WC_REAL_GATES=1` only when `flow check gates` takes the file,
+which needs a binary built with the `preview-slice-5` feature (`cargo build --features preview-slice-5` in
+`cli/konductor-rs`, as the real-server workflow does). With a release binary, or against the stub, they are left out of the list, not failed.
+`WC_REQUIRE_GATES=1` makes a server that does not take the workflow an error instead: the script exits 1 and prints what `flow check gates` said. The real-server workflow sets it.
+The stand-in `kiro-cli` is the same one: the agent stages of `gates` wait two seconds and report success, and the gates
+wait for the page, which is what the cases check.
 
 The `editing` project (`e2e/editing`) saves over the root workflow. It runs
 against the stub, and against a real server only with `WC_SCRATCH_PROJECT=1`,

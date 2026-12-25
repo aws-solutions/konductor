@@ -9,6 +9,9 @@
 # The launch code of the server works once and for 60 seconds, so Playwright starts as soon as the server prints its
 # address, and gets the code from WC_LAUNCH_CODE. The project is thrown away, so WC_SCRATCH_PROJECT=1 lets the
 # `editing` project save to it, after `functional`, as it does to the stub.
+#
+# WC_REQUIRE_GATES=1 makes a server that does not take e2e/real/gates.yml an error. Without it the gate cases are left out
+# and the script says so.
 set -euo pipefail
 
 bin=$(realpath "${1:?usage: scripts/e2e-real.sh <path to the konductor binary> [playwright arguments]}")
@@ -20,6 +23,10 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 cd "$here"
 npm run build >/dev/null
 make_project
+# The gate cases are left out when the server does not take the gates workflow, unless WC_REQUIRE_GATES=1 says the job
+# expects them (see `require_gates` in real-server.sh). It is decided before the server starts, so a job that fails here
+# does not spend the launch code.
+require_gates || exit 1
 start_server
 
 # A case that the real server cannot run is left out here, one whole title per entry, checked against the sources
@@ -36,5 +43,7 @@ for title in ${skips[@]+"${skips[@]}"}; do
     exit 1
   fi
 done
-WC_API_TARGET="$origin" WC_LAUNCH_CODE="$code" WC_SCRATCH_PROJECT=1 WC_E2E_SKIP="$(printf '%s\n' ${skips[@]+"${skips[@]}"})" \
+# WC_REAL_GATES is 1 when the server reads the gate keys, and WC_REAL_PROJECT is the folder the cases read the files of the gates from.
+WC_REAL_GATES="$gates_ready" WC_REAL_PROJECT="$work/project" \
+  WC_API_TARGET="$origin" WC_LAUNCH_CODE="$code" WC_SCRATCH_PROJECT=1 WC_E2E_SKIP="$(printf '%s\n' ${skips[@]+"${skips[@]}"})" \
   npx playwright test "$@"

@@ -27,6 +27,12 @@ export default defineConfig({
           {
             name: EDITING_PROJECT,
             testDir: 'e2e/editing',
+            // The cases that run a person through the gates of the real server need `scripts/e2e-real.sh` and a
+            // binary that reads the gate keys, which says so with WC_REAL_GATES=1. Elsewhere they are not listed.
+            testIgnore:
+              process.env['WC_REAL_GATES'] === '1'
+                ? []
+                : ['**/zz-real-gates.spec.ts'],
             use: stableRendering,
             fullyParallel: false,
             workers: 1,

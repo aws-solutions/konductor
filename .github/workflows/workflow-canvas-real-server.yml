@@ -124,6 +124,10 @@ jobs:
 
       - name: End-to-end tests against the real server
         working-directory: workflow-canvas
+        # The binary is built with `preview-slice-5`, so the gate cases are expected to run: a server that does not take
+        # the gates workflow fails the job here, and does not leave them out.
+        env:
+          WC_REQUIRE_GATES: '1'
         run: scripts/e2e-real.sh "$GITHUB_WORKSPACE/konductor-bin/konductor"
 
       - name: Upload Playwright report
