@@ -1754,25 +1754,25 @@ it and do not restate it. From 7a2 the resolver is an `Option` argument of `chec
 gets the check of 7a1, which does not read the target. The table lists the callers outside tests of `check_text` and of
 the stub's `checkWorkflowText`, each by its function, and the step from which it passes one.
 
-| Caller                  | File                                              | Serves                                          | Passes one from |
-| ----------------------- | ------------------------------------------------- | ----------------------------------------------- | --------------- |
-| `run`                   | `cli/konductor-rs/src/cli/flow.rs`                | `flow check`, `flow show`                       | 7a2             |
-| `run_workflow`          | `cli/konductor-rs/src/cli/flow.rs`                | `flow run`                                      | 7d              |
-| `trust_workflow`        | `cli/konductor-rs/src/cli/flow.rs`                | `flow trust`                                    | 7d              |
-| `verify`                | `cli/konductor-rs/src/cli/flow/verify.rs`         | `flow verify`                                   | 7f              |
-| `named_root`            | `cli/konductor-rs/src/cli/flow/view.rs`           | the root of `flow view`                         | 7h              |
-| `check`                 | `workflow-engine/adapters/src/canvas/api.rs`      | `checkWorkflow`, `saveWorkflow`                 | 7h              |
-| `get_library_workflow`  | `workflow-engine/adapters/src/canvas/library.rs`  | the Library get route                           | 7h              |
-| `copy_library_workflow` | `workflow-engine/adapters/src/canvas/library.rs`  | the Library copy route                          | 7h              |
-| `open_workflow_with`    | `workflow-engine/adapters/src/canvas/local.rs`    | `openWorkflow`                                  | 7h              |
-| `create_workflow`       | `workflow-engine/adapters/src/canvas/new_file.rs` | `createWorkflow`                                | 7h              |
-| `start_run_with`        | `workflow-engine/adapters/src/canvas/api.rs`      | `startRun`                                      | 7h3             |
-| `resume_run`            | `workflow-engine/adapters/src/canvas/api.rs`      | `resumeRun`                                     | 7h3             |
-| `from_rows`             | `workflow-engine/adapters/src/shipped.rs`         | the shipped-store probe                         | 7k              |
-| `text_problem`          | `workflow-engine/adapters/src/shipped.rs`         | the shipped-store probe                         | 7k              |
-| `check`                 | `workflow-canvas/stub-api/core/workflow-api.ts`   | open, get, Library get, `startRun`, `resumeRun` | 7g4             |
-| `checkText`             | `workflow-canvas/stub-api/core/workflow-api.ts`   | check, save, create                             | 7g4             |
-| `invalidReady`          | `workflow-canvas/stub-api/core/library.ts`        | the Library ready probe                         | none            |
+| Caller                  | File                                              | Serves                                                        | Passes one from |
+| ----------------------- | ------------------------------------------------- | ------------------------------------------------------------- | --------------- |
+| `run`                   | `cli/konductor-rs/src/cli/flow.rs`                | `flow check`, `flow show`                                     | 7a2             |
+| `run_workflow`          | `cli/konductor-rs/src/cli/flow.rs`                | `flow run`                                                    | 7d              |
+| `trust_workflow`        | `cli/konductor-rs/src/cli/flow.rs`                | `flow trust`                                                  | 7d              |
+| `verify`                | `cli/konductor-rs/src/cli/flow/verify.rs`         | `flow verify`                                                 | 7f              |
+| `named_root`            | `cli/konductor-rs/src/cli/flow/view.rs`           | the root of `flow view`                                       | 7h              |
+| `check`                 | `workflow-engine/adapters/src/canvas/api.rs`      | `getWorkflow`, `checkWorkflow`, `saveWorkflow`                | 7h              |
+| `get_library_workflow`  | `workflow-engine/adapters/src/canvas/library.rs`  | the Library get route                                         | 7h              |
+| `copy_library_workflow` | `workflow-engine/adapters/src/canvas/library.rs`  | the Library copy route                                        | 7h              |
+| `open_workflow_with`    | `workflow-engine/adapters/src/canvas/local.rs`    | `openWorkflow`                                                | 7h              |
+| `create_workflow`       | `workflow-engine/adapters/src/canvas/new_file.rs` | `createWorkflow`                                              | 7h              |
+| `start_run_with`        | `workflow-engine/adapters/src/canvas/api.rs`      | `startRun`                                                    | 7h3             |
+| `resume_run`            | `workflow-engine/adapters/src/canvas/api.rs`      | `resumeRun`                                                   | 7h3             |
+| `from_rows`             | `workflow-engine/adapters/src/shipped.rs`         | the shipped-store probe                                       | 7k              |
+| `text_problem`          | `workflow-engine/adapters/src/shipped.rs`         | the shipped-store probe                                       | 7k              |
+| `check`                 | `workflow-canvas/stub-api/core/workflow-api.ts`   | open, get, Library get, Library copy, `startRun`, `resumeRun` | 7g4             |
+| `checkText`             | `workflow-canvas/stub-api/core/workflow-api.ts`   | check, save, create                                           | 7g4             |
+| `invalidReady`          | `workflow-canvas/stub-api/core/library.ts`        | the Library ready probe                                       | none            |
 
 - Until 7k the shipped-store probes pass none. From 7k they pass the resolver of 7a2 from the shipped place, which
   finds nothing to read, because no shipped text holds a `uses` stage in slice 7.
