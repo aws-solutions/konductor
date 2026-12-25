@@ -266,7 +266,7 @@ flowchart LR
 | 7a   | 5n                                   | 7a reads the build slice that 5n sets, and the stage kind and the `flow run` refusal come first, as a gate's did in 5a.                                        |
 | 7a12 | 7a                                   | The trust checks read the `uses` stage that 7a reads.                                                                                                                                                                                                                                                                                                     |
 | 7a1  | 7a                                   | The `with` values and the loop rules read the `uses` stage that 7a reads.                                                                                      |
-| 7a2  | 7a1                                  | 7a2 changes the count of a stage that 7a1 adds, and cross-file reading is a step of its own, after the rules of one file.                                      |
+| 7a2  | 7a1                                  | 7a2 keeps, for a stage whose target it reads, the count of 1 for each pass that 7a1 adds, and cross-file reading is a step of its own, after the rules of one file. |
 | 7a3  | 7a2                                  | The target codes read what the resolver of 7a2 finds, and their cases join the corpus of 7a.                                                                   |
 | 7a4  | 7a3                                  | Cycles walk the workflows that 7a2 finds, in the folder-case form and target codes that 7a3 adds.                                                              |
 | 7a13 | 7a4                                  | Depth counts the levels of the chains that 7a4 walks.                                                                                                             |
@@ -1692,7 +1692,8 @@ build with the feature, and the release-binary test asserts the released slice (
 
 **Step size.** Each step changes the behavior of one layer: the engine (the core crate, the adapters crate outside `src/canvas/` and `tests/canvas/`, and
 the `flow` commands), the server (`workflow-engine/adapters/src/canvas/` and `workflow-engine/adapters/tests/canvas/`), the stub and the contract, the canvas page, or the docs. A CI file belongs to the layer whose build it runs, and a
-test-support or e2e file to the layer it tests. It adds the behavior that its row of the rule-group table
+test-support or e2e file to the layer it tests. The Layer column of the rule-group table writes the stub and the contract apart, `stub`,
+`contract` or `stub, contract`, and each is that one layer. It adds the behavior that its row of the rule-group table
 names, inside its one rule group (size rule 3), with the tests that name it. It is one pull
 request a reviewer can read in one sitting. A line in another layer is allowed only when it is one of the kinds
 below and serves that step's own behavior. Each is in a file that its Adds names, except a mechanical line and a
@@ -1987,14 +1988,14 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7e8  | engine         | State of a child run: stop, a dead owner                                                      | 3 / 100 / 150 / 0          |
 | 7f   | engine         | Resume, verify and trust with reuse: resume, verify                                           | 4 / 100 / 250 / 0          |
 | 7e9  | engine         | What a used workflow does: console, the terminal and the exit 64 of a reached gate, and the refusals of Run guards that name 7e9 | 8 / 100 / 150 / 0          |
-| 7g   | contract       | Reuse canvas: the contract list, the stage kind                                               | 11 / 150 / 150 / 0         |
+| 7g   | contract       | Reuse canvas: the contract list, the stage kind                                               | 12 / 150 / 150 / 0         |
 | 7g2  | contract       | Reuse canvas: the contract list, workflow documents                                           | 2 / 100 / 50 / 0           |
 | 7g3  | contract       | Reuse canvas: the contract list, runs and actions                                             | 4 / 100 / 100 / 0          |
 | 7g4  | stub           | Reuse canvas: the contract list, workflow documents, served by the stub                       | 4 / 100 / 100 / 0          |
 | 7g5  | stub           | Reuse canvas: the contract list, child runs read, served by the stub, and the refusals of Run guards that name 7g5 | 3 / 100 / 100 / 0          |
 | 7g6  | stub           | Reuse canvas: the contract list, runs and actions by a child run's id, served by the stub     | 3 / 150 / 250 / 0          |
 | 7g7  | engine         | Reuse canvas: the `used` map, built and in the check answer                                   | 40 / 150 / 650 / 0         |
-| 7h   | server         | Reuse canvas: the contract list, the workflow routes and the `trusted` flag, served by the real server | 12 / 100 / 200 / 0         |
+| 7h   | server         | Reuse canvas: the contract list, the workflow routes and the `trusted` flag, served by the real server | 13 / 100 / 200 / 0         |
 | 7h2  | server         | Reuse canvas: the contract list, the read side of child runs, served by the real server          | 3 / 100 / 100 / 0          |
 | 7h3  | server         | Reuse canvas: the contract list, `startRun` and `resumeRun`, real server                      | 2 / 50 / 150 / 0           |
 | 7h4  | server         | Reuse canvas: the contract list, actions by a child run's id, real server                     | 3 / 100 / 150 / 0          |
@@ -2722,8 +2723,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7j: The child-run link
 
-- **Adds:** the page's run read of `parent`, `child_run` and a waiting `uses` stage (with `answer_open` false, its
-  `wait_ends_at` and no `instruction`) in `workflow-canvas/src/next-ui/next-http.ts`, with the waiting `uses` row in
+- **Adds:** the page's run read of `parent` and `child_run` in `workflow-canvas/src/next-ui/next-http.ts`, and the row of a
+  waiting `uses` stage (with `answer_open` false, its `wait_ends_at` and no `instruction`) in
   `workflow-canvas/src/execution/core/gate-rules.ts`, the link from a `uses`
   stage to its child run, the line on a child run that names its parent with a way
   back, the `waiting` text that sends a person to the child run, no Resume on a child run's view, and the end to end
