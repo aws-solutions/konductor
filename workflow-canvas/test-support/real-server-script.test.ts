@@ -190,6 +190,30 @@ describe('scripts/real-server.sh', () => {
     // What the check said follows, so that a job can show why the gate cases are off.
     expect(required.stderr).toContain('the gate keys are not read');
 
+    // A build that takes the workflow is not stopped, with the variable set or not.
+    const takes = spawnSync(
+      'bash',
+      [
+        '-c',
+        [
+          'set -uo pipefail',
+          `bin=${JSON.stringify(fakeKonductor('http://127.0.0.1:4999/#fake-launch-code').bin)}`,
+          `here=${JSON.stringify(HERE)}`,
+          '. "$here/scripts/real-server.sh"',
+          'make_project',
+          'require_gates',
+          'echo "status=$?"',
+        ].join('\n'),
+      ],
+      {
+        encoding: 'utf8',
+        timeout: 20_000,
+        env: { ...process.env, WC_REQUIRE_GATES: '1' },
+      },
+    );
+    expect(takes.stdout).toContain('status=0\n');
+    expect(takes.stderr).toBe('');
+
     const left = run('');
     expect(left.stdout).toContain('status=0\n');
     expect(left.stderr).toContain('the gate cases are left out');

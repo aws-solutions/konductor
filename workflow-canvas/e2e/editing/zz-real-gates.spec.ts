@@ -13,7 +13,6 @@ import { WorkflowCanvasPage } from '../support/workflow-canvas-page';
 //
 // Opening a recipe moves the root of the server's one session, so this runs with the saving specs, late, and puts the
 // root back on the recipe it found, where the specs after it expect it.
-test.describe.configure({ mode: 'serial' });
 
 const PROJECT = process.env['WC_REAL_PROJECT'] ?? '';
 if (PROJECT === '') {
@@ -83,10 +82,11 @@ test.afterAll(async ({ browser, playwright }) => {
   // The restore is refused while a run goes, so what is left is stopped first.
   const request = await playwright.request.newContext();
   await stopLiveRuns(request);
+  const onRoot = await rootName(request);
   await request.dispose();
   const page = await browser.newPage();
   try {
-    await openRecipe(page, rootBefore, 'gates');
+    await openRecipe(page, rootBefore, onRoot);
   } finally {
     await page.close();
   }
