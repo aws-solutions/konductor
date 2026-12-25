@@ -277,7 +277,7 @@ flowchart LR
 | 7a7  | 7a5                                  | The worst case counts the used workflows whose params 7a5 reads.                                                                                               |
 | 7a8  | 7a7                                  | The reach of gates reads the same used workflows as the worst case.                                                                                            |
 | 7b   | 7a8                                  | The contract rows describe what the engine checks, through 7a8.                                                                                                |
-| 7b2  | 7b, 7a10                             | The stub checks one file under the stub build and the codes of 7b, against the cases of 7a9 and 7a11, and its skips name the folder cases of 7a10.      |
+| 7b2  | 7b, 7a10                             | The stub checks one file under the stub build and the codes of 7b, against the cases of 7a9 and 7a11; it waits for 7a10 so every case it skips exists.  |
 | 7b4  | 7b2                                  | The stub resolver serves the reach, against the corpus cases that 7a3, 7a10 and 7a4 hold.                                                               |
 | 7b3  | 7b4                                  | The stub reads the params and the worst case of the used workflow that 7b4 finds.                                                                              |
 | 7c   | 7a                                   | The state fields read the stage kind that 7a adds.                                                                                                             |
@@ -1709,7 +1709,8 @@ touches more than one layer; its guides are 7k2, in the same release. A step tha
    lines of test files (under `tests/`, `*.test.ts` and `*.test.tsx`, `test-support/` and `e2e/`), of a test module in
    a source file, and of fixtures, golden files and corpus cases. Mechanical lines are one-line additions or changes
    that a changed type or signature forces in files the step does not otherwise change, in code or test files alike,
-   such as a field set to its default in each struct literal or an argument passed at each call of a function.
+   such as a field set to its default in each struct literal or an argument passed at each call of a function. A
+   mechanical line is not also counted as a test line.
 3. **Rule group.** A step's rule group is the text before the colon in its row of the table, or the whole cell when it
    has no colon. A stub step that holds the rules of named engine steps holds each of their rule groups, so it holds one only
    when those steps share one. A step holds
@@ -1718,7 +1719,7 @@ touches more than one layer; its guides are 7k2, in the same release. A step tha
    together.
 5. **Corpus steps.** The corpus cases of a rule go in the step of the rule, or in the first step after it that makes
    them checkable. When they would put that step over a limit of rule 4, they go into a corpus step of their own after
-   that step, which holds the cases of the rules of one step only. A corpus step adds no behavior, and a corpus step
+   that step, which holds the cases of the rules of one step only. A corpus step adds no behavior, has the layer of the step whose rules it tests, and a corpus step
    over a limit is split by the rules whose cases it holds, each part a corpus step of its own. 7a9, 7a11 and 7a10 are corpus steps.
 6. **Other splits.** A step that holds more than one rule group, or is over a limit of rule 4 that rule 5 does not
    bring under it, is split into steps that each add part of its rules, with their own tests.
@@ -1726,6 +1727,19 @@ touches more than one layer; its guides are 7k2, in the same release. A step tha
    pull request measures its real size before its review, and a measured size that breaks rule 3 or 4 splits the step
    then, by rules 5 and 6. So a finding that an estimate may be off is answered by this rule, unless the estimate is
    wrong on its face, for example when it leaves out a file that the step's text names.
+
+**Resolver callers.** This paragraph is the one place that says who passes a resolver to `check_text`; the steps name
+it and do not restate it. From 7a2 the resolver is an argument of `check_text`, and a caller that passes none gets the
+check of 7a1, which does not read the target. Each caller outside tests passes one from the step that names it:
+`flow check`, `flow show` and the shipped-store probes of `workflow-engine/adapters/src/shipped.rs` in 7a2; `flow run`
+and `flow trust` (`cli/konductor-rs/src/cli/flow.rs`) in 7d; `flow verify` (`cli/konductor-rs/src/cli/flow/verify.rs`)
+in 7f; the workflow routes (in `workflow-engine/adapters/src/canvas/`: `api.rs` check and save, `local.rs`,
+`new_file.rs` and `library.rs`) and the root of `flow view` (`cli/konductor-rs/src/cli/flow/view.rs`) in 7h;
+`startRun` and `resumeRun` (`workflow-engine/adapters/src/canvas/api.rs`) in 7h3. A test passes one when it tests the
+reach. The corpus loaders of both the engine and the stub pass none for a one-file case and one over the case's place
+folders for a folder case, so a one-file case keeps the answer that 7a9 writes, with no `used` map. In 7k the argument
+becomes required for every caller outside tests and the corpus loaders, so no such caller can check a `uses` file
+without it.
 
 The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reuse-slice-7):
 
@@ -1779,7 +1793,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | 7i4  | canvas         | Reuse canvas: the loop choices and the graph                                                  | 4 / 140 / 200 / 0          |
 | 7j   | canvas         | Reuse canvas: the Execution tab, the link                                                     | 7 / 150 / 220 / 0          |
 | 7j2  | canvas         | Reuse canvas: the Execution tab, the end sentences                                            | 3 / 60 / 180 / 0           |
-| 7k   | every layer    | The release: the build slice, the feature and the filters removed                                            | 80 / 200 / 160 / 70        |
+| 7k   | every layer    | The release: the build slice, the feature and the filters removed                                            | 80 / 200 / 160 / 25        |
 | 7k2  | docs           | The release: the user guide, the canvas guide and the READMEs                                                | 20 / 150 docs / 0 / 0      |
 
 - **Why:** a review or a plan that many workflows need should be written once, with its own loops, gates and checks.
@@ -1842,8 +1856,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 - **Adds:** the corpus `workflow-canvas/api/corpus-uses/`, where a case is one `.yml` and one `.json`, with a case for
   each rule of 7a that a diagnostic or the view shows; `workflow-engine/adapters/tests/corpus.rs` reads
-  `corpus-uses/` too, and its every-code test reads its `.json` files. The engine loader checks a one-file case with no
-  resolver, and 7b2 gives the stub loader the same rule, so later steps leave its results as 7a9 writes them.
+  `corpus-uses/` too, and its every-code test reads its `.json` files. The engine loader checks a case as the Resolver
+  callers paragraph says.
 - **Needs:** 7a.
 - **Tests:** the corpus suite, with a case for each rule of 7a that a diagnostic or the view shows.
 - **Demo:** the corpus suite passes with the case of an ambiguous stage kind.
@@ -1896,14 +1910,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
     workflow's `WorkflowSource` for its prompt files.
   - **Adapter.** The resolver in the adapters, built on a sibling of `Lookup::find_in` that starts at a place and goes
     farther.
-  - **Callers.** The resolver is optional: a caller of `check_text` that passes none gets the check of 7a1, which does
-    not read the target, so a `uses` file that checks clean in 7a1 stays clean there. Each caller passes it in one
-    step: `flow check`, `flow show` and the shipped-store probes of `workflow-engine/adapters/src/shipped.rs` here;
-    `flow run` and `flow trust` (`cli/konductor-rs/src/cli/flow.rs`) in 7d; `flow verify`
-    (`cli/konductor-rs/src/cli/flow/verify.rs`) in 7f; the workflow routes (in `workflow-engine/adapters/src/canvas/`:
-    `api.rs` check and save, `local.rs`, `new_file.rs` and `library.rs`) and the root of `flow view`
-    (`cli/konductor-rs/src/cli/flow/view.rs`) in 7h; `startRun` and `resumeRun`
-    (`workflow-engine/adapters/src/canvas/api.rs`) in 7h3.
+  - **Callers.** The callers of 7a2 in [Resolver callers](#slice-7-reuse) pass the resolver here.
 - **Needs:** 7a1.
 - **Tests:** unit, on the resolver over place folders, each as the place found or nothing found:
   - resolution: `library/x` from a project file while a project and a user file named `x` exist, which finds the shipped
@@ -2048,7 +2055,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `uses` stage as 7a and 7a1 give it, and both `uses` cases of `workflow-canvas/stub-api/core/validator.test.ts`
   changed as in 7a (the kind table row drops `uses`, and the `STAGE_KIND_AMBIGUOUS` case moves to `run`). The corpus
   test runs the cases of `corpus-uses` for the rules of 7a and 7a1 against the stub loader, and skips the rest, each
-  skip naming 7b4 or 7b3. It checks a one-file case with no resolver, as 7a9 does. As a guard until 7g6, the stub's
+  skip naming 7b4 or 7b3. It waits for 7a10 so that every `corpus-uses` case it skips exists first, and it checks a
+  case as the Resolver callers paragraph says. As a guard until 7g6, the stub's
   `startRun` answers 422 `not_available` for a `uses` file at `STUB_BUILD` 7, as the real server does until 7h3.
 - **Needs:** 7b, 7a10.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders for the rules of 7a and
@@ -2383,8 +2391,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Adds:** the `used` map in `workflow-engine/core/src/view.rs`, one entry for each `uses` stage, built from the
   reach of 7a8 and present when the file has errors, in the check answer of the core, and with it in
   `flow check --json`, the stub's check answer and the `.json` files of the folder cases of `corpus-uses`, which both
-  loaders compare. The loaders check a one-file case with no resolver, which no route does, and leave the `used` map
-  out of its `.json` and out of the comparison.
+  loaders compare; a one-file case has no map, as the Resolver callers paragraph says.
 - **Needs:** 7a8, 7g4.
 - **Tests:** unit, on the core:
   - the `used` map: each field for a used workflow with a gate at depth 3; `params` in the order of the used
@@ -2556,8 +2563,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
     at that point (3b, and 6 when slice 6 has not shipped). `workflow-engine/core/tests/keys.rs` and
     `workflow-canvas/stub-api/core/keys.test.ts` assert slice 7 and that skip list with no feature or setting, and drop
     the variants that 7a and 7b added.
-  - **Resolver.** Every caller of `check_text` passes a resolver except the corpus loaders, which pass none for a
-    one-file case as 7a9 says, so no other caller can check a `uses` file without it.
+  - **Resolver.** The resolver becomes a required argument, as the Resolver callers paragraph says.
   - **Preview removed.** The `preview-slice-7` feature, the stub setting, the CI steps that use them and the
     `stage_fields` filters of `servedFields` and `contract_stage_fields` go. The `BUILD_SLICE` paragraph of
     `workflow-engine/README.md` is updated, and the `STUB_BUILD=7` paragraph and the `preview-slice-7` line leave
