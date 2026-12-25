@@ -1741,8 +1741,8 @@ these exceptions is split (size rule 6).
    of one target share its stage. A one-file case is 43 lines
    and 2 files: the mean `.yml` (11.7) plus `.json` (31.3) lines of the 154 cases of `workflow-canvas/api/corpus/`
    at `74e2e051`, counted with `wc -l`. That folder holds no folder case, so a folder case is a one-file case for its
-   `root.yml` and `root.json`, plus 12 lines, the `.yml` mean, and 1 file for each target file in the row's Targets
-   cell. A step that adds a key to the `.json` of cases that exist counts the lines of each entry it adds: 7g7 adds a
+   `root.yml` and `root.json`, plus 12 lines (the `.yml` mean) and 1 file for each target file in the row's
+   Targets cell. A step that adds a key to the `.json` of cases that exist counts the lines of each entry it adds: 7g7 adds a
    `used` entry of 12 lines (its seven keys, the line that opens it, the line that closes it, and 3 for `params`) for
    each `uses` stage in the row's Uses stages cell, and 1 file for each folder case. A step's test estimate counts its
    Holds rows at those rates, and its files count the files of its cases.
@@ -1819,7 +1819,9 @@ map of Reuse canvas, which 7g7 adds to the folder cases. `Adds` is the step that
 that adds its corpus case (size rule 5). For a folder case, `Targets` is its number of target files and `Uses stages`
 the number of `uses` stages of its `root.yml`. `Outcome` is a check code with its position, or `clean` with the code it pins, which the check would give if
 that rule were missing. A step's rows are the rows whose `Adds` is that step: its Tests check each, at the
-position its Outcome gives, or as its Rule and case cell says when it has no Outcome, and its corpus suite runs the cases whose `Holds` is that step. A row whose Outcome needs a code that a later step adds is checked at that Outcome from its `Holds` step.
+position its Outcome gives, or as its Rule and case cell says when it has no Outcome, and its corpus suite runs the cases whose `Holds` is that step. A row whose `Holds` is its `Adds` step is checked by its corpus case; a unit-only row, and a row whose `Holds` is a
+later step, gets a test of its own in its `Adds` step. A row whose Outcome needs a code that a later step adds is
+checked at that Outcome from its `Holds` step.
 
 | Spec bullet                               | Rule and case                                                                                                                                                                                                                      | Group                         | Adds | Case      | Holds | Targets | Uses stages | Outcome                                                                                                                | Reason for unit test only                                        |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ---- | --------- | ----- | ------- | ----------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
@@ -2063,7 +2065,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   `cli/konductor-rs/tests/fixtures/reuse/.konductor/workflows/`, with `ship-feature.yml` and `review-code.yml` as the
   spec writes them: the fixture of every later demo and test that names `ship-feature` or `review-code`.
 - **Needs:** 7a2.
-- **Tests:** its rows of [Corpus cases](#slice-7-reuse), through `flow check`, but the reads-nothing row in the core
+- **Tests:** its unit-only rows of [Corpus cases](#slice-7-reuse), through `flow check`, but the reads-nothing row in the core
   crate; and the corpus suite, with the cases that Adds names.
 - **Demo:** `flow check` on a file whose `uses` names a missing workflow prints `USES_TARGET_MISSING`.
 
