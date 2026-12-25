@@ -1711,7 +1711,7 @@ these exceptions is split (size rule 6).
    lines included. Tests are the
    lines of test files (under `tests/`, `*.test.ts` and `*.test.tsx`, `test-support/` and `e2e/`), of a test module in
    a source file, and of fixtures, golden files and corpus cases. Mechanical lines are one-line additions or changes
-   that a changed type or signature forces in files the step does not otherwise change, in code or test files alike,
+   that a changed type or signature forces, with no logic beyond the forced change, in code or test files alike,
    such as a field set to its default in each struct literal or an argument passed at each call of a function. A call
    or literal that the formatter rewraps because of that change counts as one mechanical line. A
    mechanical line is not also counted as a test line.
@@ -1767,9 +1767,8 @@ the stub pass none for a one-file case and one over the case's place folders for
 keeps the answer it was written with, with no `used` map. In 7k `check_text` takes a resolver from every Rust caller: a
 test that does not test the reach, and the engine's corpus loader for a one-file case, pass the empty resolver, which
 marks every target as not read rather than missing. The empty resolver is a few lines that implement the resolver port
-and read nothing. Each crate that needs it defines its own, once in a `#[cfg(test)]` module for its unit tests and once
-in a helper module of `tests/` for its integration tests (the core crate, the adapters with the engine corpus loader's
-test, and the CLI), so no code outside tests can reach it, with no Cargo change. The resolver port of 7a2 is a public
+and read nothing. The core and adapters crates each define their own once in `tests/common/` and once in a `#[cfg(test)]`
+module, and the CLI once in a `#[cfg(test)]` module, so no code outside tests can reach it, with no Cargo change. The resolver port of 7a2 is a public
 trait of the core crate, as `WorkflowSource` is, so a crate outside the core can implement it, as
 `workflow-engine/adapters/tests/corpus.rs` implements `WorkflowSource` for its `NoFiles`. So the crates ship no empty
 resolver, and a caller outside tests passes the resolver of 7a2. The stub's loader passes none for a one-file case. In
@@ -2025,7 +2024,10 @@ The rule-group table gives the rule group of each step, in the subsections of
     (nothing found); a file found from the working folder outside a project, which resolves as a project file
     (found for a project, a user and a shipped target); a name that matches no workflow (nothing found); a
     skipped project file with a usable user file of that name (found); and a project file that is a link beside a
-    shipped workflow of that name (nothing found).
+    shipped workflow of that name (nothing found);
+  - reads nothing: a resolver that reads nothing gives no `USES_` code, and the stage counts 1 for each pass;
+  - no project: a lookup with no project reaches user and shipped workflows only (nothing found for a project
+    target).
 - **Demo:** a test resolves `review-code` from a project file and reads the place found.
 
 ### 7a3: Missing and broken targets
@@ -2072,7 +2074,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7a5: The used workflow's `with` keys and params
 
-- **Adds:** the rules that read the params of the used workflow: the `with` keys and the params of the child, and a
+- **Adds:** the rules that read the params of the used workflow: the `with` keys and the params of the child, and
   the `corpus-uses` cases that the Corpus cases table gives 7a5.
 - **Needs:** 7a4.
 - **Tests:** unit, each with its position:

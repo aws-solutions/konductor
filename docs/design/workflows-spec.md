@@ -731,7 +731,7 @@ before the trust question, so a taken port costs no answer.
 under `--json`, so a script cannot feed it back to `--trust` (D68).
 `flow check` prints the trust hash of the file it checked, in a `trust_hash` field of `--json`. Its `--json` also
 carries the `used` map of [Reuse canvas](#reuse-canvas), which is left out for a file with no `uses` stage
-and for a check that reads no target (no resolver, or one that reads nothing). When the repo tool
+and for a check that reads no target (a check that cannot read other files, as for a one-file case of the conformance corpus). When the repo tool
 configuration cannot be read in full, `flow check` prints "trust hash: none" with the reason, leaves `trust_hash` out of
 its `--json` output and keeps its normal exit code, because it is not a trust command, while `flow run` and `flow trust`
 still exit 77 with `tool_config_unreadable` (D26). The scan exists for `flow run` and `flow trust`, which need a project
@@ -1415,7 +1415,7 @@ stages:
   chain that reaches it.
 - **One `USES_` code for a stage.** A stage reports `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else
   `USES_TARGET_INVALID`. A stage with a `USES_` code, or whose `uses` value is not a valid name (`WRONG_TYPE` or
-  `INVALID_NAME`), or whose target the check does not read (a resolver that reads nothing, or none),
+  `INVALID_NAME`), or whose target the check does not read (a check that cannot read other files, as for a one-file case of the conformance corpus),
   counts 1 for each pass in the worst case (`max_iterations`
   in a body). The `with` key
   rule (a param of the used workflow, not `goal`), the param rule above and the `human_input` and `human_review` reach
@@ -1616,7 +1616,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   - in the second version, a `used` map on the workflow documents of `getWorkflow`, `openWorkflow` and `createWorkflow`, on the
     `SaveResponse` of `saveWorkflow` and on the answer of `checkWorkflow`, beside the view and present when
     the file has errors, and left out for a file with no `uses` stage
-    and for a check that reads no target (no resolver, or one that reads nothing). It has one entry for each `uses` stage by its
+    and for a check that reads no target (a check that cannot read other files, as for a one-file case of the conformance corpus). It has one entry for each `uses` stage by its
     name: the first stage of a name only, and no entry for a stage whose `name` is missing or not a string or that
     has two stage-kind keys. An entry is a `used` view,
     `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, or `null` when the `uses` value is not
