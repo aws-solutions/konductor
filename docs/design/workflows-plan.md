@@ -86,8 +86,8 @@ Claude native files. Those exports are slice 14.
 | 7e6  | The time limits of a child run                                                     | Read `TIMEOUT` on a `uses` stage whose child session timed out                                          | 7e5                                  |
 | 7e7  | Waiting                                                                            | Read a parent as waiting while its child's gate waits                                                   | 7e6                                  |
 | 7e8  | Stop and the dead owner                                                            | Stop a parent from the id of its child run                                                              | 7e7                                  |
-| 7e9  | `flow run` of a workflow that uses another                                         | Run `ship-feature` from the terminal                                                                    | 7e8, 7f                              |
 | 7f   | Resume and verify                                                                  | Resume a run and start the used workflow again                                                          | 7e8                                  |
+| 7e9  | `flow run` of a workflow that uses another                                         | Run `ship-feature` from the terminal                                                                    | 7e8, 7f                              |
 | 7g   | The contract for the stage kind                                                    | Validate a `uses` stage against the contract                                                            | 7b3                                  |
 | 7g2  | The contract for reuse documents                                                   | Validate a workflow document with a `uses` stage against the contract                                   | 7g                                   |
 | 7g3  | The contract for child runs                                                        | Validate a fixture child run against the contract                                                       | 7g2, 7c                              |
@@ -382,7 +382,8 @@ later parts are not in the first release. Slice 14 is cut into 14a Kiro, 14b Cla
   key in the wire types with exactly one slice tag, and fails when a key has none, two, or a tag that no slice has.
 - **Tests per step.** Unit tests for the core, functional tests with the fake harness through the real adapters,
   and Playwright tests for any canvas change.
-- **A release is a merge to main** that passes CI. The first step that adds a command a user can run (1c) adds a
+- **A release is a merge to main** that passes CI. Slice 7 also names a tagged release, a version that is tagged (see
+  its Step size). The first step that adds a command a user can run (1c) adds a
   `CHANGELOG.md` entry. Docs and an example file ship in the same change as the feature.
 
 ## How slice 1 ships
@@ -1677,7 +1678,7 @@ A stage can run another workflow as a child run. The rules are in the [spec](wor
 slice has forty-nine steps, each its own pull request. The steps before 7k leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
 and `with` report as the spec's [Keys](workflows-spec.md#keys) rule says until 7k raises the constant in the engine
 (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine key
-and the canvas control reach a user in the same cut release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
+and the canvas control reach a user in the same tagged release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
 crate, and the adapters and CLI crates forward it. With the feature on, the build slice is 7 and the skipped slices are
 3b and 6, because no engine code or canvas control serves the keys of slice 6. If slice 6 ships first, the list holds 3b
 only, and 7a leaves it so. If slice 6 ships while the steps before 7k are open, its release step drops 6 from the skip lists
@@ -1705,9 +1706,9 @@ request a reviewer can read in one sitting. These may cross a layer:
 - the lines that pass the resolver at the callers that Resolver callers names for the step.
 
 The release step, 7k, raises the build slice in the engine and the stub together (D13) and is the one step that
-touches more than one layer; its guides are 7k2, in the same cut release, the one exception to docs that ship in the
-same change as the feature. In this slice a release is cut when a version is tagged; a merge of a step to main is
-not a cut release. A step that changes more than one layer outside
+touches more than one layer; its guides are 7k2, in the same tagged release, the one exception to docs that ship in the
+same change as the feature. In this slice a tagged release is a version that is tagged; a merge of a step to main is
+not one. A step that changes more than one layer outside
 these exceptions is split (size rule 6).
 
 **CHANGELOG.** Slice 7 has one `CHANGELOG.md` line, which the release step 7k adds; no other step of the slice changes
@@ -1972,7 +1973,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7i2  | canvas         | Reuse canvas: the Workflow stage and its picker                                               | 6 / 200 / 200 / 0          |
 | 7i3  | canvas         | Reuse canvas: the `with` rows                                                                 | 3 / 100 / 150 / 0          |
 | 7i4  | canvas         | Reuse canvas: the loop choices and the graph                                                  | 4 / 150 / 200 / 0          |
-| 7j   | canvas         | Reuse canvas: the Execution tab, the link                                                     | 7 / 150 / 200 / 0          |
+| 7j   | canvas         | Reuse canvas: the Execution tab, the link                                                     | 8 / 200 / 250 / 0          |
 | 7j2  | canvas         | Reuse canvas: the Execution tab, the end sentences                                            | 3 / 50 / 200 / 0           |
 | 7k   | every layer    | The release: the build slice, the feature and the filters removed                                            | 80 / 200 / 200 / 75        |
 | 7k2  | docs           | The release: the user guide, the canvas guide and the READMEs                                                | 20 / 150 / 0 / 0           |
@@ -1989,7 +1990,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   `no_output` for a `uses` stage. `answerStage` answers 409 `gate_unverified` on a waiting `uses` stage, and it,
   `sendStageInput` and `stopRun` take a child run's id. A workflow document carries `scope`. `getRunWorkflow` of a child run serves its kept copy, with `changed`
   computed against its own hash. The contract takes three
-  minor versions, or more if a release is cut between two steps of one version: one that 7a1 opens and 7b completes,
+  minor versions, or more if a release is tagged between two steps of one version: one that 7a1 opens and 7b completes,
   one that 7g opens and 7g2 completes, and one in 7g3.
 - **Not doing:** `extends` and layers (slice 8); `for_each` and conditions on a `uses` stage, an advisory failure that
   the parent reads as a value, and a budget for a tree (slice 12); a `uses` stage inside a parallel stage (slice 6
@@ -2169,7 +2170,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   has not shipped. The four diagnostic codes go in the contract and in `DIAGNOSTIC_CODES` of `stub-api/core/model.ts`,
   which the drift test compares with the contract, with the `LOOP_TOO_LONG` row (the used workflow's worst case in the
   sum, the position at the `uses` value) and the `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses`
-  and `with` cases. They go in the contract minor version that 7a1 opens when no release is cut between them, and in
+  and `with` cases. They go in the contract minor version that 7a1 opens when no release is tagged between them, and in
   the next minor version when one is. The rows describe the engine, which is why 7b needs 7a8, and the stub reads them
   in 7b2, 7b4 and 7b3. `workflow-canvas/README.md` gets the `STUB_BUILD=7` paragraph and the `preview-slice-7` line for
   the `WC_SERVER_BIN` suite.
@@ -2457,7 +2458,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7g2: The contract for reuse documents
 
-- **Adds:** in the contract minor version that 7g opens, with no release cut between them (if a release is cut in between, 7g2
+- **Adds:** in the contract minor version that 7g opens, with no release tagged between them (if a release is tagged in between, 7g2
   opens the next minor version instead): `scope` on a workflow
   document, the `used` map beside the view, the place of a text that `checkWorkflow` checks, the Trust passage and
   the `trusted` description. The `used` view is
@@ -2677,7 +2678,9 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7j: The child-run link
 
-- **Adds:** the link from a `uses` stage to its child run, the line on a child run that names its parent with a way
+- **Adds:** the page's run read of `parent`, `child_run` and a waiting `uses` stage (with `answer_open` false, its
+  `wait_ends_at` and no `instruction`) in `workflow-canvas/src/execution/core/gate-rules.ts`, the link from a `uses`
+  stage to its child run, the line on a child run that names its parent with a way
   back, the `waiting` text that sends a person to the child run, no Resume on a child run's view, and the end to end
   cases on the real server. Those run on the fixture `workflow-canvas/e2e/real/reuse.yml` and the workflow it uses,
   which 7j adds, whose agent stages declare no outputs and whose child holds a `human_review`, so a rejection in the
@@ -2747,7 +2750,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   (`workflow-engine/examples/hello-reuse.yml`, `hello-review.yml` and `hello-reuse.fake.json`), in the Markdown guide
   and in `tools/build-user-guide/html_workflow_edits.py`, and `docs/guides/your-first-workflow.md` (the slice list and
   the reuse line). It updates `cli/README.md` and adds the sections Add a Workflow stage and Follow a child run to
-  `docs/user-guide/workflows/use-the-canvas.md` with their screenshots. It lands before the release is cut, so the
+  `docs/user-guide/workflows/use-the-canvas.md` with their screenshots. It lands before the release is tagged, so the
   release that holds 7k holds it too.
 - **Needs:** 7k.
 - **Checks:** the user guide builds, and the example pair runs on the fake harness with its fake script.
