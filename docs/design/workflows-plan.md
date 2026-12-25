@@ -268,7 +268,7 @@ flowchart LR
 | 7a2  | 7a1                                  | Cross-file reading is a step of its own, after the rules of one file.                                                                                          |
 | 7a3  | 7a2                                  | The target codes read what the resolver of 7a2 finds, and their cases join the corpus of 7a.                                                                   |
 | 7a4  | 7a3                                  | Cycles walk the workflows that 7a2 finds, in the folder-case form and target codes that 7a3 adds.                                                              |
-| 7a13 | 7a4                                  | Depth counts the levels of the chains that 7a4 walks, and 7a4 and depth together hold about 1200 changed lines (500 + 700), over the 1000 of size rule 4.         |
+| 7a13 | 7a4                                  | Depth counts the levels of the chains that 7a4 walks.                                                                                                             |
 | 7a5  | 7a13                                 | The `with` keys and the child params read the used workflow that 7a2 finds, once 7a4 and 7a13 stop its cycles and depth.                                       |
 | 7a6  | 7a                                   | The server refuses the `uses` files that 7a's rules read, as 5a's server refused gate files.                                                                   |
 | 7a7  | 7a5                                  | The worst case counts the used workflows whose params 7a5 reads.                                                                                               |
@@ -383,8 +383,8 @@ later parts are not in the first release. Slice 14 is cut into 14a Kiro, 14b Cla
 - **Tests per step.** Unit tests for the core, functional tests with the fake harness through the real adapters,
   and Playwright tests for any canvas change.
 - **A release is a merge to main** that passes CI. A tagged release is a Konductor version with a git tag (`vX.Y.Z`). A
-  merge of a step to main is a release but not a tagged one, and a change of the contract version is not a tagged one
-  either. The first step that adds a command a user can run (1c) adds a
+  merge of a step to main is a release but not a tagged one. A change of the contract version does not tag a
+  release. The first step that adds a command a user can run (1c) adds a
   `CHANGELOG.md` entry. Docs and an example file ship in the same change as the feature.
 
 ## How slice 1 ships
@@ -1691,22 +1691,29 @@ build with the feature, and the release-binary test asserts the released slice (
 **Step size.** Each step changes the behavior of one layer: the engine (the core crate, the adapters crate outside `src/canvas/`, and
 the `flow` commands), the server (`workflow-engine/adapters/src/canvas/`), the stub and the contract, the canvas page, or the docs. It adds the behavior that its row of the rule-group table
 names, inside its one rule group (size rule 3), with the tests that name it. It is one pull
-request a reviewer can read in one sitting. Lines in other layers are allowed when they only wire, serve, skip or
-test that step's own behavior: each is in a file that its Adds names, or is a mechanical line (size rule 2) or a
-corpus case (size rule 5), and none adds a branch or a rule of that
-layer (a condition that only chooses whether to serve the step's own entry, a build check or a presence check, is
-serving, not a branch), other than a guard that refuses the step's behavior until that layer's own step lands. Examples of such lines, not a list of them: a moved
-test case that the step would break, a guard that keeps another layer refusing the behavior until its own step lands,
-the doc lines of the step's behavior, the contract rows, examples and version of the step's keys and codes, the stub
-constants and setting a test compares, a served entry and the test filters in front of it, the CI lines that build with
-the step's feature, the real-server skip entries for the step's own stub cases, the mechanical lines of size rule 2,
-the corpus cases of size rule 5, and the lines that pass the resolver at the callers that Resolver callers names.
+request a reviewer can read in one sitting. A line in another layer is allowed only when it is one of the kinds
+below and serves that step's own behavior. Each is in a file that its Adds names, except a mechanical line and a
+corpus case. Any other kind of line in another layer splits the step (size rule 6).
+
+- **Wire:** connects the step's behavior to another layer, or states it there, with no logic of its own. For example,
+  the lines that pass the resolver at the callers that Resolver callers names, the CI lines that build with the step's
+  feature, the doc lines of the step's behavior, and the contract rows, examples and version of the step's keys and
+  codes.
+- **Serve:** answers with the step's own entry, and a condition that only chooses whether to serve it (a build check
+  or a presence check) is serving, not a branch. For example, a served entry and the test filters in front of it, and
+  the stub constants and setting a test compares.
+- **Skip:** leaves out a case of the step's own behavior that another layer serves only from its own step. For example, the
+  real-server skip entries for the step's own stub cases.
+- **Test:** tests the step's own behavior in another layer's tests. For example, a moved test case that the step
+  would break.
+- **Guard:** refuses the step's behavior in another layer until that layer's own step lands.
+- **Mechanical:** a mechanical line of size rule 2.
+- **Corpus case:** a corpus case of size rule 5.
 
 The release step, 7k, raises the build slice in the engine and the stub together (D13) and is the one step that
 changes the behavior of more than one layer; its guides are 7k2, in the same
 [tagged release](#rules-for-every-slice), the one exception to the rule that docs and an example file ship in the
-same change as the feature. A step whose lines in another layer do more than wire, serve,
-skip or test its own behavior is split (size rule 6).
+same change as the feature.
 
 **CHANGELOG.** Slice 7 has one `CHANGELOG.md` line, which the release step 7k adds; no other step of the slice changes
 `CHANGELOG.md`, as in slices 4 and 5.
@@ -1968,7 +1975,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7e6  | engine         | What a used workflow does: the time limits                                                    | 3 / 50 / 100 / 0           |
 | 7e7  | engine         | What a used workflow does: waiting, and its `stage_state` events                              | 3 / 100 / 100 / 0          |
 | 7e8  | engine         | State of a child run: stop, a dead owner                                                      | 3 / 100 / 150 / 0          |
-| 7e9  | engine         | What a used workflow does: console, the terminal and the exit 64 of a reached gate            | 8 / 100 / 150 / 0          |
+| 7e9  | engine         | What a used workflow does: console, the terminal and the exit 64 of a reached gate, and the refusals of Run guards that name 7e9 | 8 / 100 / 150 / 0          |
 | 7f   | engine         | Resume, verify and trust: resume, verify                                                      | 4 / 100 / 250 / 0          |
 | 7g   | contract       | Reuse canvas: the contract list, the stage kind                                               | 11 / 150 / 150 / 0         |
 | 7g2  | contract       | Reuse canvas: the contract list, workflow documents                                           | 2 / 100 / 50 / 0           |
@@ -1977,7 +1984,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7g5  | stub           | Reuse canvas: the contract list, child runs read, served by the stub, and the refusals of Run guards that name 7g5 | 3 / 100 / 100 / 0          |
 | 7g6  | stub           | Reuse canvas: the contract list, runs and actions by a child run's id, served by the stub     | 3 / 150 / 250 / 0          |
 | 7g7  | engine         | Reuse canvas: the `used` map, built and in the check answer                                   | 40 / 150 / 650 / 0         |
-| 7h   | server         | Reuse canvas: the contract list, the workflow routes, served by the real server                  | 12 / 100 / 200 / 0         |
+| 7h   | server         | Reuse canvas: the contract list, the workflow routes and the `trusted` flag, served by the real server | 12 / 100 / 200 / 0         |
 | 7h2  | server         | Reuse canvas: the contract list, the read side of child runs, served by the real server          | 3 / 100 / 100 / 0          |
 | 7h3  | server         | Reuse canvas: the contract list, `startRun` and `resumeRun`, real server                      | 2 / 50 / 150 / 0           |
 | 7h4  | server         | Reuse canvas: the contract list, actions by a child run's id, real server                     | 3 / 100 / 150 / 0          |
@@ -2051,8 +2058,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** the ambiguity check, the trust hash, the trust summary and the trust question treat a `uses` stage as the
   spec's [Keys a `uses` stage takes](workflows-spec.md#reuse-keys) bullet says, in `workflow-engine/core/src/trust.rs`,
   `cli/konductor-rs/src/cli/flow.rs` and `cli/konductor-rs/src/cli/flow/trust_ask.rs`; 7d2 adds the summary and
-  question lines of the used workflows, not the line of a `uses` stage. Split from 7a by size rules 7 and 6: the measured size
-  of 7a with its trust checks is over 1000 (see the PR body of 7a).
+  question lines of the used workflows, not the line of a `uses` stage.
 - **Needs:** 7a.
 - **Tests:** unit: the ambiguity check and the trust summary of a file with a `uses` stage, which flag and list no
   agent for it, also through `flow trust`; the trust question of a `uses` stage, which names its `uses` value in place
@@ -2205,14 +2211,15 @@ The rule-group table gives the rule group of each step, in the subsections of
   changed as in 7a (the kind table row drops `uses`, and the `STAGE_KIND_AMBIGUOUS` case moves to `run`). The corpus
   test runs and skips the cases of `corpus-uses` at `STUB_BUILD` 7 as the Stub corpus table says. It checks a
   case as the Resolver callers section says. At `STUB_BUILD` 7 the stub has the refusals
-  of [Run guards](#slice-7-reuse) that name 7b2, and its workflow routes refuse a `uses` file that checks clean
+  of [Run guards](#slice-7-reuse) that name 7b2, and its workflow routes (`checkWorkflow`, `saveWorkflow`, `openWorkflow` and `createWorkflow`, not
+  `getWorkflow`) refuse a `uses` file that checks clean
   with 422 `not_available` until 7g4 serves it, as the real server does from 7a6 until 7h.
   Its size is the stub ports of the kind, keys, `with` and loop rules of 7a and 7a1 in `validator.ts` and `model.ts`,
   those refusals and the workflow-route refusal, their validator test cases, and the corpus test's reader and skip lines.
 - **Needs:** 7b, 7a1, 7a6.
 - **Tests:** the test files that Adds names (`validator.test.ts`); the stub validator suite and the shared conformance files against both loaders for the rules of 7a and
   7a1, the stub corpus test with the cases that the Stub corpus table runs at 7b2, and the refusals of
-  Run guards that name 7b2, and the 422 `not_available` of each workflow route on a `uses` file that checks clean.
+  Run guards that name 7b2, and the 422 `not_available` of each of those routes on a `uses` file that checks clean.
 - **Demo:** the stub loader gives the engine's answer on each one-file case of 7a and 7a1.
 
 ### 7b4: The stub resolver and its codes
