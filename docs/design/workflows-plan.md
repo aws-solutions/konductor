@@ -1721,9 +1721,9 @@ these exceptions is split (size rule 6).
 
    | Group                         | Bullets of Reuse keys                                                                |
    | ----------------------------- | ------------------------------------------------------------------------------------ |
-   | Reuse keys, one file          | Stage kind; Keys a `uses` stage takes; `with`, with the name pattern of its Key rule but not its declared-param part; the loop keys and a `uses` stage in a body (Loops); the count of a stage whose target is not read or not valid |
+   | Reuse keys, one file          | Stage kind; Keys a `uses` stage takes; `with`, with the name pattern of its Key rule but not its declared-param part; the loop keys and a `uses` stage in a body (Loops); the count of a stage whose target the check does not read or whose `uses` value is not a valid name |
    | Reuse keys, reach             | Where a name resolves; Which file a name finds; A used workflow checks clean; One `USES_` code for a stage, its order only; Cycles and depth |
-   | Reuse keys, the used workflow | the declared-param part of the Key rule of `with` (a param of the used workflow, not `goal`); The child's params; A run has a worst case; the reach of gates (Loops); the rules not checked beside a `USES_` code |
+   | Reuse keys, the used workflow | the declared-param part of the Key rule of `with` (a param of the used workflow, not `goal`); The child's params; A run has a worst case; the reach of gates (Loops); the rules not checked beside a `USES_` code; the count of a stage with a `USES_` code (One `USES_` code) |
 
    A step holds more than one rule group when it adds a rule that belongs to a group other than its own; a later step's
    test of an earlier rule does not count. A row whose group names no Reuse subsection (7b, 7k and 7k2) holds only what
@@ -1776,6 +1776,9 @@ step; the steps name it and do not restate it. A skipped case names the step tha
 | 7b2       | run                 | skipped (7b4)             | skipped (7b3)             |
 | 7b4       | run                 | run                       | skipped (7b3)             |
 | 7b3       | run                 | run                       | run                       |
+
+A folder case of 7a3 and 7a4 has no `with` entry, loop key or gate stage in any of its files, and its used workflows
+declare no `required` param without a default, so the rules of 7a5, 7a7 and 7a8 leave its answer unchanged.
 
 The rule-group table gives the rule group of each step, in the subsections of
 [Reuse](workflows-spec.md#reuse-slice-7), and its estimated size:
