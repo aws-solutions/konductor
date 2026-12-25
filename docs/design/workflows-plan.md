@@ -118,7 +118,7 @@ Claude native files. Those exports are slice 14.
 ## Order and dependencies
 
 The table above is one valid order. These are the dependencies. A Why sentence that begins "Ordered after X" marks X as an order
-choice, not a code dependency; the code the step reads comes in through X's own Needs:
+choice for that step, which reads no code of X; a later step that reads X keeps the edge as its path to X:
 
 ```mermaid
 flowchart LR

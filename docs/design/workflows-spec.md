@@ -1419,8 +1419,8 @@ stages:
   rules are not checked for any of these stages. The shape, key-pattern, value and reference rules of `with` are checked.
 - **Cycles and depth.** A workflow is told apart by its place and name. A level is one `uses` step to a target that
   resolves, and the chain is the path of `uses` from the checked file to the workflow being read. A `uses` stage is
-  `USES_CYCLE`, at its `uses` value, when a path of `uses` from the file that holds it, at any depth, reaches a workflow
-  that is already on that path, that file included, and it reports no other `USES_` code. A chain of `uses` has at most 3 levels below the checked file, so a stage whose used workflow
+  `USES_CYCLE`, at its `uses` value, when a path of `uses` that starts at this stage, at any depth, reaches a workflow
+  already on that path, the file that holds the stage included, and it reports no other `USES_` code. A chain of `uses` has at most 3 levels below the checked file, so a stage whose used workflow
   already has a chain of 3 or more levels below it is `USES_TOO_DEEP`, at its `uses` value. In either case the used
   workflow is not checked further, and the stage counts as the rule above says. A chain A to B to C to D is clean, and
   A to B to C to D to E is `USES_TOO_DEEP` at the `uses` value of A's stage. A to B to C to D to C is `USES_CYCLE` at
