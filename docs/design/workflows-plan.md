@@ -352,10 +352,9 @@ it. A key belongs to a lettered step when the slice's keys arrive in more than o
 `intent.writes` is 3b.
 
 A step that is cut again takes a number after its letter, so 1f is 1f-1, 1f-2 and 1f-3. In slice 7 a step split from
-another takes the next number above the highest its own letter has given, so no number is given twice and the ids of
-open pull requests stay stable, and a letter that has no numbered step, as 7f, gives 2 first, as 7b2 follows 7b: a split from a 7a
-step is 7a14, and from a 7b step 7b5. The three 7a numbers between
-7a8 and 7a12 belong to no step and are not given again.
+another takes the next number above the highest its letter has given, so no number is given twice and the ids of
+open pull requests stay stable: the next split under 7a is 7a14, and under 7b it is 7b5. A letter with no numbered
+step, as 7f, starts at 2. 7a9, 7a10 and 7a11 belong to no step and are not given again.
 
 Slice 1 is cut into nine steps, an optional tenth, 1f-3, that the first release does not need, a second part of 1g,
 1g-2, that adds the later contract operations and fields (D47) and that the first release needs, 1h, the run
@@ -1849,7 +1848,7 @@ steps name it and do not restate it.
   file or a `uses` run: it reads a `uses` file from 7b2 and holds child runs from 7g5. `Stub in full` and `Server in
   full` are the first steps at which each answers the route with every field the contract gives it on each answer it
   does not refuse; for a route that side refuses, it is the lift step. `none` means the route is not refused.
-- **The served-fields rule.** The served-fields rule: the contract adds a field first and each side serves it from its
+- **The served-fields rule.** The contract adds a field first and each side serves it from its
   own step, and in between the contract tests compare only the served fields, through the `servedFields` filter that
   7g adds and the filter it adds to `contract_stage_fields` for `stage_fields` and through examples that gain a field
   only at the step that serves it on both sides (7h for the `used` map), as in slice 5; a route that no step refuses
@@ -1858,7 +1857,7 @@ steps name it and do not restate it.
   the route from the step that reaches it until the step that serves it, so the stub answers a route for a `uses` run
   only from the step at which it can run one. `getWorkflow` is the exception: no step refuses it.
 - **A child run's id.** A child run's id is never resumed. The engine refuses a resume of a child run's id in
-  `flow resume` from 7f, which 7e9 needs, so no user can start a child run before that refusal exists. The route
+  `plan_resume` from 7f, which 7e9 needs, so no user can start a child run before that refusal exists. The route
   `resumeRun` by a child run's id is refused from 7e9 on the real server and from 7g5 in the stub, as its row says,
   with 422 `not_available` until the lift, then 409 `cannot_resume` with reason `child_run`, from 7h3 on the real
   server and 7g6 in the stub.
@@ -1984,7 +1983,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | ---- | -------------- | --------------------------------------------------------------------------------------------- | -------------------------- |
 | 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the preview build, the prompt listing, `flow show`, the view, the `flow run` refusal and the runner guard                              | 55 / 200 / 600 / 24        |
 | 7a12 | engine         | Reuse keys, one file: the ambiguity check of a `uses` stage, its share of the trust hash (no agent, no file), and its trust summary and question                                                      | 4 / 50 / 100 / 0           |
-| 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 62 / 150 / 700 / 24        |
+| 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 62 / 150 / 800 / 24        |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 35 / 200 / 200 / 70        |
 | 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 21 / 100 / 400 / 0         |
 | 7a4  | engine         | Reuse keys, reach: cycles                                                                     | 25 / 50 / 450 / 0          |
@@ -2308,7 +2307,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   rule asked from a child run, which reads the run at the top from the lock; one that
   finds it held by an unrelated run, which leaves the child run unsettled too; 21 fixture
   runs with child runs among them, which keep `stages/` of the newest 20 trees, a tree removed whole; and a start of a
-  child run that removes nothing.
+  child run, passed to the rule as the run being started, which removes nothing.
 - **Demo:** a test reads a fixture child run under a live lock of its parent as `running`.
 
 ### 7d: The trust hash of the reach
@@ -2468,10 +2467,10 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Tests:** a resume that keeps a `uses` stage and one that runs it again, with the old child run untouched; a resume
   of a child run's id refused with the reason `child_run`; `flow verify` of the parent runs its own checks only, and
   of a child run's id runs the used workflow's checks; `flow verify` of a parent whose used workflow was edited, which
-  asks the trust question again, and of one whose used workflow is broken, which exits 65; a used workflow edited between the run and the resume, which is read again, asks the trust question and is not `workflow_changed`; a resume that leaves the trust record as it was; `flow verify` of a child run's id that asks the trust question for its own file, and checks the
+  asks the trust question again, and of one whose used workflow is broken, which exits 65; `flow verify` of a child run's id that asks the trust question for its own file, and checks the
   record of its `scope` and name when a project file and a user file share that name.
-  A resume that keeps a `uses` stage that waited, which gets no `wait_ends_at` and no `waiting` event; a used
-  workflow broken between run and resume, which refuses the resume with its diagnostic.
+  A resume that keeps a `uses` stage that waited, which gets no `wait_ends_at` and no `waiting` event. A resume
+  through `resume_run`, its trust question and its check of an edited or broken used workflow, are 7h3's.
 - **Demo:** a test resumes a halted parent and sees the child start from its first stage.
 
 ### 7e9: `flow run` of a workflow that uses another
