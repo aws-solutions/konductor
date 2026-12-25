@@ -74,7 +74,10 @@ test.beforeEach(() => {
 
 // A case that fails in the middle leaves its run at a gate, which the next case and the restore of the root cannot start
 // over, so every case ends by stopping what is left, through the API, and checking that no run goes.
-test.afterEach(async ({ request }) => {
+test.afterEach(async ({ request }, testInfo) => {
+  // The hook shares the 30 seconds of its case, which a case that failed on one of its own waits has used up, and the
+  // stop waits up to 30 seconds itself (the stop of a run, and then the lock of the workspace).
+  testInfo.setTimeout(testInfo.timeout + 30_000);
   await stopLiveRuns(request);
 });
 
