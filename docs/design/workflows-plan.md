@@ -1750,28 +1750,34 @@ these exceptions is split (size rule 6).
    estimates, so a corpus step that the rule-group table lists stays a step of its own whatever the measured sizes.
 
 **Resolver callers.** This paragraph is the one place that says who passes a resolver to `check_text`; the steps name
-it and do not restate it. From 7a2 the resolver is an argument of `check_text`, and a caller that passes none gets the
-check of 7a1, which does not read the target. Each caller outside tests passes one from the step that names it:
-`flow check` and `flow show` in 7a2; `flow run`
-and `flow trust` (`cli/konductor-rs/src/cli/flow.rs`) in 7d; `flow verify` (`cli/konductor-rs/src/cli/flow/verify.rs`)
-in 7f; the workflow routes (in `workflow-engine/adapters/src/canvas/`: `api.rs` check and save, `local.rs`,
-`new_file.rs` and `library.rs`) and the root of `flow view` (`cli/konductor-rs/src/cli/flow/view.rs`) in 7h;
-`startRun` and `resumeRun` (`workflow-engine/adapters/src/canvas/api.rs`) in 7h3. A test passes one when it tests the
-reach. Until 7k, the corpus loaders of both the engine and the stub pass none for a one-file case and one over the case's place
-folders for a folder case, so a one-file case keeps the answer it was written with, with no `used` map. In 7k `check_text` takes a resolver
-from every Rust caller: a test that does not test the reach, and the engine's corpus loader for a one-file case, pass
-the empty resolver, which marks every target as not read rather than missing. The empty resolver is a few lines that
-implement the resolver port and read nothing. Each crate that needs it defines its own, once in a `#[cfg(test)]` module for its
-unit tests and once in a helper module of `tests/` for its integration tests (the core crate, the adapters with the
-engine corpus loader's test, and the CLI), so no code outside tests can reach it, with no Cargo change. The resolver port of 7a2 is a public trait of the core crate, as `WorkflowSource`
-is, so a crate outside the core can implement it, as `workflow-engine/adapters/tests/corpus.rs` implements
-`WorkflowSource` for its `NoFiles`. So the crates ship no empty resolver, and a caller outside tests passes the resolver of
-7a2. The stub's loader passes none for a one-file case. In the stub, the check, save, open, get and create
-routes of `workflow-canvas/stub-api/core/workflow-api.ts` pass the stub resolver in 7g4, with the place rule of
-`checkWorkflow`; `startRun` and `resumeRun` there pass it in 7g6. A check that passes no resolver, or
-the empty resolver, builds no `used` map. The shipped-store probes of `workflow-engine/adapters/src/shipped.rs`
-and of `workflow-canvas/stub-api/core/library.ts` pass none, as 7k says no shipped text holds a `uses` stage in
-slice 7.
+it and do not restate it. From 7a2 the resolver is an `Option` argument of `check_text`, and a caller that passes none
+gets the check of 7a1, which does not read the target. The callers outside tests are those of `check_text` and of the
+stub's `checkWorkflowText` (at `afd7b3949`), each named by its function, and each passes one from the step that names
+it: `run` of `cli/konductor-rs/src/cli/flow.rs` (`flow check` and `flow show`) in 7a2; `run_workflow` (`flow run`) and
+`trust_workflow` (`flow trust`) of `flow.rs` in 7d; `verify` of `cli/konductor-rs/src/cli/flow/verify.rs` in 7f;
+`named_root` of `cli/konductor-rs/src/cli/flow/view.rs` (the root of `flow view`), `check` of
+`workflow-engine/adapters/src/canvas/api.rs` (the check and save routes), `get_library_workflow` and
+`copy_library_workflow` of `workflow-engine/adapters/src/canvas/library.rs`, `open_workflow_with` of
+`workflow-engine/adapters/src/canvas/local.rs` and `create_workflow` of `workflow-engine/adapters/src/canvas/new_file.rs`
+in 7h; `start_run_with` and `resume_run` of `api.rs` (`startRun` and `resumeRun`) in 7h3; `from_rows` and
+`text_problem` of `workflow-engine/adapters/src/shipped.rs`, the shipped-store probes, pass none until 7k, and from 7k
+they pass the resolver of 7a2 from the shipped place, which finds nothing to read because no shipped text holds a
+`uses` stage in slice 7. A test passes one when it tests the reach. Until 7k, the corpus loaders of both the engine and
+the stub pass none for a one-file case and one over the case's place folders for a folder case, so a one-file case
+keeps the answer it was written with, with no `used` map. In 7k `check_text` takes a resolver from every Rust caller: a
+test that does not test the reach, and the engine's corpus loader for a one-file case, pass the empty resolver, which
+marks every target as not read rather than missing. The empty resolver is a few lines that implement the resolver port
+and read nothing. Each crate that needs it defines its own, once in a `#[cfg(test)]` module for its unit tests and once
+in a helper module of `tests/` for its integration tests (the core crate, the adapters with the engine corpus loader's
+test, and the CLI), so no code outside tests can reach it, with no Cargo change. The resolver port of 7a2 is a public
+trait of the core crate, as `WorkflowSource` is, so a crate outside the core can implement it, as
+`workflow-engine/adapters/tests/corpus.rs` implements `WorkflowSource` for its `NoFiles`. So the crates ship no empty
+resolver, and a caller outside tests passes the resolver of 7a2. The stub's loader passes none for a one-file case. In
+the stub, `check` and `checkText` of `workflow-canvas/stub-api/core/workflow-api.ts` pass the stub resolver in 7g4,
+with the place rule of `checkWorkflow`: `check` serves the open, get, Library get, `startRun` and `resumeRun` routes and
+`checkText` the check, save and create routes, so 7g6 only lifts the guard on `startRun`. The Library ready probe
+`invalidReady` of `workflow-canvas/stub-api/core/library.ts` passes none. A check that passes no resolver, or the empty
+resolver, builds no `used` map.
 
 **Stub corpus.** This table is the one place that says which `corpus-uses` cases the stub corpus test runs at each stub
 step; the steps name it and do not restate it. A skipped case names the step that runs it.
@@ -1827,8 +1833,10 @@ cases of their own, except the `used` map of Reuse canvas, which 7g7 adds to the
 | The child's params | the child's default when the parent param has no value | Reuse keys, the used workflow | 7a5 | folder | 7a5 | |
 | The child's params | a `with` entry wins over a same-name parent param | Reuse keys, the used workflow | 7a5 | folder | 7a5 | |
 | The child's params | a required parent param of that name (clean) | Reuse keys, the used workflow | 7a5 | folder | 7a5 | |
-| One `USES_` code for a stage | the `with` key rule and the param rule not checked beside a `USES_` code, an invalid `uses` name or an unread target | Reuse keys, the used workflow | 7a5 | folder | 7a5 | |
-| One `USES_` code for a stage | the reach of gates not checked beside a `USES_` code or an unread target | Reuse keys, the used workflow | 7a8 | folder | 7a8 | |
+| One `USES_` code for a stage | the `with` key rule and the param rule not checked beside a `USES_` code or an invalid `uses` name | Reuse keys, the used workflow | 7a5 | folder | 7a5 | |
+| One `USES_` code for a stage | the `with` key rule and the param rule not checked beside an unread target | Reuse keys, the used workflow | 7a5 | unit only | | a folder case's resolver reads every target |
+| One `USES_` code for a stage | the reach of gates not checked beside a `USES_` code | Reuse keys, the used workflow | 7a8 | folder | 7a8 | |
+| One `USES_` code for a stage | the reach of gates not checked beside an unread target | Reuse keys, the used workflow | 7a8 | unit only | | a folder case's resolver reads every target |
 | A run has a worst case, with its children | the worst case of a used workflow: `LOOP_TOO_LONG`                    | Reuse keys, the used workflow | 7a7  | folder     | 7a7   |                                                                             |
 | One `USES_` code for a stage | the count of a stage with a `USES_` code                             | Reuse keys, the used workflow | 7a7  | folder     | 7a7   |                                                                             |
 | Loops                       | the reach of gates in a body, as a tail and with `on_exhausted`       | Reuse keys, the used workflow | 7a8  | folder     | 7a8   |                                                                             |
@@ -1846,7 +1854,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7a9  | engine         | Reuse keys, one file: the corpus cases of 7a                                                  | 24 / 0 / 450 / 0           |
 | 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 34 / 150 / 240 / 25        |
 | 7a11 | engine         | Reuse keys, one file: the corpus cases of 7a1                                                                                    | 48 / 0 / 950 / 0           |
-| 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 35 / 178 / 180 / 51        |
+| 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 35 / 178 / 180 / 70        |
 | 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 37 / 90 / 820 / 0          |
 | 7a4  | engine         | Reuse keys, reach: cycles and depth                                                           | 39 / 80 / 720 / 0          |
 | 7a5  | engine         | Reuse keys, the used workflow: the `with` keys and the child params                              | 35 / 60 / 610 / 0          |
@@ -2004,7 +2012,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   - **Port.** A resolver port beside `WorkflowSource`, with a place type in the core crate that `Scope` of the adapters
     maps to. It finds a name from a place and returns the place found, the bytes, the files it skipped and the found
     workflow's `WorkflowSource` for its prompt files. The port can answer that it reads nothing, which the check
-    treats as not read and not as missing, and `check_text` takes the resolver as an optional argument.
+    treats as not read and not as missing, and `check_text` takes the resolver as an `Option` argument.
   - **Adapter.** The resolver in the adapters, built on a sibling of `Lookup::find_in` that starts at a place and goes
     farther.
   - **Callers.** The callers of 7a2 in [Resolver callers](#slice-7-reuse) pass the resolver here.
@@ -2468,7 +2476,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7g6: The stub runs and acts on child runs
 
-- **Adds:** the lift of 7b2's guard on the stub's `startRun`, the callers of 7g6 in [Resolver callers](#slice-7-reuse),
+- **Adds:** the lift of 7b2's guard on the stub's `startRun`,
   the stub run model: a `uses` stage that starts a child run, a repeat that starts another, a child that
   waits, `stopRun`, `answerStage` and `sendStageInput` that take a child run's id, the 409 `gate_unverified` and
   `answer_open` false of a waiting `uses` stage, and the `cannot_resume` reason `child_run` ahead of `not_halted`.
@@ -2656,7 +2664,8 @@ The rule-group table gives the rule group of each step, in the subsections of
     at that point (3b, and 6 when slice 6 has not shipped). `workflow-engine/core/tests/keys.rs` and
     `workflow-canvas/stub-api/core/keys.test.ts` assert slice 7 and that skip list with no feature or setting, and drop
     the variants that 7a and 7b added.
-  - **Resolver.** The resolver becomes a required argument, as the Resolver callers paragraph says.
+  - **Resolver.** The resolver becomes a required argument, and the shipped-store probes of
+    `workflow-engine/adapters/src/shipped.rs` take the resolver of 7a2, as the Resolver callers paragraph says.
   - **Preview removed.** The `preview-slice-7` feature, the stub setting, the CI steps that use them and the
     `stage_fields` filters of `servedFields` and `contract_stage_fields` go, and so do the feature and setting gates of
     the `corpus-uses` readers. The `BUILD_SLICE` paragraph of

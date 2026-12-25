@@ -730,7 +730,8 @@ before the trust question, so a taken port costs no answer.
 `flow verify`, the run's workflow), and it permits that command only. A mismatch exits 77 and prints both hashes. The refusal for a run with no terminal does not carry the hash, in text or
 under `--json`, so a script cannot feed it back to `--trust` (D68).
 `flow check` prints the trust hash of the file it checked, in a `trust_hash` field of `--json`. Its `--json` also
-carries the `used` map of [Reuse canvas](#reuse-canvas) for a file with a `uses` stage. When the repo tool
+carries the `used` map of [Reuse canvas](#reuse-canvas), which is left out for a file with no `uses` stage
+and for a check that reads no target (no resolver, or one that reads nothing). When the repo tool
 configuration cannot be read in full, `flow check` prints "trust hash: none" with the reason, leaves `trust_hash` out of
 its `--json` output and keeps its normal exit code, because it is not a trust command, while `flow run` and `flow trust`
 still exit 77 with `tool_config_unreadable` (D26). The scan exists for `flow run` and `flow trust`, which need a project
@@ -1614,7 +1615,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     left to the `used` view, sent only by a server whose build reads slice 7;
   - in the second version, a `used` map on the workflow documents of `getWorkflow`, `openWorkflow` and `createWorkflow`, on the
     `SaveResponse` of `saveWorkflow` and on the answer of `checkWorkflow`, beside the view and present when
-    the file has errors, and left out for a file with no `uses` stage. It has one entry for each `uses` stage by its
+    the file has errors, and left out for a file with no `uses` stage
+    and for a check that reads no target (no resolver, or one that reads nothing). It has one entry for each `uses` stage by its
     name: the first stage of a name only, and no entry for a stage whose `name` is missing or not a string or that
     has two stage-kind keys. An entry is a `used` view,
     `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, or `null` when the `uses` value is not
