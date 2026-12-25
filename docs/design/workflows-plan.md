@@ -1693,8 +1693,8 @@ request a reviewer can read in one sitting. These may cross a layer: moving an e
 another layer refusing the behavior until its own step lands, the doc lines that describe the step's own behavior,
 the stub constants, the served entries (a check answer of the stub among them), the contract examples and the contract's key rows that a test compares with
 each other, with the contract version that holds them, the CI lines that build with the step's
-feature, the mechanical lines of size rule 2, the corpus cases that size rule 5 puts in the step, and the resolver
-that a caller named for the step in Resolver callers passes.
+feature, the mechanical lines of size rule 2, the corpus cases that size rule 5 puts in the step, and the lines
+that pass the resolver at the callers that Resolver callers names for the step.
 The release step, 7k, raises the build slice in the engine and the stub together (D13) and is the one step that
 touches more than one layer; its guides are 7k2, in the same release. A step that changes more than one layer outside
 these exceptions is split (size rule 6).
@@ -1739,11 +1739,18 @@ these exceptions is split (size rule 6).
    step comes after that step and holds only those cases and the corpus reader lines that
    load them. A corpus step adds no behavior and has the
    layer of the step whose rules it tests. A corpus step over a limit is split by the rules whose cases it holds, each
-   part a corpus step of its own. 7a9 and 7a11 are corpus steps.
+   part a corpus step of its own. 7a9 and 7a11 are corpus steps. The corpus part of a size is worked out, not
+   guessed. A row of Corpus cases is one case, whose file holds one stage for each input the row lists. A one-file
+   case is 43 lines: the mean `.yml` (11.7) plus `.json` (31.3) lines of the 154 cases of `workflow-canvas/api/corpus/`
+   at `74e2e051`, counted with `wc -l`. That folder holds no folder case, so a folder case is 43 lines for its
+   `root.yml` and `root.json` plus 12 lines, the `.yml` mean, for each of 3 target files: 80 lines and 5 files.
+   A step's test estimate counts its Holds rows at those rates, and its files count 2 for each one-file case and 5
+   for each folder case.
 6. **Other splits.** A step that holds more than one rule group, changes more than one layer outside the exceptions of
    Step size and the release step 7k, or is over a limit of rule 4 that rule 5 does not
    bring under it, is split into steps that each add part of its rules, with their own tests.
-7. **Estimates and findings.** Each estimate in the rule-group table is a guess written before the code exists. The step's own
+7. **Estimates and findings.** Each estimate in the rule-group table is a guess written before the code exists,
+   but its corpus part, which rule 5 works out. The step's own
    pull request measures its real size before its review, and a measured size that breaks rule 4, or a measured step that
    holds more than one rule group (rule 3), splits the step then, by rules 5 and 6. So a finding that an estimate may be off is answered by this rule, unless the estimate is
    wrong on its face, for example when it leaves out a file that the step's text names. Rule 5 is applied to the
@@ -1812,7 +1819,7 @@ rule's Spec bullet is the bullet of Reuse keys that states it. One-file and fold
 map of Reuse canvas, which 7g7 adds to the folder cases. `Adds` is the step that adds the rule, and `Holds` is the step
 that adds its corpus case (size rule 5). `Outcome` is a check code with its position, or `clean` with the code it pins, which the check would give if
 that rule were missing. A step's rows are the rows whose `Adds` is that step: its Tests check each, at the
-position its Outcome gives, or as its Rule and case cell says when it has no Outcome, and its corpus suite runs the cases whose `Holds` is that step.
+position its Outcome gives, or as its Rule and case cell says when it has no Outcome, and its corpus suite runs the cases whose `Holds` is that step. A row whose Outcome needs a code that a later step adds is checked at that Outcome from its `Holds` step.
 
 | Spec bullet                               | Rule and case                                                                                                                                                                                                                      | Group                         | Adds | Case      | Holds | Outcome                                                                                                                | Reason for unit test only                                        |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ---- | --------- | ----- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
@@ -1872,7 +1879,7 @@ position its Outcome gives, or as its Rule and case cell says when it has no Out
 | The child's params                        | a required child param with a default, with a required parent param of that name, or with a parent param of that name that has a default                                                                                           | Reuse keys, the used workflow | 7a5  | folder    | 7a5   | clean, pins `INVALID_VALUE`                                                                                            |                                                                  |
 | The child's params                        | a required child param whose parent param of that name is optional with no default                                                                                                                                                 | Reuse keys, the used workflow | 7a5  | folder    | 7a5   | `INVALID_VALUE` at the `uses` value                                                                                    |                                                                  |
 | One `USES_` code for a stage              | `uses: a/b` with `with: { x: y }`                                                                                                                                                                                                  | Reuse keys, the used workflow | 7a5  | folder    | 7a5   | `INVALID_NAME` only at the `uses` value                                                                                |                                                                  |
-| One `USES_` code for a stage              | a stage with `USES_TARGET_INVALID` whose target declares no param `x`, with `with: { x: y }`                                                                                                                                       | Reuse keys, the used workflow | 7a5  | folder    | 7a5   | `USES_TARGET_INVALID` only at the `uses` value                                                                         |                                                                  |
+| One `USES_` code for a stage              | a stage with `USES_TARGET_INVALID` whose target declares no param `x` and a `required` param `p` with no default, with `with: { x: y }`                                                                                            | Reuse keys, the used workflow | 7a5  | folder    | 7a5   | `USES_TARGET_INVALID` only at the `uses` value                                                                         |                                                                  |
 | One `USES_` code for a stage              | `with: { x: y }` on a stage whose target the check does not read                                                                                                                                                                   | Reuse keys, the used workflow | 7a5  | unit only |       | clean, pins `INVALID_VALUE`                                                                                            | a folder case's resolver reads every target                      |
 | A run has a worst case, with its children | a `uses` stage outside a body, in a body of 3 passes and as a tail, and a used workflow that has a loop, each counted with its child, at a total of exactly 100                                                                    | Reuse keys, the used workflow | 7a7  | folder    | 7a7   | clean, pins `LOOP_TOO_LONG`                                                                                            |                                                                  |
 | A run has a worst case, with its children | the same at a total of 101                                                                                                                                                                                                         | Reuse keys, the used workflow | 7a7  | folder    | 7a7   | `LOOP_TOO_LONG` at the `uses` value                                                                                    |                                                                  |
@@ -1891,16 +1898,16 @@ The rule-group table gives the rule group of each step, in the subsections of
 | Step | Layer          | Rule group                                                                                    | Size: files / code / tests / mechanical |
 | ---- | -------------- | --------------------------------------------------------------------------------------------- | -------------------------- |
 | 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal, the ambiguity check, the hash scan, the trust summary and question | 44 / 244 / 375 / 24        |
-| 7a9  | engine         | Reuse keys, one file: the corpus cases of 7a                                                  | 24 / 0 / 450 / 0           |
+| 7a9  | engine         | Reuse keys, one file: the corpus cases of 7a                                                  | 13 / 0 / 300 / 0           |
 | 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 34 / 150 / 240 / 25        |
-| 7a11 | engine         | Reuse keys, one file: the corpus cases of 7a1                                                                                    | 48 / 0 / 950 / 0           |
+| 7a11 | engine         | Reuse keys, one file: the corpus cases of 7a1                                                                                    | 28 / 0 / 602 / 0           |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 35 / 178 / 180 / 70        |
 | 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 37 / 90 / 820 / 0          |
 | 7a4  | engine         | Reuse keys, reach: cycles and depth                                                           | 39 / 80 / 720 / 0          |
-| 7a5  | engine         | Reuse keys, the used workflow: the `with` keys and the child params                              | 35 / 60 / 610 / 0          |
+| 7a5  | engine         | Reuse keys, the used workflow: the `with` keys and the child params                              | 50 / 60 / 820 / 0          |
 | 7a6  | server         | Reuse keys, one file: the real server's refusals of a `uses` file                                | 4 / 70 / 90 / 0            |
 | 7a7  | engine         | Reuse keys, the used workflow: the worst case                                                    | 19 / 60 / 350 / 0          |
-| 7a8  | engine         | Reuse keys, the used workflow: the reach of gates                                                | 27 / 60 / 480 / 0          |
+| 7a8  | engine         | Reuse keys, the used workflow: the reach of gates                                                | 35 / 60 / 520 / 0          |
 | 7b   | stub, contract | The stub build and the rows of the first contract version                                                    | 6 / 120 / 80 / 0           |
 | 7b2  | stub           | The rules of 7a and 7a1, in the stub                                                                         | 6 / 200 / 120 / 0          |
 | 7b4  | stub           | The rules of 7a2, 7a3 and 7a4, in the stub                                                                   | 4 / 220 / 120 / 0          |
@@ -2043,7 +2050,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   - **Callers.** The callers of 7a2 in [Resolver callers](#slice-7-reuse) pass the resolver here.
 - **Needs:** 7a1.
 - **Tests:** its rows of [Corpus cases](#slice-7-reuse), on the resolver over place folders, but the reads-nothing
-  row, a check in the core crate. The Outcome of a folder row holds from 7a3, which holds its case.
+  row, a check in the core crate.
 - **Demo:** a test resolves `review-code` from a project file and reads the place found.
 
 ### 7a3: Missing and broken targets
