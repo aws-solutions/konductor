@@ -263,7 +263,7 @@ flowchart LR
 | 5m   | 5h, 5j, 5k2, 5l3                     | It runs the whole slice through the real server.                                                                               |
 | 5n   | 5g, 5m                               | The constant moves once, when the engine, the terminal and the canvas all honor the keys (D13).                                                            |
 | 7a   | 5n                                   | The stage kind and the `flow run` refusal come first, as a gate's did in 5a.                                                                                   |
-| 7a9  | 7a                                   | The corpus starts with the cases of the stage kind, which would put 7a over the limits (slice 7 size rule 5).                                                          |
+| 7a9  | 7a                                   | The corpus starts with the cases of the stage kind, which would put 7a over a limit  (slice 7 size rule 5).                                                          |
 | 7a1  | 7a                                   | The `with` values and the loop rules read the `uses` stage that 7a reads.                                                                                      |
 | 7a11 | 7a1, 7a9                             | The cases of the `with` values and the loop rules would put 7a1 over a limit (slice 7 size rule 5).                                                                    |
 | 7a2  | 7a1                                  | Cross-file reading is a step of its own, after the rules of one file.                                                                                          |
@@ -1865,20 +1865,21 @@ The rule-group table gives the rule group of each step, in the subsections of
   - the view of a `uses` stage, with `kind` `uses` and `uses` and no `agent`;
   - the exit 64 of `flow run` of a `uses` file, with that message, and a runner below `flow run` that blocks the
     `uses` stage with `SESSION_FAILED` and that message;
-  - `flow check` of a `uses` file, clean with no ambiguity check or hash scan for the stage, and the trust question of a `uses` stage, which shows
-    its target and no prompt, and the trust summary of a `uses` file, which lists no agent for the stage.
+  - the ambiguity check and the trust summary of a file with a `uses` stage, which flag and list no agent for it, and
+    the trust question of a `uses` stage, which names its `uses` value where an agent stage names its agent and shows no
+    prompt.
 - **Demo:** in a build with `preview-slice-7`, `flow check` says ok on a file with a `uses` stage whose target it does
   not read, and `flow run` of it prints the refusal.
 
 ### 7a9: The corpus of the stage kind
 
 - **Adds:** the corpus `workflow-canvas/api/corpus-uses/`, where a case is one `.yml` and one `.json`, with a case for
-  each rule of 7a that a diagnostic or the view shows; `workflow-engine/adapters/tests/corpus.rs` reads
+  each rule of 7a that a diagnostic or the view shows, except a case that stays in 7a (size rule 5); `workflow-engine/adapters/tests/corpus.rs` reads
   `corpus-uses/` too, with the `preview-slice-7` feature on, and its every-code test reads its `.json` files in every build, since it reads
   the files and checks no case. The engine loader checks a case as the Resolver
   callers paragraph says.
 - **Needs:** 7a.
-- **Tests:** the corpus suite, with a case for each rule of 7a that a diagnostic or the view shows.
+- **Tests:** the corpus suite, with a case for each rule of 7a that a diagnostic or the view shows, except a case that stays in 7a (size rule 5).
 - **Demo:** the corpus suite passes with the case of an ambiguous stage kind.
 
 ### 7a1: The `with` values and the loop rules
@@ -1916,9 +1917,9 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7a11: The corpus of the `with` values and the loop rules
 
-- **Adds:** a case of `corpus-uses` for each rule of 7a1 that a diagnostic or the view shows, in the form of 7a9.
+- **Adds:** a case of `corpus-uses` for each rule of 7a1 that a diagnostic or the view shows, except a case that stays in 7a1 (size rule 5), in the form of 7a9.
 - **Needs:** 7a1, 7a9.
-- **Tests:** the corpus suite, with a case for each rule of 7a1 that a diagnostic or the view shows.
+- **Tests:** the corpus suite, with a case for each rule of 7a1 that a diagnostic or the view shows, except a case that stays in 7a1 (size rule 5).
 - **Demo:** the corpus suite passes with the case of a broken `with` value.
 
 ### 7a2: The resolver
