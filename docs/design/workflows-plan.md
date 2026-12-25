@@ -1727,13 +1727,16 @@ skip or test its own behavior is split (size rule 6).
    has no colon. A stub step that holds the rules of named steps holds each of their rule groups, so it holds one only
    when those steps share one. A step holds one rule group. A rule of a [Reuse](workflows-spec.md#reuse-slice-7)
    subsection belongs to the group that names that subsection; a rule that more than one subsection states belongs to
-   the group of the step whose rule-group cell names it. The three groups of Reuse keys split its bullets so:
+   the group of the step whose rule-group cell names it. The run-time parts of Reuse keys (the `outcome` not passed to
+   the child, the param values a child run gets, and the outputs and `done_when` checks after the child passes) belong
+   to What a used workflow does. [Why reuse takes this shape](workflows-spec.md#why-reuse-takes-this-shape) gives
+   reasons and holds no rule of any group. The three groups of Reuse keys split its bullets so:
 
    | Group                         | Bullets of Reuse keys                                                                |
    | ----------------------------- | ------------------------------------------------------------------------------------ |
-   | Reuse keys, one file          | Stage kind; Keys a `uses` stage takes; `with`, with the name pattern of its Key rule but not its declared-param part; the loop keys and a `uses` stage in a body (Loops); the count of a stage whose target the check does not read or whose `uses` value is not a valid name |
+   | Reuse keys, one file          | Stage kind; Keys a `uses` stage takes, but not its run-time parts; `with`, with the name pattern of its Key rule but not its declared-param part; the loop keys and a `uses` stage in a body (Loops); the count of a stage whose target the check does not read or whose `uses` value is not a valid name |
    | Reuse keys, reach             | Where a name resolves; Which file a name finds; A used workflow checks clean; One `USES_` code for a stage: the order of the codes, the `with` rules checked beside a code, and a target the check does not read, which is not missing; Cycles and depth |
-   | Reuse keys, the used workflow | the declared-param part of the Key rule of `with` (a param of the used workflow, not `goal`, and no such code for a key that breaks the name pattern); The child's params; A run has a worst case; the reach of gates (Loops); the rules not checked beside a `USES_` code, beside a `uses` value that is not a valid name, or beside a target the check does not read; the count of a stage with a `USES_` code (One `USES_` code) |
+   | Reuse keys, the used workflow | the declared-param part of the Key rule of `with` (a param of the used workflow, not `goal`, and no such code for a key that breaks the name pattern); the required-param check of The child's params; A run has a worst case; the reach of gates (Loops); the rules not checked beside a `USES_` code, beside a `uses` value that is not a valid name, or beside a target the check does not read; the count of a stage with a `USES_` code (One `USES_` code) |
 
    A step holds more than one rule group when it adds a rule that belongs to a group other than its own; a later step's
    test of an earlier rule does not count. A reason's `repeats()` value belongs to the step that adds the reason, and the
@@ -1760,7 +1763,9 @@ skip or test its own behavior is split (size rule 6).
    The step's own pull request measures its real size before its review, and a measured size that breaks rule 4, or a
    measured step that holds more than one rule group (rule 3), splits the step then, by rule 6. A size finding that
    would not move the step across a limit of rule 4 (400 lines of code, 1000 in all) is closed with a note that cites
-   this rule. One that would is a should-fix, and the step is split by rule 6.
+   this rule. One that would is a should-fix, and the step is split by rule 6. The measured size of a step lives in
+   its own pull request body, from `git diff --numstat <base>...<branch>` against its base, not in the plan; when it
+   breaks a limit, the step is split and the plan's rows are updated.
 
 **Resolver callers.** This section is the one place that says who passes a resolver to `check_text`; the steps name
 it and do not restate it. From 7a2 the resolver is an `Option` argument of `check_text`, and a caller that passes none
@@ -1790,8 +1795,8 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
 - Until 7k the shipped-store probes pass none. From 7k they pass the resolver of 7a2 from the shipped place, which
   finds nothing to read, because no shipped text holds a `uses` stage in slice 7.
 - Each caller that passes one resolves from the place of the text it checks, in the engine and the stub: the shipped place for the
-  Library get route and the shipped-store probes, the destination for Library copy and `createWorkflow`, and the
-  root's place (the place rule of `checkWorkflow`) for the rest. `startRun` and `resumeRun` go through the stub's
+  Library get route, a Library run of `startRun` and the shipped-store probes, the destination for Library copy and
+  `createWorkflow` (the stub's Library copy checks the copy again at its destination, from 7g4), and the root's place (the place rule of `checkWorkflow`) for the rest. `startRun` and `resumeRun` go through the stub's
   `check`, so 7g4 wires them; their refusals are in Run guards.
 - A test passes one when it tests the reach. Until 7k, the corpus loaders of both the engine and the stub pass none
   for a one-file case and one over the case's place folders for a folder case, so a one-file case keeps the answer it
@@ -2043,9 +2048,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** the ambiguity check, the trust hash, the trust summary and the trust question treat a `uses` stage as the
   spec's [Keys a `uses` stage takes](workflows-spec.md#reuse-keys) bullet says, in `workflow-engine/core/src/trust.rs`,
   `cli/konductor-rs/src/cli/flow.rs` and `cli/konductor-rs/src/cli/flow/trust_ask.rs`; 7d2 adds the summary and
-  question lines of the used workflows, not the line of a `uses` stage. It is split from 7a by size rule 7: 7a and its
-  trust checks together measure over 1000 changed lines, more than size rule 4 allows; the rule-group table's
-  figures are estimates, and size rule 7 decides by the measure.
+  question lines of the used workflows, not the line of a `uses` stage. Split from 7a by size rule 7: the measured size
+  of 7a with its trust checks is over 1000 (see the PR body of 7a).
 - **Needs:** 7a.
 - **Tests:** unit: the ambiguity check and the trust summary of a file with a `uses` stage, which flag and list no
   agent for it, also through `flow trust`; the trust question of a `uses` stage, which names its `uses` value in place

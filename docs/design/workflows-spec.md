@@ -1356,8 +1356,7 @@ stages:
 - **Stage kind.** `uses` is a stage-kind key beside `agent`, `human_review` and `human_input`, and a stage has exactly
   one (`STAGE_KIND_AMBIGUOUS`). A value that is not a string is `WRONG_TYPE`. A string that is neither a name nor
   `library/` and a name is `INVALID_NAME`.
-- **Keys a `uses` stage takes.** `name`, `uses`, `with`, `outcome`, `outputs`, `done_when` and the loop keys. The `outcome` is shown with the stage in
-  the canvas and is not passed to the child. The stage
+- **Keys a `uses` stage takes.** `name`, `uses`, `with`, `outcome`, `outputs`, `done_when` and the loop keys. The `outcome` is not passed to the child. The stage
   starts no session of its own, so `prompt`, `prompt_file`, `typed_input` and any other stage key that this build reads
   are `INVALID_VALUE` at the key's value, except a second stage-kind key, which is only `STAGE_KIND_AMBIGUOUS`. `with`
   on a stage that has no `uses` is `INVALID_VALUE` at its value. `outputs` and `done_when` follow the rules of an agent
@@ -1413,10 +1412,9 @@ stages:
   code of its first error by position and the line, and no value from it. Each distinct used workflow is read and its own diagnostics checked once; cycles and depth are found for each
   chain that reaches it.
 - **One `USES_` code for a stage.** A stage reports `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else
-  `USES_TARGET_INVALID`. A stage with a `USES_` code, or whose `uses` value is not a valid name (`WRONG_TYPE` or
-  `INVALID_NAME`), or whose target the check does not read because it has no way to read other files,
-  counts 1 for each pass in the worst case (`max_iterations`
-  in a body). The `with` key
+  `USES_TARGET_INVALID`. A stage with a `USES_` code counts 1 for each pass in the worst case (`max_iterations` in a
+  body). So does a stage whose `uses` value is not a valid name (`WRONG_TYPE` or `INVALID_NAME`), or whose target the
+  check does not read because it has no way to read other files. The `with` key
   rule (a param of the used workflow, not `goal`), the param rule above and the `human_input` and `human_review` reach
   rules are not checked for it. The shape, key-pattern, value and reference rules of `with` are checked.
 - **Cycles and depth.** A workflow is told apart by its place and name. A level is one `uses` step to a target that
