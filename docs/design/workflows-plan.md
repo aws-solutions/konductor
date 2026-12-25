@@ -1705,12 +1705,12 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal | 45 / 245 / 325 / 24        |
 | 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 34 / 150 / 240 / 25        |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 35 / 160 / 180 / 69        |
-| 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 7 / 90 / 260 / 0           |
-| 7a4  | engine         | Reuse keys, reach: cycles and depth                                                           | 3 / 80 / 180 / 0           |
-| 7a5  | engine         | Reuse keys, the used workflow: the `with` keys and the child params                              | 3 / 60 / 130 / 0           |
+| 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 120 / 90 / 2000 / 0        |
+| 7a4  | engine         | Reuse keys, reach: cycles and depth                                                           | 23 / 80 / 460 / 0          |
+| 7a5  | engine         | Reuse keys, the used workflow: the `with` keys and the child params                              | 35 / 60 / 610 / 0          |
 | 7a6  | server         | Reuse keys, one file: the real server's refusals of a `uses` file                                | 4 / 70 / 90 / 0            |
-| 7a7  | engine         | Reuse keys, the used workflow: the worst case                                                    | 3 / 60 / 110 / 0           |
-| 7a8  | engine         | Reuse keys, the used workflow: the reach of gates                                                | 3 / 60 / 120 / 0           |
+| 7a7  | engine         | Reuse keys, the used workflow: the worst case                                                    | 19 / 60 / 350 / 0          |
+| 7a8  | engine         | Reuse keys, the used workflow: the reach of gates                                                | 27 / 60 / 480 / 0          |
 | 7b   | stub, contract | The stub build and the rows of the first contract version                                                    | 6 / 120 / 80 / 0           |
 | 7b2  | stub           | The rules of 7a to 7a4, in the stub                                                                          | 5 / 180 / 160 / 0          |
 | 7b3  | stub           | The rules of 7a5, 7a7 and 7a8, in the stub                                                       | 3 / 120 / 120 / 0          |
@@ -1735,7 +1735,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | 7g4  | stub           | Reuse canvas: the contract list, workflow documents, served by the stub                       | 4 / 110 / 100 / 0          |
 | 7g5  | stub           | Reuse canvas: the contract list, child runs read, served by the stub                          | 3 / 90 / 90 / 0            |
 | 7g6  | stub           | Reuse canvas: the contract list, runs and actions by a child run's id, served by the stub     | 3 / 100 / 140 / 0          |
-| 7g7  | engine         | Reuse canvas: the `used` map, built and in the check answer                                   | 4 / 130 / 200 / 0          |
+| 7g7  | engine         | Reuse canvas: the `used` map, built and in the check answer                                   | 24 / 130 / 360 / 0         |
 | 7h   | server         | Reuse canvas: the contract list, the workflow routes, served by the real server                  | 5 / 120 / 200 / 0          |
 | 7h2  | server         | Reuse canvas: the contract list, the read side of child runs, served by the real server          | 3 / 80 / 120 / 0           |
 | 7h3  | server         | Reuse canvas: the contract list, `startRun` and `resumeRun`, real server                      | 2 / 60 / 160 / 0           |
