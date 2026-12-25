@@ -1746,11 +1746,13 @@ in 7f; the workflow routes (in `workflow-engine/adapters/src/canvas/`: `api.rs` 
 reach. Until 7k, the corpus loaders of both the engine and the stub pass none for a one-file case and one over the case's place
 folders for a folder case, so a one-file case keeps the answer it was written with, with no `used` map. In 7k `check_text` takes a resolver
 from every Rust caller: a test that does not test the reach, and the engine's corpus loader for a one-file case, pass
-the empty resolver, which marks every target as not read rather than missing. 7k adds it to the core crate behind
-`cfg(any(test, feature = "test-support"))`, a feature that only dev-dependencies turn on: the core crate's dev-dependency
-on itself, which `workflow-engine/core/tests/purity.rs` allows as the only entry of its own name in
-`[dev-dependencies]`, and those of the adapters and the CLI, so tests that pass it get a check that does not read the target, and no other caller can check a `uses` file
-without a resolver that reads its target in a build that builds no tests. The stub's loader passes none for a one-file case. A check that passes no resolver, or
+the empty resolver, which marks every target as not read rather than missing. The empty resolver is a few lines that
+implement the resolver port and read nothing. Each crate that needs it defines its own in a test helper module (the
+tests of the core crate, of the adapters, of the CLI, and the engine corpus loader's test), so no code outside tests
+can reach it, with no Cargo change. The resolver port of 7a2 is a public trait of the core crate, as `WorkflowSource`
+is, so a crate outside the core can implement it, as `workflow-engine/adapters/tests/corpus.rs` implements
+`WorkflowSource` for its `NoFiles`. So no caller outside tests can check a `uses` file without a resolver that reads its
+target. The stub's loader passes none for a one-file case. A check that passes no resolver, or
 the empty resolver, builds no `used` map.
 
 **Stub corpus.** This table is the one place that says which `corpus-uses` cases the stub corpus test runs at each stub
@@ -1773,7 +1775,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7a11 | engine         | Reuse keys, one file: the corpus cases of 7a1                                                                                    | 48 / 0 / 950 / 0           |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 35 / 178 / 180 / 51        |
 | 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 37 / 90 / 820 / 0          |
-| 7a4  | engine         | Reuse keys, reach: cycles and depth                                                           | 23 / 80 / 460 / 0          |
+| 7a4  | engine         | Reuse keys, reach: cycles and depth                                                           | 31 / 80 / 600 / 0          |
 | 7a5  | engine         | Reuse keys, the used workflow: the `with` keys and the child params                              | 35 / 60 / 610 / 0          |
 | 7a6  | server         | Reuse keys, one file: the real server's refusals of a `uses` file                                | 4 / 70 / 90 / 0            |
 | 7a7  | engine         | Reuse keys, the used workflow: the worst case                                                    | 19 / 60 / 350 / 0          |
@@ -1814,7 +1816,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7i4  | canvas         | Reuse canvas: the loop choices and the graph                                                  | 4 / 140 / 200 / 0          |
 | 7j   | canvas         | Reuse canvas: the Execution tab, the link                                                     | 7 / 150 / 220 / 0          |
 | 7j2  | canvas         | Reuse canvas: the Execution tab, the end sentences                                            | 3 / 60 / 180 / 0           |
-| 7k   | every layer    | The release: the build slice, the feature and the filters removed                                            | 80 / 200 / 160 / 50        |
+| 7k   | every layer    | The release: the build slice, the feature and the filters removed                                            | 80 / 195 / 190 / 45        |
 | 7k2  | docs           | The release: the user guide, the canvas guide and the READMEs                                                | 20 / 150 docs / 0 / 0      |
 
 - **Why:** a review or a plan that many workflows need should be written once, with its own loops, gates and checks.
@@ -1978,13 +1980,14 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** the codes `USES_CYCLE` and `USES_TOO_DEEP`, and one `USES_` code for a stage, in the order of the spec.
   A cycle back to the root of a folder case is `USES_CYCLE` in the engine loader. `workflow-engine/core/tests/codes.rs`
   lists `USES_CYCLE` and `USES_TOO_DEEP` after the codes of 7a3, in spec order, each raised through a resolver-backed
-  check, and the corpus gains a case for each rule.
+  check. 7a4 adds a folder case, in the form of 7a3, for each of: a self use, a two-file cycle, a cycle back to
+  `root.yml`, a cycle below the used workflow, `USES_TOO_DEEP` at depth 5, depth 4 clean, and a missing fifth workflow.
 - **Needs:** 7a3.
 - **Tests:** unit, each with its position:
   - one workflow reached at two depths (A to X, and A to B to C to X to Y), whose depth is found for each chain;
   - `USES_CYCLE` for a self use, a two-file cycle, a three-file cycle and a chain that enters a cycle without being on it
     (A to B to C to B), and one whose cycle starts below the used workflow (A to B to C to D to C, `USES_CYCLE` at A's
-    stage and no `USES_TOO_DEEP`, with a `corpus-uses` case), reported at the stage in the checked file that enters it, with no other `USES_` code beside it,
+    stage and no `USES_TOO_DEEP`), reported at the stage in the checked file that enters it, with no other `USES_` code beside it,
     and a cycle in a stage that also has a broken `with` value; the same name in two places is no cycle;
     `USES_TOO_DEEP` at A's stage for A to B to C to D to E and clean for A to B to C to D; one code for a stage that has
     two causes, in the order of the spec; a missing target as the fifth workflow of the chain (A to B to C to D to a missing E), which is no level
@@ -2089,7 +2092,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   loader of the stub corpus test, their validator test cases, and the corpus test's reader and skip lines.
 - **Needs:** 7b2.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders for the rules of 7a2, 7a3
-  and 7a4, with a folder case whose cycle goes back to `root.yml`, which is `USES_CYCLE` in the stub loader too, and the
+  and 7a4, with the 7a4 folder case whose cycle goes back to `root.yml`, which is `USES_CYCLE` in the stub loader too, and the
   stub corpus test with the cases that the Stub corpus table runs at 7b4.
 - **Demo:** the stub loader gives the engine's answer on each folder case of 7a3 and 7a4.
 
@@ -2580,8 +2583,7 @@ The rule-group table gives the rule group of each step, in the subsections of
     at that point (3b, and 6 when slice 6 has not shipped). `workflow-engine/core/tests/keys.rs` and
     `workflow-canvas/stub-api/core/keys.test.ts` assert slice 7 and that skip list with no feature or setting, and drop
     the variants that 7a and 7b added.
-  - **Resolver.** The resolver becomes a required argument, and the empty resolver and its feature come in, as the
-    Resolver callers paragraph says.
+  - **Resolver.** The resolver becomes a required argument, as the Resolver callers paragraph says.
   - **Preview removed.** The `preview-slice-7` feature, the stub setting, the CI steps that use them and the
     `stage_fields` filters of `servedFields` and `contract_stage_fields` go, and so do the feature and setting gates of
     the `corpus-uses` readers. The `BUILD_SLICE` paragraph of
