@@ -49,7 +49,7 @@ right specialist, checks what comes back, and sends it back for fixes when it fa
 - 🧠 **Expertise built in.** 79 skills and 19 step-by-step procedures (SOPs) cover threat models,
   IAM policies, DynamoDB design, code review, E2E testing and more.
 - 🧩 **Workflows (Preview).** A recipe is a YAML file of stages. `konductor flow run` runs each
-  stage in a fresh agent session, and a browser canvas draws and runs it. See [Workflows](#workflows-preview).
+  agent stage in a fresh agent session and asks a person at a gate, and a browser canvas draws and runs it. See [Workflows](#workflows-preview).
 - 🪶 **No infrastructure.** Agents are configuration (prompts, skills, SOPs) that your Kiro or
   Claude Code runtime runs directly. No servers, no extra accounts.
 

@@ -114,7 +114,7 @@ The top bar has three places:
 | ------- | ---------------------------------------------------------------------------------------------------------------- |
 | Recipe  | A workflow file. The page says recipe. The CLI and the API say workflow.                                         |
 | Intent  | What the whole run is for: an `outcome` line and optional `accept` checks.                                       |
-| Stage   | One step. It names one agent and gets one fresh session.                                                         |
+| Stage   | One step. An agent stage names one agent and gets one fresh session. A gate stage asks a person.                 |
 | Harness | The program that runs a stage's session: `kiro-cli`, `claude`, `kiro-cli-acp`, `claude-acp`, or `fake` in tests. |
 | Trust   | Your yes to run these exact bytes. A save that changes the file ends it.                                         |
 

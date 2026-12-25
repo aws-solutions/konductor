@@ -348,7 +348,7 @@ WORKFLOW_EDITS = [
     ("home: recipes line",
      "<div>Editable — routing rules and quality gates are files you can read and change.</div>",
      "<div>Recipes the CLI runs (Preview). A recipe is a YAML file of stages. " + _HOME_MONO.format("konductor flow run")
-     + " runs each stage in a fresh agent session, in order, and the canvas shows it in a browser.</div>\n"
+     + " runs each agent stage in a fresh agent session and asks you at a gate, in order, and the canvas shows it in a browser.</div>\n"
      "                <div>Editable — routing rules and quality gates are files you can read and change.</div>"),
     # ---- concepts --------------------------------------------------------------
     ("concepts: CLI command list",
@@ -357,7 +357,7 @@ WORKFLOW_EDITS = [
     ("concepts: CLI does not run SOPs",
      "It does <strong style=\"color:var(--tx);font-weight:600\">not</strong> run SDLC workflows. Running a workflow means talking to an agent, not typing a " + _m("konductor") + " subcommand.",
      "It does not run SOPs. Running an SOP means talking to an agent, not typing a " + _m("konductor")
-     + " subcommand. " + _m("konductor flow run") + " runs recipes (Preview): a YAML file of stages, one fresh agent session per stage. See <a href=\"#/workflows\">Workflows</a>."),
+     + " subcommand. " + _m("konductor flow run") + " runs recipes (Preview): a YAML file of stages, one fresh agent session per agent stage. See <a href=\"#/workflows\">Workflows</a>."),
     # ---- prerequisites ---------------------------------------------------------
     ("prerequisites: Rust row",
      _PREREQ_ROW.format(border=";border-bottom:1px solid var(--bd)", k="A Rust toolchain",

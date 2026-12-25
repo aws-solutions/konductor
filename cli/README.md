@@ -1176,7 +1176,7 @@ directory or anything bigger is treated as not there, and a link is never follow
   whatever order the other keys have in the file. `--json` prints the same
   document and makes a failure JSON as well.
 
-- `flow run` runs the stages in order, each in a fresh session on the harness that `--harness` names. Each session is
+- `flow run` runs the stages in order, each agent stage in a fresh session on the harness that `--harness` names. Each session is
   given the stage prompt, and the stage passes when the session exits 0 and its final message ends with a valid
   `KONDUCTOR_RESULT {"status": "success", "outputs": [...]}` line. Otherwise the stage is `blocked` with a reason
   (`RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`, `SESSION_FAILED` or `TIMEOUT`), the run is
