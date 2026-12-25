@@ -1726,7 +1726,8 @@ touches more than one layer; its guides are 7k2, in the same release. A step tha
 7. **Estimates and findings.** Each estimate in the table is a guess written before the code exists. The step's own
    pull request measures its real size before its review, and a measured size that breaks rule 3 or 4 splits the step
    then, by rules 5 and 6. So a finding that an estimate may be off is answered by this rule, unless the estimate is
-   wrong on its face, for example when it leaves out a file that the step's text names.
+   wrong on its face, for example when it leaves out a file that the step's text names. Rule 5 is applied to the
+   estimates, so a corpus step that the table lists stays a step of its own whatever the measured sizes.
 
 **Resolver callers.** This paragraph is the one place that says who passes a resolver to `check_text`; the steps name
 it and do not restate it. From 7a2 the resolver is an argument of `check_text`, and a caller that passes none gets the
@@ -1737,9 +1738,10 @@ in 7f; the workflow routes (in `workflow-engine/adapters/src/canvas/`: `api.rs` 
 `new_file.rs` and `library.rs`) and the root of `flow view` (`cli/konductor-rs/src/cli/flow/view.rs`) in 7h;
 `startRun` and `resumeRun` (`workflow-engine/adapters/src/canvas/api.rs`) in 7h3. A test passes one when it tests the
 reach. The corpus loaders of both the engine and the stub pass none for a one-file case and one over the case's place
-folders for a folder case, so a one-file case keeps the answer that 7a9 writes, with no `used` map. In 7k the argument
-becomes required for every caller outside tests and the corpus loaders, so no such caller can check a `uses` file
-without it.
+folders for a folder case, so a one-file case keeps the answer it was written with, with no `used` map. In 7k `check_text` takes a resolver
+from every caller: a test that does not test the reach, and a corpus loader for a one-file case, pass the empty
+resolver, which reads no target, so their check stays the check of 7a1, and no other caller can check a `uses` file
+without a resolver that reads its target.
 
 The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reuse-slice-7):
 
