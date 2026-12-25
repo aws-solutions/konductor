@@ -1686,60 +1686,63 @@ the stub constants, the served entries (a check answer of the stub among them), 
 each other, with the contract version that holds them, and the CI lines that build with the step's
 feature.
 The release step, 7k, raises the build slice in the engine and the stub together (D13) and is the one step that
-touches more than one layer; its guides are 7k2, in the same release. A step that breaks the rule is split. The table below gives each step's estimated size, as files touched and changed lines of code
-and of tests. A step over about 400 changed lines, or one that holds more than one rule group, is split. A size
+touches more than one layer; its guides are 7k2, in the same release. A step that breaks the rule is split. The table below gives each step's estimated size: files touched, changed lines
+of code (every line outside a test, CI, Cargo and CHANGELOG lines among them), changed lines of tests, and mechanical
+lines, which are one-line additions that a change forces elsewhere, such as a field set to its default in each struct
+literal that builds it. A mechanical line is counted in that column only. A step over about 400 changed lines of code,
+or one that holds more than one rule group, is split; test and mechanical lines do not count toward that line. A size
 finding on a step under that line is answered by its estimate.
 
 The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reuse-slice-7):
 
-| Step | Layer          | Rule group                                                                                    | Size: files / code / tests |
+| Step | Layer          | Rule group                                                                                    | Size: files / code / tests / mechanical |
 | ---- | -------------- | --------------------------------------------------------------------------------------------- | -------------------------- |
-| 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal | 17 / 160 / 220             |
-| 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 10 / 150 / 240             |
-| 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 6 / 160 / 180              |
-| 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 7 / 90 / 260               |
-| 7a4  | engine         | Reuse keys, reach: cycles and depth                                                           | 3 / 80 / 180               |
-| 7a5  | engine         | Reuse keys, the used workflow: the `with` keys and the child params                              | 3 / 60 / 130               |
-| 7a6  | server         | Reuse keys, one file: the real server's refusals of a `uses` file                                | 4 / 70 / 90                |
-| 7a7  | engine         | Reuse keys, the used workflow: the worst case                                                    | 3 / 60 / 110               |
-| 7a8  | engine         | Reuse keys, the used workflow: the reach of gates                                                | 3 / 60 / 120               |
-| 7b   | stub, contract | The stub build and the rows of the first contract version                                                    | 6 / 120 / 80               |
-| 7b2  | stub           | The rules of 7a to 7a4, in the stub                                                                          | 5 / 180 / 160              |
-| 7b3  | stub           | The rules of 7a5, 7a7 and 7a8, in the stub                                                       | 3 / 120 / 120              |
-| 7c   | engine         | State of a child run: the state of a run and of a `uses` stage, `child_run` on events         | 6 / 120 / 120              |
-| 7c2  | engine         | State of a child run: the lock, the folders kept                                              | 4 / 80 / 100               |
-| 7d   | engine         | Resume, verify and trust: the trust hash                                                      | 4 / 110 / 200              |
-| 7d2  | engine         | Resume, verify and trust: the summary and confirmation                                        | 4 / 130 / 260              |
-| 7d3  | engine         | What a used workflow does: refusals at the start                                              | 3 / 80 / 120               |
-| 7e   | engine         | What a used workflow does: starting a child run                                               | 5 / 180 / 200              |
-| 7e2  | engine         | What a used workflow does: params, bytes and outcome                                          | 3 / 80 / 170               |
-| 7e3  | engine         | What a used workflow does: how a child run ends                                               | 3 / 100 / 190              |
-| 7e4  | engine         | What a used workflow does: a child run that cannot be made                                    | 3 / 40 / 90                |
-| 7e5  | engine         | What a used workflow does: repeats                                                            | 3 / 60 / 170               |
-| 7e6  | engine         | What a used workflow does: the time limits                                                    | 3 / 40 / 90                |
-| 7e7  | engine         | What a used workflow does: waiting, and its `stage_state` events                              | 3 / 80 / 120               |
-| 7e8  | engine         | State of a child run: stop, a dead owner                                                      | 3 / 90 / 140               |
-| 7e9  | engine         | What a used workflow does: console, the terminal and the exit 64 of a reached gate            | 4 / 90 / 160               |
-| 7f   | engine         | Resume, verify and trust: resume, verify                                                      | 4 / 100 / 230              |
-| 7g   | contract       | Reuse canvas: the contract list, the stage kind                                               | 9 / 160 / 140              |
-| 7g2  | contract       | Reuse canvas: the contract list, workflow documents                                           | 2 / 90 / 60                |
-| 7g3  | contract       | Reuse canvas: the contract list, runs and actions                                             | 4 / 90 / 80                |
-| 7g4  | stub           | Reuse canvas: the contract list, workflow documents, served by the stub                       | 4 / 110 / 100              |
-| 7g5  | stub           | Reuse canvas: the contract list, child runs read, served by the stub                          | 3 / 90 / 90                |
-| 7g6  | stub           | Reuse canvas: the contract list, runs and actions by a child run's id, served by the stub     | 3 / 100 / 140              |
-| 7g7  | engine         | Reuse canvas: the `used` map, built and in the check answer                                   | 4 / 130 / 200              |
-| 7h   | server         | Reuse canvas: the contract list, the workflow routes, served by the real server                  | 5 / 120 / 200              |
-| 7h2  | server         | Reuse canvas: the contract list, the read side of child runs, served by the real server          | 3 / 80 / 120               |
-| 7h3  | server         | Reuse canvas: the contract list, `startRun` and `resumeRun`, real server                      | 2 / 60 / 160               |
-| 7h4  | server         | Reuse canvas: the contract list, actions by a child run's id, real server                     | 3 / 90 / 170               |
-| 7i   | canvas         | Reuse canvas: the page reads a `uses` view, the `used` map and `scope`                        | 3 / 140 / 160              |
-| 7i2  | canvas         | Reuse canvas: the Workflow stage and its picker                                               | 6 / 180 / 200              |
-| 7i3  | canvas         | Reuse canvas: the `with` rows                                                                 | 3 / 120 / 140              |
-| 7i4  | canvas         | Reuse canvas: the loop choices and the graph                                                  | 4 / 140 / 200              |
-| 7j   | canvas         | Reuse canvas: the Execution tab, the link                                                     | 7 / 150 / 220              |
-| 7j2  | canvas         | Reuse canvas: the Execution tab, the end sentences                                            | 3 / 60 / 180               |
-| 7k   | every layer    | The release: the build slice, the feature and the filters removed                                            | 80 / 200 / 160             |
-| 7k2  | docs           | The release: the user guide, the canvas guide and the READMEs                                                | 20 / 150 docs / 0          |
+| 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal | 45 / 250 / 345 / 24        |
+| 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   | 34 / 150 / 240 / 25        |
+| 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 6 / 160 / 180 / 0          |
+| 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 7 / 90 / 260 / 0           |
+| 7a4  | engine         | Reuse keys, reach: cycles and depth                                                           | 3 / 80 / 180 / 0           |
+| 7a5  | engine         | Reuse keys, the used workflow: the `with` keys and the child params                              | 3 / 60 / 130 / 0           |
+| 7a6  | server         | Reuse keys, one file: the real server's refusals of a `uses` file                                | 4 / 70 / 90 / 0            |
+| 7a7  | engine         | Reuse keys, the used workflow: the worst case                                                    | 3 / 60 / 110 / 0           |
+| 7a8  | engine         | Reuse keys, the used workflow: the reach of gates                                                | 3 / 60 / 120 / 0           |
+| 7b   | stub, contract | The stub build and the rows of the first contract version                                                    | 6 / 120 / 80 / 0           |
+| 7b2  | stub           | The rules of 7a to 7a4, in the stub                                                                          | 5 / 180 / 160 / 0          |
+| 7b3  | stub           | The rules of 7a5, 7a7 and 7a8, in the stub                                                       | 3 / 120 / 120 / 0          |
+| 7c   | engine         | State of a child run: the state of a run and of a `uses` stage, `child_run` on events         | 25 / 120 / 120 / 70        |
+| 7c2  | engine         | State of a child run: the lock, the folders kept                                              | 4 / 80 / 100 / 0           |
+| 7d   | engine         | Resume, verify and trust: the trust hash                                                      | 4 / 110 / 200 / 0          |
+| 7d2  | engine         | Resume, verify and trust: the summary and confirmation                                        | 4 / 130 / 260 / 0          |
+| 7d3  | engine         | What a used workflow does: refusals at the start                                              | 3 / 80 / 120 / 0           |
+| 7e   | engine         | What a used workflow does: starting a child run                                               | 5 / 180 / 200 / 0          |
+| 7e2  | engine         | What a used workflow does: params, bytes and outcome                                          | 3 / 80 / 170 / 0           |
+| 7e3  | engine         | What a used workflow does: how a child run ends                                               | 3 / 100 / 190 / 0          |
+| 7e4  | engine         | What a used workflow does: a child run that cannot be made                                    | 3 / 40 / 90 / 0            |
+| 7e5  | engine         | What a used workflow does: repeats                                                            | 3 / 60 / 170 / 0           |
+| 7e6  | engine         | What a used workflow does: the time limits                                                    | 3 / 40 / 90 / 0            |
+| 7e7  | engine         | What a used workflow does: waiting, and its `stage_state` events                              | 3 / 80 / 120 / 0           |
+| 7e8  | engine         | State of a child run: stop, a dead owner                                                      | 3 / 90 / 140 / 0           |
+| 7e9  | engine         | What a used workflow does: console, the terminal and the exit 64 of a reached gate            | 4 / 90 / 160 / 0           |
+| 7f   | engine         | Resume, verify and trust: resume, verify                                                      | 4 / 100 / 230 / 0          |
+| 7g   | contract       | Reuse canvas: the contract list, the stage kind                                               | 9 / 160 / 140 / 0          |
+| 7g2  | contract       | Reuse canvas: the contract list, workflow documents                                           | 2 / 90 / 60 / 0            |
+| 7g3  | contract       | Reuse canvas: the contract list, runs and actions                                             | 4 / 90 / 80 / 0            |
+| 7g4  | stub           | Reuse canvas: the contract list, workflow documents, served by the stub                       | 4 / 110 / 100 / 0          |
+| 7g5  | stub           | Reuse canvas: the contract list, child runs read, served by the stub                          | 3 / 90 / 90 / 0            |
+| 7g6  | stub           | Reuse canvas: the contract list, runs and actions by a child run's id, served by the stub     | 3 / 100 / 140 / 0          |
+| 7g7  | engine         | Reuse canvas: the `used` map, built and in the check answer                                   | 4 / 130 / 200 / 0          |
+| 7h   | server         | Reuse canvas: the contract list, the workflow routes, served by the real server                  | 5 / 120 / 200 / 0          |
+| 7h2  | server         | Reuse canvas: the contract list, the read side of child runs, served by the real server          | 3 / 80 / 120 / 0           |
+| 7h3  | server         | Reuse canvas: the contract list, `startRun` and `resumeRun`, real server                      | 2 / 60 / 160 / 0           |
+| 7h4  | server         | Reuse canvas: the contract list, actions by a child run's id, real server                     | 3 / 90 / 170 / 0           |
+| 7i   | canvas         | Reuse canvas: the page reads a `uses` view, the `used` map and `scope`                        | 3 / 140 / 160 / 0          |
+| 7i2  | canvas         | Reuse canvas: the Workflow stage and its picker                                               | 6 / 180 / 200 / 0          |
+| 7i3  | canvas         | Reuse canvas: the `with` rows                                                                 | 3 / 120 / 140 / 0          |
+| 7i4  | canvas         | Reuse canvas: the loop choices and the graph                                                  | 4 / 140 / 200 / 0          |
+| 7j   | canvas         | Reuse canvas: the Execution tab, the link                                                     | 7 / 150 / 220 / 0          |
+| 7j2  | canvas         | Reuse canvas: the Execution tab, the end sentences                                            | 3 / 60 / 180 / 0           |
+| 7k   | every layer    | The release: the build slice, the feature and the filters removed                                            | 80 / 200 / 160 / 0         |
+| 7k2  | docs           | The release: the user guide, the canvas guide and the READMEs                                                | 20 / 150 docs / 0 / 0      |
 
 - **Why:** a review or a plan that many workflows need should be written once, with its own loops, gates and checks.
 - **YAML keys:** `stages[].uses` and `stages[].with`, and the loop keys, `outputs` and `done_when` on a `uses` stage.
