@@ -272,7 +272,7 @@ flowchart LR
 | 7a7  | 7a5                                  | The worst case counts the used workflows whose params 7a5 reads.                                                                                               |
 | 7a8  | 7a7                                  | The reach of gates reads the same used workflows as the worst case.                                                                                            |
 | 7b   | 7a8                                  | The contract rows describe what the engine checks, through 7a8.                                                                                                |
-| 7b2  | 7b, 7a10                             | The stub checks one file and its reach, under the stub build and the codes that 7b adds, against the corpus cases of 7a to 7a4, in 7a9, 7a3, 7a10 and 7a4.                                    |
+| 7b2  | 7b, 7a10                             | The stub checks one file and its reach, under the stub build and the codes that 7b adds, against the corpus cases that 7a9, 7a3, 7a10 and 7a4 hold. |
 | 7b3  | 7b2                                  | The stub reads the params and the worst case of the used workflow that 7b2 finds.                                                                              |
 | 7c   | 7a                                   | The state fields read the stage kind that 7a adds.                                                                                                             |
 | 7c2  | 7c                                   | The lock and the folders read the `parent` that 7c adds.                                                                                                       |
@@ -1703,9 +1703,10 @@ default in each struct literal that builds it or an argument passed at each call
 counted in that column only, and once, as the line it adds or changes. A step over 400 changed lines of code, or one
 that holds more than one rule group, is split; test and mechanical lines do not count toward that limit. A step whose
 changed lines of code, tests and mechanical lines come to over 1000 together keeps the corpus cases of its own rules and
-moves the corpus cases of each earlier step's rules into a step of their own, which adds no behavior and needs the step
-that makes those cases checkable, as 7a9 and 7a10 do. A size finding on a step under both limits is answered by its
-measured size once its pull request is open, and by its estimate before.
+moves the corpus cases of earlier steps' rules into steps of their own, one for each rule group, which add no behavior
+and need the step that makes those cases checkable, as 7a9 and 7a10 do; any other step over 1000 lines is split by rule
+group. A size finding on a step under the 400 and 1000 limits that holds one rule group is answered by its measured size
+once its pull request is open, and by its estimate before.
 
 The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reuse-slice-7):
 
@@ -1810,7 +1811,9 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   - `flow show` of a file with a `uses` stage prints `uses` and no expansion;
   - the view of a `uses` stage, with `kind` `uses` and `uses` and no `agent`;
   - the exit 64 of `flow run` of a `uses` file, with that message, and a runner below `flow run` that blocks the
-    `uses` stage with `SESSION_FAILED` and that message.
+    `uses` stage with `SESSION_FAILED` and that message;
+  - `flow check` of a `uses` file, clean with no agent asked for, and the trust question of a `uses` stage, which shows
+    its target and no prompt.
 - **Demo:** in a build with `preview-slice-7`, `flow check` says ok on a file with a `uses` stage whose target it does
   not read, and `flow run` of it prints the refusal.
 
@@ -1892,7 +1895,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   value in a shipped workflow is `USES_TARGET_MISSING`. 7a3 adds the folder case to the corpus of 7a9: a case that needs several
   files is a folder `<case>/` with the checked file `root.yml`, checked as a project file, the subfolders `project/`, `user/` and `library/` for
   the files of each place, and its result `<case>/root.json` inside the folder. `workflow-engine/adapters/tests/corpus.rs` reads
-  a folder case through a resolver over its place folders. 7a3 adds a case for each rule of 7a3 except a skipped file (a link, a file over its size limit, a file
+  a folder case through a resolver over its place folders, and its every-code test reads each `<case>/root.json`. 7a3 adds a case for each rule of 7a3 except a skipped file (a link, a file over its size limit, a file
   that is not UTF-8, not a regular file or unreadable), whose cases are engine unit tests only because the stub's store holds no files to skip.
   The resolver of a folder case finds `root.yml` as the project workflow `root`. 7a3 also adds the spec's example pair as the
   project fixture `cli/konductor-rs/tests/fixtures/reuse/.konductor/workflows/`, with `ship-feature.yml` and
@@ -1913,7 +1916,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `USES_TARGET_INVALID`.
 - **Needs:** 7a3.
 - **Tests:** the corpus suite, with a folder case for each rule of 7a2, each clean when the file it must find is found,
-  or with `USES_TARGET_MISSING` when none is.
+  with `USES_TARGET_INVALID` when it finds the file that must not be found, or with `USES_TARGET_MISSING` when none is.
 - **Demo:** the corpus suite passes with the folder case that finds a user file in front of a shipped one that does not
   check clean.
 
