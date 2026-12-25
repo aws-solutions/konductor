@@ -1783,7 +1783,7 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
 - Until 7k the shipped-store probes pass none. From 7k they pass the resolver of 7a2 from the shipped place, which
   finds nothing to read, because no shipped text holds a `uses` stage in slice 7.
 - The stub's two callers pass the stub resolver with the place rule of `checkWorkflow`. `startRun` and `resumeRun` go
-  through `check`, so 7g6 only lifts the guard on `startRun`.
+  through `check`, so 7g4 wires them, and 7g6 lifts the guard of 7b2 on both.
 - A test passes one when it tests the reach. Until 7k, the corpus loaders of both the engine and the stub pass none
   for a one-file case and one over the case's place folders for a folder case, so a one-file case keeps the answer it
   was written with.
@@ -1867,7 +1867,7 @@ checked at that Outcome from its `Holds` step.
 | Cycles and depth                          | A to B to C to D to E                                                                                                                                                                                                                                                                                    | Reuse keys, reach             | 7a13 | folder    | 7a13  | 4       | `USES_TOO_DEEP` at the `uses` value of A's stage                                                                                          |                                                                                                                                     |
 | Cycles and depth                          | A to B to C to D                                                                                                                                                                                                                                                                                         | Reuse keys, reach             | 7a13 | folder    | 7a13  | 3       | clean, pins `USES_TOO_DEEP`                                                                                                               |                                                                                                                                     |
 | Cycles and depth                          | A to B to C to D to a missing E                                                                                                                                                                                                                                                                          | Reuse keys, reach             | 7a13 | folder    | 7a13  | 3       | `USES_TARGET_INVALID` only at the `uses` value of A's stage                                                                               |                                                                                                                                     |
-| Cycles and depth                          | one workflow reached at two depths (A to X, and A to B to C to X to Y), whose depth is found for each chain                                                                                                                                                                                              | Reuse keys, reach             | 7a13 | unit only |       |         |                                                                                                                                           | no check answer shows the depth found                                                                                               |
+| Cycles and depth                          | one workflow reached at two depths (A to X, and A to B to C to X to Y), whose depth is found for each chain                                                                                                                                                                                              | Reuse keys, reach             | 7a13 | folder    | 7a13  | 4       | `USES_TOO_DEEP` only at the `uses` value of A's stage that uses B                                                                         |                                                                                                                                     |
 | One `USES_` code for a stage              | a stage whose used workflow is too deep and has an error                                                                                                                                                                                                                                                 | Reuse keys, reach             | 7a13 | folder    | 7a13  | 4       | `USES_TOO_DEEP` only at the `uses` value                                                                                                  |                                                                                                                                     |
 | One `USES_` code for a stage              | a cycle in a stage that also has a broken `with` value                                                                                                                                                                                                                                                   | Reuse keys, reach             | 7a4  | unit only |       |         | `INVALID_VALUE` at the value, beside `USES_CYCLE`                                                                                         | a folder case of 7a3, 7a4 and 7a13 has no `with` entry                                                                              |
 | One `USES_` code for a stage              | a cycle in a stage that also has a `with` key that breaks the param name pattern                                                                                                                                                                                                                         | Reuse keys, reach             | 7a4  | unit only |       |         | `INVALID_NAME` at the key, beside `USES_CYCLE`                                                                                            | a folder case of 7a3, 7a4 and 7a13 has no `with` entry                                                                              |
@@ -1906,7 +1906,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds                                 | 35 / 200 / 200 / 70        |
 | 7a3  | engine         | Reuse keys, reach: a missing or broken target                                                 | 21 / 100 / 400 / 0         |
 | 7a4  | engine         | Reuse keys, reach: cycles                                                                     | 25 / 50 / 450 / 0          |
-| 7a13 | engine         | Reuse keys, reach: depth                                                                      | 31 / 50 / 550 / 0          |
+| 7a13 | engine         | Reuse keys, reach: depth                                                                      | 37 / 50 / 650 / 0          |
 | 7a5  | engine         | Reuse keys, the used workflow: the `with` keys and the child params                              | 30 / 50 / 600 / 0          |
 | 7a6  | server         | Reuse keys, one file: the real server's refusals of a `uses` file                                | 4 / 50 / 100 / 0           |
 | 7a7  | engine         | Reuse keys, the used workflow: the worst case                                                    | 14 / 50 / 250 / 0          |
@@ -2156,13 +2156,14 @@ The rule-group table gives the rule group of each step, in the subsections of
   changed as in 7a (the kind table row drops `uses`, and the `STAGE_KIND_AMBIGUOUS` case moves to `run`). The corpus
   test runs and skips the cases of `corpus-uses` at `STUB_BUILD` 7 as the Stub corpus table says. It checks a
   case as the Resolver callers section says. As a guard until 7g6, the stub's
-  `startRun` answers 422 `not_available` for a `uses` file at `STUB_BUILD` 7, as the real server does until 7h3.
+  `startRun` and `resumeRun` answer 422 `not_available` for a `uses` file at `STUB_BUILD` 7, as the real server does
+  until 7h3.
   Its size is the stub ports of the kind, keys, `with` and loop rules of 7a and 7a1 in `validator.ts` and `model.ts`,
-  the `startRun` guard, their validator test cases, and the corpus test's reader and skip lines.
+  the `startRun` and `resumeRun` guard, their validator test cases, and the corpus test's reader and skip lines.
 - **Needs:** 7b, 7a1.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders for the rules of 7a and
   7a1, the stub corpus test with the cases that the Stub corpus table runs at 7b2, and the 422 `not_available` of the
-  stub's `startRun` on a `uses` file.
+  stub's `startRun` and `resumeRun` on a `uses` file.
 - **Demo:** the stub loader gives the engine's answer on each one-file case of 7a and 7a1.
 
 ### 7b4: The stub resolver and its codes
@@ -2483,7 +2484,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7g6: The stub runs and acts on child runs
 
-- **Adds:** the lift of 7b2's guard on the stub's `startRun`,
+- **Adds:** the lift of 7b2's guard on the stub's `startRun` and `resumeRun`,
   the stub run model: a `uses` stage that starts a child run, a repeat that starts another, a child that
   waits, `stopRun`, `answerStage` and `sendStageInput` that take a child run's id, the 409 `gate_unverified` and
   `answer_open` false of a waiting `uses` stage, and the `cannot_resume` reason `child_run` ahead of `not_halted`.
