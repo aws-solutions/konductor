@@ -283,12 +283,12 @@ flowchart LR
 | 7d   | 7a13                                 | The reach of a file is what 7a2 finds, with the cycles and the depth that 7a4 and 7a13 stop.                                                                    |
 | 7d2  | 7d, 7a12                             | The summary and the confirmation read the reach that 7d hashes, beside the line of a `uses` stage that 7a12 gives.                                              |
 | 7d3  | 7a5, 7d2                             | Ordered after 7d2: both change the start of `run_workflow`. Start refusals read the reach and the child params that 7a5 computes.                              |
-| 7e   | 7a8, 7c2, 7d3                        | The runner needs the child's params, the lock and folders of a tree, refusals made before any session, and the reach of gates of 7a8, so a loop over a `uses` stage that reaches a gate never runs. |
+| 7e   | 7a8, 7c2, 7d3                        | The runner needs the lock and folders of a tree, refusals made before any session, and the reach of gates of 7a8, so a loop over a `uses` stage that reaches a gate never runs.                     |
 | 7e2  | 7e                                   | Params, output baseline and outcome are read by the child run that 7e starts.                                                                                  |
 | 7e3  | 7e2                                  | The end of a child run needs a child run that starts.                                                                                                          |
 | 7e4  | 7e3                                  | The start failures read the stage state that 7e3 settles.                                                                                                      |
 | 7e5  | 7e4                                  | Repeats test a reserve that fails on a second pass, which 7e4 adds.                                                                                            |
-| 7e6  | 7e5                                  | Ordered after 7e5: the time limits hold for each child session, a repeat's included.                                                                           |
+| 7e6  | 7e5                                  | Ordered after 7e5: the time limits hold for each session of a child run.                                                                                       |
 | 7e7  | 7e6                                  | Waiting reads the shared hour of 7e6, which a gate wait does not count in, in a child run that starts and repeats.                                             |
 | 7e8  | 7e7                                  | Stop and the settle act on a tree whose runs can wait.                                                                                                         |
 | 7f   | 7e8                                  | A resume starts a child run, and a stop can end it.                                                                                                            |
@@ -1838,7 +1838,8 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
 **Run guards.** This table is the one place that says which step refuses a route that answers for a `uses` file or
 starts, continues or stops a `uses` run, and which step lifts the refusal, on the real server and in the stub; the
 steps name it and do not restate it. `Stub in full` and `Server in full` are the first steps at which each answers the
-route with every field the contract gives it, and a refusal lifts no earlier than that step; `none` means the route is
+route with every field the contract gives it on each answer it does not refuse, and a refusal lifts no earlier than
+that step; `none` means the route is
 not refused. The contract adds a field first and each side serves it from its own step, and in between the contract
 tests compare only the served fields, through the `servedFields` and `contract_stage_fields` filters that 7g adds for
 `stage_fields` and through examples that gain a field only at the step that serves it on both sides (7h for the `used`
@@ -2346,17 +2347,18 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7e: The runner starts a child run
 
-- **Adds:** the lift of 7a's guard in the runner, the child run's reservation, its kept `workflow.yml` and
-  `params.json` from the loaded bytes, `parent`, `child_run` in the state write and `running` event of the stage, a
+- **Adds:** the lift of 7a's guard in the runner, the child run's reservation, its kept `workflow.yml` from the loaded bytes
+  and its `params.json`, which 7e2 fills with the child's params, `parent`, `child_run` in the state write and `running` event of the stage, a
   child run that passes, and the fake script keys of the form `<stage>/<child stage>`. A child run that halts is
   7e3's, so the tests of 7e use passing children only. The refusal of 7a stays on `flow run`, so the tests call the
   runner below it.
 - **Needs:** 7a8, 7c2, 7d3.
 - **Tests:** functional, on the fake harness: the `running` event of the `uses` stage carries the child's id; a child
   session started with the parent's harness and goal; a child run records the `scope` and `workflow_hash` of the used
-  workflow; a parent and a child that pass; a grandchild that passes; two used workflows with a stage of one name,
+  workflow; a parent and a child that pass, the child declaring no params; a grandchild that passes; two used workflows with a stage of one name,
   which take two script entries; every functional test asserts that the sessions started are at most the worst case.
-- **Demo:** a test runs `ship-feature` on the fake harness and leaves two runs in `.konductor/runs/`.
+- **Demo:** a test runs a parent whose used workflow declares no params on the fake harness and leaves two runs in
+  `.konductor/runs/`.
 
 ### 7e2: Params, output baseline and outcome of a child run
 
@@ -2790,8 +2792,9 @@ The rule-group table gives the rule group of each step, in the subsections of
     `workflow-canvas/README.md`.
   - **Contract.** The next contract patch version, with a paragraph that says it changes descriptions only and that the
     server of this version reads the reuse keys of slice 7, and its `openapi.test.ts` cases for the paragraph and
-    `info.version`. The contract sentence on the slices a version reads names slice 7, with its `openapi.test.ts` case,
-    so the release-binary test asserts the slice 7 build.
+    `info.version`. The contract sentence on the slices a version reads names slice 7, with its `openapi.test.ts` case.
+    7k adds `a_release_build_reads_the_uses_keys` to `cli/konductor-rs/tests/flow_e2e.rs`, where the release binary
+    checks a file with a `uses` stage clean, as slices 4 and 5 added theirs.
   - **CHANGELOG.** A line under `### Added` in `[Unreleased]` of `CHANGELOG.md` that says reuse is supported, and the
     design-docs line and its `### Changed` heading removed if they are still under `[Unreleased]` and no other line is
     under the heading.
@@ -2800,7 +2803,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   conditions and per-item stages of slice 12. A row turns ready only when its text checks clean. No shipped text holds a `uses` stage in slice 7, so the
   Library table never checks one row against another; a shipped text that uses another waits for slice 11b.
 - **Needs:** 7e9, 7i4, 7j2.
-- **Checks:** the one-slice-per-key test passes. A run by hand on each real harness runs a used workflow.
+- **Checks:** the one-slice-per-key test and `a_release_build_reads_the_uses_keys` in `flow_e2e.rs` pass. A run by
+  hand on each real harness runs a used workflow.
 - **Demo:** you can run one workflow from a stage of another.
 
 ### 7k2: The release guides
