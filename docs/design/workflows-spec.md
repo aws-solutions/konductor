@@ -1621,8 +1621,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     conformance corpus uses for its one-file cases and whose answer no route of a server returns. A `null` entry of the
     `used` map means that the stage's `uses` value is not a valid name or that the stage has a `USES_` code. It has one entry for each `uses` stage by its
     name: the first stage of a name only, and no entry for a stage whose `name` is missing or not a string or that
-    has two stage-kind keys. An entry is a `used` view,
-    `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, or `null`, where `name` is the workflow name without `library/`,
+    has two stage-kind keys. An entry is `null` or a `used` view,
+    `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, where `name` is the workflow name without `library/`,
     `scope` is a `UsedScope` of its own, `project`, `user` or `shipped`, as a run's state names the place (not the
     `WorkflowScope` of a document, which has no `shipped`), each param
     other than `goal` is `{ name, required, default }`, in the order of the used workflow's file, with `default` `null` for a param that has none, `asks_input` is true when the used workflow reaches a

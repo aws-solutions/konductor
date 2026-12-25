@@ -382,8 +382,8 @@ later parts are not in the first release. Slice 14 is cut into 14a Kiro, 14b Cla
   key in the wire types with exactly one slice tag, and fails when a key has none, two, or a tag that no slice has.
 - **Tests per step.** Unit tests for the core, functional tests with the fake harness through the real adapters,
   and Playwright tests for any canvas change.
-- **A release is a merge to main** that passes CI. A tagged release is a Konductor version with a git tag (`vX.Y.Z`); a
-  merge of a step to main is not one, and neither is a change of the contract version. The first step that adds a command a user can run (1c) adds a
+- **A release is a merge to main** that passes CI. A tagged release is a Konductor version with a git tag (`vX.Y.Z`). A
+  merge of a step to main is a release but not a tagged one; a change of the contract version is neither. The first step that adds a command a user can run (1c) adds a
   `CHANGELOG.md` entry. Docs and an example file ship in the same change as the feature.
 
 ## How slice 1 ships
@@ -1691,7 +1691,8 @@ build with the feature, and the release-binary test asserts the released slice (
 the `flow` commands), the server (`workflow-engine/adapters/src/canvas/`), the stub and the contract, the canvas page, or the docs. It adds the behavior that its row of the rule-group table
 names, inside its one rule group (size rule 3), with the tests that name it. It is one pull
 request a reviewer can read in one sitting. Lines in other layers are allowed when they only wire, serve, skip or
-test that step's own behavior: each is in a file that its Adds names, and none adds a branch or a rule of that
+test that step's own behavior: each is in a file that its Adds names, or is a mechanical line (size rule 2) or a
+corpus case (size rule 5), and none adds a branch or a rule of that
 layer (a condition that only chooses whether to serve the step's own entry, a build check or a presence check, is
 serving, not a branch), other than a guard that refuses the step's behavior until that layer's own step lands. Examples of such lines, not a list of them: a moved
 test case that the step would break, a guard that keeps another layer refusing the behavior until its own step lands,
@@ -2471,7 +2472,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 - **Adds:** in the contract minor version that 7g opens, with no release tagged between them (if a release is tagged in between, 7g2
   opens the next minor version instead): `scope` on a workflow
-  document, the `used` map beside the view, the place of a text that `checkWorkflow` checks, the Trust passage and
+  document, the `used` map beside the view, as [Reuse canvas](workflows-spec.md#reuse-canvas) defines it, the place of a text that `checkWorkflow` checks, the Trust passage and
   the `trusted` description. The `used` view is
   `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, with `params` leaving out `goal` and
   `scope` a `UsedScope` (`project`, `user` or `shipped`) of its own.
@@ -2480,7 +2481,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   real server; 7h adds those examples, once both servers serve them.
 - **Needs:** 7g.
 - **Tests:** `npm run api:lint`, `openapi.test.ts` cases for the Trust passage, the `trusted` description and the
-  `checkWorkflow` place passage, and schema cases for `scope` and each field of the `used` map, a `UsedScope` of `shipped` among them.
+  `checkWorkflow` place passage, and schema cases for `scope`, each field of the `used` map and a `null` entry, a `UsedScope` of `shipped` among them.
 - **Demo:** the contract validates a workflow document with a `uses` stage, its `used` map and its `scope`.
 
 ### 7g3: The contract for child runs
@@ -2542,7 +2543,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   waiting child answered by its id, typed input sent to a running child stage by its id, a stop by a child run's id and by a passed child's id (409 `not_running`), the 409 `gate_unverified` and `answer_open` false for a
   waiting `uses` stage, and the `child_run` reason of `cannot_resume` for a running child run's id, ahead of
   `not_halted`. The cases for the real server are skipped against it, each skip naming 7h3 for the start, resume,
-  repeat and `child_run` cases and 7h4 for the rest. The refusal cases of 7g5 become its lift cases.
+  repeat and `child_run` cases and 7h4 for the rest, except the child-failure case, which keeps the real-server
+  skip of 7g3, as 7j2 covers `CHILD_FAILED` on the real server. The refusal cases of 7g5 become its lift cases.
 - **Demo:** `curl` on the stub answers a gate of a child run by its id.
 
 ### 7g7: The `used` map in the check answer
