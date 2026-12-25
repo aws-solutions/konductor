@@ -175,3 +175,86 @@ fn the_view_of_a_uses_stage_has_its_kind_and_value_and_no_agent() {
     );
     assert!(stage.get("agent").is_none(), "{}", view.compact());
 }
+
+/// A catalog that records the agent ids it is asked for and finds an ambiguous definition for each.
+struct Asked(std::cell::RefCell<Vec<String>>);
+
+impl workflow_core::ports::AgentCatalog for Asked {
+    fn definitions(&self, agent: &str) -> Vec<workflow_core::ports::AgentDefinition> {
+        use workflow_core::ports::{AgentDefinition, AgentTools, Placement, Runner};
+        self.0.borrow_mut().push(agent.to_string());
+        vec![AgentDefinition {
+            runner: Runner::Claude,
+            placement: Placement::Project,
+            tools: AgentTools::Unknown("two files declare it".into()),
+            also_sets: Vec::new(),
+            file: format!(".claude/agents/{agent}.md"),
+            ambiguous: true,
+        }]
+    }
+}
+
+#[test]
+fn the_ambiguity_check_asks_for_no_agent_of_a_uses_stage() {
+    let workflow = check(&wf("uses: review-code")).workflow.expect("valid");
+    let catalog = Asked(Default::default());
+    let found = workflow_core::trust::ambiguous_agents(&workflow, &catalog);
+    assert_eq!(*catalog.0.borrow(), ["k-developer"]);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].agent, "k-developer");
+}
+
+#[test]
+fn the_trust_summary_lists_no_agent_for_a_uses_stage() {
+    use workflow_core::trust::{render_summary, SummaryInput};
+    let checked = check(&wf("uses: review-code"));
+    let workflow = checked.workflow.as_ref().expect("valid");
+    let hash = checked.trust_inputs.hash(&[]);
+    let catalog = Asked(Default::default());
+    let text = render_summary(&SummaryInput {
+        name: "t",
+        path: ".konductor/workflows/t.yml",
+        hash: &hash,
+        workflow,
+        inputs: &checked.trust_inputs,
+        config: &[],
+        catalog: &catalog,
+        show_agents: true,
+    });
+    assert_eq!(*catalog.0.borrow(), ["k-developer"]);
+    assert!(
+        text.contains("Agents the stages run as:\n  k-developer\n"),
+        "{text}"
+    );
+    assert!(!text.contains("\n  \n"), "{text}");
+}
+
+/// A source that counts what the check asks it for.
+#[derive(Default)]
+struct Counting(std::cell::Cell<usize>);
+
+impl workflow_core::WorkflowSource for Counting {
+    fn workflow_bytes(&self, _: &str) -> Option<Vec<u8>> {
+        self.0.set(self.0.get() + 1);
+        None
+    }
+    fn prompt_file_bytes(&self, _: &str) -> Option<Vec<u8>> {
+        self.0.set(self.0.get() + 1);
+        None
+    }
+}
+
+#[test]
+fn the_check_reads_no_file_for_a_uses_stage_and_its_trust_input_is_the_workflow_bytes_alone() {
+    // The hashed input is the workflow bytes and its prompt files; a `uses` stage has no prompt, so the check reads no
+    // file for it and the input has no frame of its own for it.
+    let text = wf("uses: review-code");
+    let source = Counting::default();
+    let checked = workflow_core::check_text("t", &text, &source);
+    assert_eq!(checked.diagnostics, vec![]);
+    assert_eq!(source.0.get(), 0);
+    assert_eq!(
+        checked.trust_inputs,
+        workflow_core::trust::TrustInputs::new(text.into_bytes(), Default::default())
+    );
+}
