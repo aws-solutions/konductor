@@ -1829,15 +1829,15 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
   for a one-file case and one over the case's place folders for a folder case, so a one-file case keeps the answer it
   was written with.
 - 7k makes the resolver of `check_text` a required argument, and every Rust caller passes one. A test that does not test the reach, and the engine's
-  corpus loader for a one-file case, pass the empty resolver, which marks every target as not read rather than
+  corpus loader for a one-file case, pass the reads-nothing resolver, which marks every target as not read rather than
   missing. The stub keeps the resolver optional.
-- The empty resolver implements the resolver port and reads nothing. It is defined only in test code, so no code
+- The reads-nothing resolver implements the resolver port and reads nothing. It is defined only in test code, so no code
   outside tests reaches it, with no Cargo change. 7a2 adds its copy in a `#[cfg(test)]` module of the core crate, which
   the reads-nothing rows of 7a2 and 7a3 use. 7k adds the copies in the core crate's `tests/common/`, in the adapters
   crate's `tests/common/` and a `#[cfg(test)]` module, and in a `#[cfg(test)]` module of the CLI.
 - The resolver port of 7a2 is a public trait of the core crate, as `WorkflowSource` is, so a crate outside the core
   can implement it, as `workflow-engine/adapters/tests/corpus.rs` implements `WorkflowSource` for its `NoFiles`.
-- A check that passes no resolver, or the empty resolver, is the check of one file alone of the
+- A check that passes no resolver, or the reads-nothing resolver, is the check of one file alone of the
   [`used` map](workflows-spec.md#reuse-canvas).
 
 **Run guards.** This table is the one place that says which step refuses a route that answers for a `uses` file or
@@ -1850,8 +1850,8 @@ in between the contract
 tests compare only the served fields, through the `servedFields` filter that 7g adds and the filter it adds to `contract_stage_fields`
 for `stage_fields` and through examples that gain a field only at the step that serves it on both sides (7h for the `used`
 map), as in slice 5; a route that no step refuses answers without the field until its in-full step. A
-refusal is 422 `not_available` with the message of 7a. A `uses` run is a run whose workflow file holds a `uses`
-stage when the route is asked. `Stub reaches it` is the first step at which the stub can be
+refusal is 422 `not_available` with the message of 7a. A `uses` run is a run whose kept workflow copy holds a `uses`
+stage. `Stub reaches it` is the first step at which the stub can be
 asked the route for a `uses` file or a `uses` run: it reads a `uses` file from 7b2 and holds child runs from 7g5. The stub serves a
 route before the real server, because its steps come first, and it refuses the route from the step that reaches it
 until the step that serves it, so the stub answers a route for a `uses` run only from the step at which it can run
@@ -2610,7 +2610,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   `checkWorkflow` through the route; and unit, on the core:
   - the cases of the [`used` map](workflows-spec.md#reuse-canvas): each field for a used workflow with a gate at
     depth 3; `params` in the order of the used workflow's file, with two params declared out of name order; a file
-    with no `uses` stage, and a check that passes no resolver or the empty one; two `uses` stages of one name; a stage
+    with no `uses` stage, and a check that passes no resolver or the reads-nothing one; two `uses` stages of one name; a stage
     with no `name` or with `uses` and `agent`; `uses: a/b`, and a stage with `USES_TARGET_MISSING`.
   - `flow check --json` of `ship-feature`, which carries the `used` map; the stub's `checkWorkflow` and `saveWorkflow`
     answers for a file with a `uses` stage, with the `used` map; the corpus suites of both loaders (the stub's in `corpus.test.ts`) with the
@@ -3150,7 +3150,7 @@ Each stub gives Adds, Needs and Demo. A full section is written when the slice i
 
 A step is done when all of these hold:
 
-- At a slice's release step (4f, 5n, 7k) the build slice constant moves; at every step the one-slice-per-key test
+- At the release step of a slice, such as 4f, 5n or 7k, the build slice constant moves; at every step the one-slice-per-key test
   passes.
 - Tests pass: unit, functional with the fake harness and, for canvas changes, Playwright.
 - The canvas shows nothing the engine does not honor.
