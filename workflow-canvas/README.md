@@ -410,12 +410,12 @@ canvas calls. It covers these operations:
 A workflow in this version has a `format`, a `version`, an `intent` with an
 `outcome` and optional `accept` checks, optional `params`, and `stages`.
 `params.goal` declares the goal and the other params declare named run inputs.
-A stage has a `name`, an `agent`, optional `outcome`, optional `prompt` or
+A stage has a `name`, and either an `agent` or a gate key (`human_review` or `human_input`), optional `outcome`, optional `prompt` or
 `prompt_file`, optional `outputs`, and optional `done_when` check ids. A stage
 outcome is one line of 1 to 300 characters saying what the stage should
 produce. A prompt can refer to a run param or to an output of an earlier stage.
 Each stage of a parsed view also has a
-`kind` (`agent`, the one kind in this version) and a `range`, the lines of the
+`kind` (`agent`, `human_review` or `human_input`) and a `range`, the lines of the
 text it takes up, so a client can draw a stage and mark its lines without
 reading YAML. `GET /api/workflow` also returns `stage_fields`: for each kind of
 stage, the keys a person may edit, with their type, whether they are required

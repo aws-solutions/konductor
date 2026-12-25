@@ -15,8 +15,8 @@ import json
 
 # The Markdown links the screenshots by a path outside docs/, which GitHub Pages does
 # not serve. shortcut: pinned to a commit that holds these PNGs, so the pictures do not
-# move when the e2e captures are retaken. The Design, Library and gate captures of this release
-# are not on main, so this is the commit of the release PR that took them. Re-pin to a
+# move when the e2e captures are retaken. The Design, Library and gate captures are not on
+# main, so this is the commit of the release PR that took them. Re-pin to a
 # main commit once it merges.
 _SHOTS = (
     "https://raw.githubusercontent.com/aws-solutions/konductor/"
@@ -35,8 +35,10 @@ def strip_pages(page):
     start = page.find(PAGES_BEGIN)
     if start < 0:
         return page
-    end = page.index(PAGES_END, start) + len(PAGES_END)
-    return page[:start] + page[end:]
+    end = page.find(PAGES_END, start)
+    if end < 0:
+        raise ValueError("the bundle has the begin marker of the Workflows pages and no end marker")
+    return page[:start] + page[end + len(PAGES_END) :]
 
 
 def _img(name, alt):
