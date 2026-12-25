@@ -38,6 +38,23 @@ test('parseRates: per judge, first-try reads, reads after the re-ask, lost repli
   assert.deepEqual(r.total, { records: 6, firstTry: 3, afterReask: 1, lost: 1, otherErrors: 1, repaired: 1, prefaced: 1 });
 });
 
+// 12-25 (D-445): the quality pack writes judgments-quality.json with a `records` list; its judge subfolder copies are
+// left out as in quality-runs.js readStudy.
+test('parseRates also reads judgments-quality.json records (the quality pack), not its judge/ copies', (t) => {
+  const d = mkScratch('parse-rate-q-');
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const put = (rel, j) => { fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true }); fs.writeFileSync(path.join(d, rel), JSON.stringify(j)); };
+  put('lite/t1/vanilla/r1/judgments-quality.json', { records: [
+    { judge: 'grok-4.7', parseFailures: 0, calls: [{ ok: true, jsonPrefaced: true }] },
+    { judge: 'amazon-ergo', parseFailures: 1, calls: [{ ok: false }, { ok: true }] },
+  ] });
+  put('lite/t1/vanilla/r1/judge/judgments-quality.json', { records: [{ judge: 'grok-4.7', parseFailures: 0 }] });
+  const r = parseRates([d]);
+  assert.equal(r.files, 1);
+  assert.deepEqual(r.byJudge['grok-4.7'], { records: 1, firstTry: 1, afterReask: 0, lost: 0, otherErrors: 0, repaired: 0, prefaced: 1 });
+  assert.deepEqual(r.byJudge['amazon-ergo'], { records: 1, firstTry: 0, afterReask: 1, lost: 0, otherErrors: 0, repaired: 0, prefaced: 0 });
+});
+
 test('renderParseRates and the command line: a table with the first-try rate, judged replies only', (t) => {
   const d = study(t);
   const text = renderParseRates(parseRates([d]));

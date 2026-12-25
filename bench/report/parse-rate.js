@@ -21,6 +21,8 @@ function judgmentFiles(root, acc = []) {
     const p = path.join(root, e.name);
     if (e.isDirectory()) judgmentFiles(p, acc);
     else if (e.name === 'judgments.json') acc.push(p);
+    // The quality pack's file (12-25, D-445); a judge/ folder holds its per-judge copies, which quality-runs.js leaves out too.
+    else if (e.name === 'judgments-quality.json' && path.basename(root) !== 'judge') acc.push(p);
   }
   return acc.sort();
 }
@@ -49,7 +51,7 @@ function parseRates(dirs) {
     const j = readJsonOrNull(f);
     if (!j) continue;
     out.files++;
-    for (const r of [...(j.rubric || []), ...(j.pairwise || []), ...(j.graded || [])]) {
+    for (const r of [...(j.rubric || []), ...(j.pairwise || []), ...(j.graded || []), ...(j.records || [])]) {
       const k = String(r.judge ?? 'unknown');
       out.byJudge[k] ??= empty();
       add(out.byJudge[k], r);
