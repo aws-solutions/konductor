@@ -1753,7 +1753,7 @@ these exceptions is split (size rule 6).
 it and do not restate it. From 7a2 the resolver is an `Option` argument of `check_text`, and a caller that passes none
 gets the check of 7a1, which does not read the target. The callers outside tests are those of `check_text` and of the
 stub's `checkWorkflowText`, each named by its function, and each passes one from the step that names
-it: `run` of `cli/konductor-rs/src/cli/flow.rs` (`flow check` and `flow show`) in 7a2; `run_workflow` (`flow run`) and
+it, except the shipped-store probes, which pass one from 7k, and `invalidReady`, which passes none: `run` of `cli/konductor-rs/src/cli/flow.rs` (`flow check` and `flow show`) in 7a2; `run_workflow` (`flow run`) and
 `trust_workflow` (`flow trust`) of `flow.rs` in 7d; `verify` of `cli/konductor-rs/src/cli/flow/verify.rs` in 7f;
 `named_root` of `cli/konductor-rs/src/cli/flow/view.rs` (the root of `flow view`), `check` of
 `workflow-engine/adapters/src/canvas/api.rs` (the check and save routes), `get_library_workflow` and
@@ -1794,7 +1794,8 @@ declare no `required` param without a default, so the rules of 7a5, 7a7 and 7a8 
 [Reuse keys](workflows-spec.md#reuse-keys) gets; the steps name it and do not restate it. A rule's Spec bullet is the
 bullet of Reuse keys that states it. One-file and folder cases sit in `workflow-canvas/api/corpus-uses/` in the forms of
 7a9 and 7a3. The other subsections of [Reuse](workflows-spec.md#reuse-slice-7) state rules of a run and have no corpus
-cases of their own, except the `used` map of Reuse canvas, which 7g7 adds to the folder cases.
+cases of their own, except the `used` map of Reuse canvas, which 7g7 adds to the folder cases. `Adds` is the step
+that adds the rule, and `Holds` is the step that adds its corpus case (size rule 5).
 
 | Spec bullet                 | Rule                                                                 | Group                         | Adds | Case       | Holds | Reason for unit test only                                                   |
 | --------------------------- | -------------------------------------------------------------------- | ----------------------------- | ---- | ---------- | ----- | --------------------------------------------------------------------------- |
@@ -1898,7 +1899,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7i4  | canvas         | Reuse canvas: the loop choices and the graph                                                  | 4 / 140 / 200 / 0          |
 | 7j   | canvas         | Reuse canvas: the Execution tab, the link                                                     | 7 / 150 / 220 / 0          |
 | 7j2  | canvas         | Reuse canvas: the Execution tab, the end sentences                                            | 3 / 60 / 180 / 0           |
-| 7k   | every layer    | The release: the build slice, the feature and the filters removed                                            | 80 / 195 / 190 / 45        |
+| 7k   | every layer    | The release: the build slice, the feature and the filters removed                                            | 80 / 195 / 190 / 75        |
 | 7k2  | docs           | The release: the user guide, the canvas guide and the READMEs                                                | 20 / 150 docs / 0 / 0      |
 
 - **Why:** a review or a plan that many workflows need should be written once, with its own loops, gates and checks.
@@ -2027,7 +2028,8 @@ The rule-group table gives the rule group of each step, in the subsections of
     (found for a project, a user and a shipped target); a name that matches no workflow (nothing found); a
     skipped project file with a usable user file of that name (found); and a project file that is a link beside a
     shipped workflow of that name (nothing found);
-  - reads nothing: a resolver that reads nothing gives no `USES_` code, and the stage counts 1 for each pass;
+  - reads nothing: a resolver that reads nothing gives the answer of no resolver, and the stage counts 1 for each
+    pass;
   - no project: a lookup with no project reaches user and shipped workflows only (nothing found for a project
     target).
 - **Demo:** a test resolves `review-code` from a project file and reads the place found.
@@ -2051,6 +2053,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   - a workflow reached twice is read and checked once;
   - the resolution cases of 7a2 through `flow check`, each one that finds nothing giving `USES_TARGET_MISSING`, and the
     skipped file in front of a shipped one with the message that names `library/<name>`;
+  - a resolver that reads nothing gives no `USES_TARGET_MISSING`;
   - `USES_TARGET_INVALID` with the first code by position and its line in the message and no value from the file;
   - the corpus suite, with the folder cases that Adds lists.
 - **Demo:** `flow check` on a file whose `uses` names a missing workflow prints `USES_TARGET_MISSING`.
