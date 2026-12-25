@@ -381,7 +381,7 @@ later parts are not in the first release. Slice 14 is cut into 14a Kiro, 14b Cla
 - **The canvas shows only what the engine honors.** A control ships in the same step as the engine feature behind it
   (D13). Until then the canvas reports the key as the spec's [Keys](workflows-spec.md#keys) rule says.
 - **The subset rule.** A build at slice N validates the keys of slices 1 to N, except a slice in the list of skipped
-  slices (3b, from 4a). A key of a later slice reports as the spec's
+  slices (3b from 4a, and 6 from 7k until slice 6 ships). A key of a later slice reports as the spec's
   [Keys](workflows-spec.md#keys) rule says (D3). The build slice is one constant. A test lists every
   key in the wire types with exactly one slice tag, and fails when a key has none, two, or a tag that no slice has.
 - **Tests per step.** Unit tests for the core, functional tests with the fake harness through the real adapters,
@@ -389,8 +389,8 @@ later parts are not in the first release. Slice 14 is cut into 14a Kiro, 14b Cla
 - **A release is a merge to main** that passes CI. A tagged release is a Konductor version with a git tag (`vX.Y.Z`). A
   merge of a step to main is a release but not a tagged one. A change of the contract version does not tag a
   release. The first step that adds a command a user can run (1c) adds a
-  `CHANGELOG.md` entry. Docs and an example file ship in the same change as the feature, except the guides and example files of
-  slice 7, which 7k2 holds.
+  `CHANGELOG.md` entry. Docs and an example file ship in the same change as the feature, except the guides, example files and
+  `cli/README.md` overview of slice 7, which 7k2 holds.
 
 ## How slice 1 ships
 
@@ -1719,7 +1719,7 @@ corpus case. Any other kind of line in another layer splits the step (size rule 
 - **Corpus case:** a corpus case of size rule 5.
 
 The release step, 7k, raises the build slice in the engine and the stub together (D13) and is the one step that
-changes the behavior of more than one layer. 7k2 holds its guides. They ship in the same
+changes the behavior of more than one layer. 7k2 holds its guides, example files and `cli/README.md` overview. They ship in the same
 [tagged release](#rules-for-every-slice) but not the same change, the one exception to the rule in Rules for every
 slice that docs and an example file ship in the same change as the feature.
 
@@ -1841,9 +1841,8 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
 **Run guards.** This table is the one place that says which step refuses a route that answers for a `uses` file or
 starts, continues or stops a `uses` run, and which step lifts the refusal, on the real server and in the stub; the
 steps name it and do not restate it. `Stub in full` and `Server in full` are the first steps at which each answers the
-route with every field the contract gives it on each answer it does not refuse; for a route that side still refuses,
-it is the step that adds the last field of the answer the lift opens, or the lift step itself when that answer has
-no field of this slice, as for the run routes. A refusal lifts no earlier than that step; `none` means the route is
+route with every field the contract gives it on each answer it does not refuse; for a route that side refuses, it is
+the lift step. A refusal lifts no earlier than that step; `none` means the route is
 not refused. The served-fields rule: the contract adds a field first and each side serves it from its own step, and
 in between the contract
 tests compare only the served fields, through the `servedFields` filter that 7g adds and the filter it adds to `contract_stage_fields`
@@ -2555,7 +2554,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** in the stub, the lifts of [Run guards](#slice-7-reuse) that name 7g4, the `uses` entry that 7g puts in `STAGE_FIELDS`, which `stageFieldsOf` serves from here at
   `STUB_BUILD` 7, the place rule of `checkWorkflow` (the root's place, a project file for a root with no file), the callers of 7g4 in
   [Resolver callers](#slice-7-reuse), `scope` on a workflow
-  document, and the `used` map on the answers of `getWorkflow`, `openWorkflow` and `createWorkflow`.
+  document, and the `used` map on the answers of `getWorkflow`, `openWorkflow` and `createWorkflow`. Its real-server skips are entries of `workflow-canvas/stub-api/test-support/real-server-skips.ts`.
 - **Needs:** 7g2.
 - **Tests:** the stub suite, with one case for each: the lifts of [Run guards](#slice-7-reuse) that name 7g4, each place
   rule of `checkWorkflow` on the stub's `check` function (the route test is 7g7's, since Run guards refuses the route
@@ -2569,7 +2568,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** in the stub, `parent` and `child_run` on fixture runs read through `getRun` and `getRunEvents`, a `listRuns`
   that leaves out child runs, the 404 `no_output` of a `uses` stage, and `getRunWorkflow` of a fixture child run (its
   kept copy, `changed` against its own hash, by its `scope` and name), and the refusals of
-  [Run guards](#slice-7-reuse) that name 7g5.
+  [Run guards](#slice-7-reuse) that name 7g5. Its real-server skips are entries of `workflow-canvas/stub-api/test-support/real-server-skips.ts`.
 - **Needs:** 7g3, 7g4.
 - **Tests:** the stub suite, with one case for each: a fixture run whose `uses` stage has a `child_run` and the child run
   itself, a `listRuns` that leaves out a child run, the 404 `no_output`, `getRunWorkflow` of a child run, and the 422 `not_available` of each
@@ -2584,7 +2583,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   `uses` stage that starts a child run, a child that fails, which gives the `uses` stage `CHILD_FAILED` with its
   `detail`, a repeat that starts another, a child that waits, with the `wait_ends_at` of its gate on each `uses`
   stage on the way, `stopRun`, `answerStage` and `sendStageInput` that take a child run's id, the 409 `gate_unverified` and
-  `answer_open` false of a waiting `uses` stage, and the `cannot_resume` reason `child_run` ahead of `not_halted`.
+  `answer_open` false of a waiting `uses` stage, and the `cannot_resume` reason `child_run` ahead of `not_halted`. Its real-server skips are entries of `workflow-canvas/stub-api/test-support/real-server-skips.ts`.
 - **Needs:** 7g5.
 - **Tests:** the stub suite, with a case for each lift of [Run guards](#slice-7-reuse) that names 7g6, and cases
   for a child that fails (`CHILD_FAILED` and its `detail` on the `uses` stage), a waiting child whose gate's
@@ -2603,7 +2602,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   `flow check --json`, the stub's check answer in `workflow-canvas/stub-api/core/workflow-api.ts` (which serves there the map that 7g4
   builds for the workflow routes, and adds no stub rule), with the lifts of [Run guards](#slice-7-reuse) that name 7g7, and the `.json` files of the folder cases of `corpus-uses`, which both
   loaders compare, so both corpus readers compare `used`, the stub's in `workflow-canvas/stub-api/core/corpus.test.ts`. 7g7 adds about 15 lines of
-  `used` map to each folder case of Corpus cases.
+  `used` map to each folder case of Corpus cases. Its real-server skips are entries of `workflow-canvas/stub-api/test-support/real-server-skips.ts`.
 - **Needs:** 7a8, 7g4.
 - **Tests:** the lifts of [Run guards](#slice-7-reuse) that name 7g7, on the stub, with each place rule of
   `checkWorkflow` through the route; and unit, on the core:
@@ -3120,7 +3119,9 @@ Each stub gives Adds, Needs and Demo. A full section is written when the slice i
 - **6, parallel stages.** Adds `stages[].parallel`. Needs 1g. Demo: you can run the review passes at the same time.
   If it ships after 7a, its release step tests `parallel` on a `uses` stage (`INVALID_VALUE`, the row of slice 7's
   Corpus cases), and if it ships before, 7a tests it. If it ships while the steps of slice 7 before 7k are open, its
-  release step changes the skip lists as [Slice 7: Reuse](#slice-7-reuse) says.
+  release step changes the skip lists as [Slice 7: Reuse](#slice-7-reuse) says. If it ships after 7k, `BUILD_SLICE`
+  is 7 already, so its release step takes 6 out of the skipped slices in `keys.rs` and `keys.ts` and out of the
+  assertions of `keys.rs` and `keys.test.ts`, in place of raising the build slice.
 - **7, reuse.** Specified in [Slice 7: Reuse](#slice-7-reuse).
 - **8, layers and patches.** Adds `renamed_from` and `required` and the patch layers. Needs 7k. Demo: you can change a
   shipped workflow without copying it.
