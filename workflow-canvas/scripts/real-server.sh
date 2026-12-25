@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # shellcheck shell=bash
 #
-# The setup that scripts/e2e-real.sh and scripts/dev-real.sh share: a temporary project with the sample workflow, and
+# The setup that scripts/e2e-real.sh and scripts/dev-real.sh share: a temporary project with the sample workflow and the gates workflow, and
 # the real server, `konductor flow view`, started on it with a stand-in `kiro-cli` first on the PATH, as
 # cli/konductor-rs/tests/flow_kiro_e2e.rs does. The stand-in waits two seconds and reports success, so a run shows a
 # stage that is `Running`. The harness is `kiro-cli`, which is what the stub reports too.

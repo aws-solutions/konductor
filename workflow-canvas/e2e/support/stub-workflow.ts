@@ -69,6 +69,9 @@ export async function stopLiveRuns(request: APIRequestContext): Promise<void> {
     const reply = await request.get(`${API_URL}/api/runs`, {
       headers: headers(),
     });
+    if (!reply.ok()) {
+      throw new Error(`GET /api/runs answered ${reply.status()}`);
+    }
     const { runs } = (await reply.json()) as {
       runs: { run_id: string; status: string }[];
     };
@@ -76,11 +79,20 @@ export async function stopLiveRuns(request: APIRequestContext): Promise<void> {
       .filter((run) => run.status === 'running' || run.status === 'waiting')
       .map((run) => run.run_id);
   };
-  for (const id of await live()) {
-    await request.post(`${API_URL}/api/runs/${id}/stop`, {
-      headers: headers({ 'Content-Type': 'application/json' }),
-      data: {},
-    });
-  }
-  await expect.poll(live, { timeout: 15_000 }).toEqual([]);
+  // The stop is sent again on each look, because a run between two stage states can refuse it. A 409 says the run is
+  // over, and any other refusal fails the case with its status instead of a timeout.
+  const stopAll = async (): Promise<string[]> => {
+    const ids = await live();
+    for (const id of ids) {
+      const reply = await request.post(`${API_URL}/api/runs/${id}/stop`, {
+        headers: headers({ 'Content-Type': 'application/json' }),
+        data: {},
+      });
+      if (!reply.ok() && reply.status() !== 409) {
+        throw new Error(`POST /api/runs/${id}/stop answered ${reply.status()}`);
+      }
+    }
+    return ids;
+  };
+  await expect.poll(stopAll, { timeout: 15_000 }).toEqual([]);
 }
