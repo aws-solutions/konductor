@@ -1693,7 +1693,8 @@ request a reviewer can read in one sitting. These may cross a layer: moving an e
 another layer refusing the behavior until its own step lands, the doc lines that describe the step's own behavior,
 the stub constants, the served entries (a check answer of the stub among them), the contract examples and the contract's key rows that a test compares with
 each other, with the contract version that holds them, the CI lines that build with the step's
-feature, the mechanical lines of size rule 2, and the corpus cases that size rule 5 puts in the step.
+feature, the mechanical lines of size rule 2, the corpus cases that size rule 5 puts in the step, and the resolver
+that a caller named for the step in Resolver callers passes.
 The release step, 7k, raises the build slice in the engine and the stub together (D13) and is the one step that
 touches more than one layer; its guides are 7k2, in the same release. A step that changes more than one layer outside
 these exceptions is split (size rule 6).
@@ -1747,7 +1748,8 @@ folders for a folder case, so a one-file case keeps the answer it was written wi
 from every Rust caller: a test that does not test the reach, and the engine's corpus loader for a one-file case, pass
 the empty resolver, which marks every target as not read rather than missing. 7k adds it to the core crate behind
 `cfg(any(test, feature = "test-support"))`, a feature that only dev-dependencies turn on: the core crate's dev-dependency
-on itself, and those of the adapters and the CLI, so tests that pass it get a check that does not read the target, and no other caller can check a `uses` file
+on itself, which `workflow-engine/core/tests/purity.rs` allows as the only entry of its own name in
+`[dev-dependencies]`, and those of the adapters and the CLI, so tests that pass it get a check that does not read the target, and no other caller can check a `uses` file
 without a resolver that reads its target in a build that builds no tests. The stub's loader passes none for a one-file case. A check that passes no resolver, or
 the empty resolver, builds no `used` map.
 
@@ -1844,7 +1846,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   `name (uses <target>)`, with golden cases for it in `<earlier>` and `<later>`. `flow run` of a file with a `uses`
   stage exits 64 with the message "this build does not run used workflows here" until 7e9 lifts it, and as a guard for
   every other caller the runner blocks a `uses` stage it reaches with `SESSION_FAILED` and that message until 7e. The ambiguity check, the hash scan,
-  the trust summary and the trust question treat a `uses` stage as the spec's [Keys a `uses` stage takes](workflows-spec.md#reuse-keys) bullet says. This is one behavior, a `uses` file that checks and is refused at run, as 5a was for gates. The cases of
+  the trust summary and the trust question treat a `uses` stage as the spec's [Keys a `uses` stage takes](workflows-spec.md#reuse-keys) bullet says. This is one behavior, a `uses` file that checks, shows in trust as a stage with no agent, and is refused at run, as 5a was for gates. The cases of
   `workflow-engine/core/tests/codes.rs` and `cli/konductor-rs/tests/flow_e2e.rs` that use `uses` as an unsupported key
   move to `run` (a case that lists `run` beside `uses` drops `uses`). `workflow-engine/core/tests/keys.rs` gets a `with_effective_key` value for `stages[].uses`, and
   `this_build_is_slice_5` and `a_build_skips_the_slices_of_the_list_even_when_it_is_past_them` assert slice 7 and the
