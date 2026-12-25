@@ -71,8 +71,8 @@ Claude native files. Those exports are slice 14.
 | 7a7  | The worst case                                                                     | Run `flow check` on a file that uses another workflow                                                   | 7a5                                  |
 | 7a8  | The reach of gates                                                                 | Run `flow check` on a loop over a `uses` stage that reaches a `human_input` stage                       | 7a7                                  |
 | 7b   | The stub build and the rest of the first contract version                          | Read the `with` key rows and the four codes in the contract                                             | 7a8                                  |
-| 7b2  | The stub validator                                                                 | See the stub and `flow check` agree on one file                                                         | 7b, 7a11                             |
-| 7b4  | The stub resolver and its codes                                                    | See the stub and `flow check` agree on the `USES_` codes of a folder case                               | 7b2, 7a10                            |
+| 7b2  | The stub validator                                                                 | See the stub and the engine agree on the one-file cases of `corpus-uses`                                | 7b, 7a11                             |
+| 7b4  | The stub resolver and its codes                                                    | See the stub and the engine agree on the folder cases of `corpus-uses`                                  | 7b2, 7a10                            |
 | 7b3  | The stub reads the used workflow                                                   | See the stub and `flow check` agree on reuse files                                                      | 7b4                                  |
 | 7c   | Run state, events and the reason                                                   | Read a parent and its child run from run states                                                         | 7a                                   |
 | 7c2  | The lock and the folders of a tree                                                 | Read a child run as live under its parent's lock                                                        | 7c                                   |
@@ -1690,9 +1690,9 @@ read, for the stub demos, Playwright and the screenshots. Tests, demos and CI jo
 build with the feature, and the release-binary test asserts the released slice (5, or 6 if slice 6 ships first) until 7k.
 
 **Step size.** Each step changes one layer: the engine (the core crate, the adapters crate outside `src/canvas/`, and
-the `flow` commands), the server (`workflow-engine/adapters/src/canvas/`), the stub and the contract, the canvas page, or the docs. It adds one behavior, which its title names and which
-is one rule group of the spec (size rule 3), with the tests that name it, a corpus step of size rule 5 aside, and it is one pull request a reviewer can read in one
-sitting. Six things may cross a layer: moving an existing test case that the step would break, a guard that keeps
+the `flow` commands), the server (`workflow-engine/adapters/src/canvas/`), the stub and the contract, the canvas page, or the docs. It adds one behavior, which its title names, and
+holds one rule group (size rule 3), with the tests that name it; a corpus step (size rule 5) adds none. It is one pull
+request a reviewer can read in one sitting. Six things may cross a layer: moving an existing test case that the step would break, a guard that keeps
 another layer refusing the behavior until its own step lands, the doc lines that describe the step's own behavior,
 the stub constants, the served entries (a check answer of the stub among them), the contract examples and the contract's key rows that a test compares with
 each other, with the contract version that holds them, the CI lines that build with the step's
@@ -1712,18 +1712,21 @@ touches more than one layer; its guides are 7k2, in the same release. A step tha
    mechanical in a test file too, such as a field set to its
    default in each struct literal or an argument passed at each call of a function.
 3. **Rule group.** A step's rule group is the text before the colon in its row of the table, or the whole cell when it
-   has no colon. A stub step that holds the rules of named engine steps holds their rule groups as one. A step holds
+   has no colon. A stub step that holds the rules of named engine steps holds each of their rule groups, so it holds one only
+   when those steps share one. A step holds
    one rule group.
 4. **Limits.** A step has at most 400 lines of code, and at most 1000 lines of code, tests and mechanical lines
    together.
 5. **Corpus steps.** The corpus cases of a rule go in the step of the rule, or in the first step after it that makes
    them checkable. When they would put that step over a limit of rule 4, they go into a corpus step of their own after
-   that step, which holds the cases of that step only. A corpus step adds no behavior, and a corpus step over a limit
-   is split by the steps whose rules it holds. 7a9, 7a11 and 7a10 are corpus steps.
+   that step, which holds the cases of the rules of one step only. A corpus step adds no behavior, and a corpus step
+   over a limit is split by the rules whose cases it holds, each part a corpus step of its own. 7a9, 7a11 and 7a10 are corpus steps.
 6. **Other splits.** A step that holds more than one rule group, or is over a limit of rule 4 that rule 5 does not
    bring under it, is split into steps that each add part of its rules, with their own tests.
-7. **Findings.** A size finding on a step that meets rules 3 and 4 is answered by its size: measured once its pull
-   request is open, and estimated before. A measured size that breaks rule 3 or 4 splits the step by rules 5 and 6.
+7. **Estimates and findings.** Each estimate in the table is a guess written before the code exists. The step's own
+   pull request measures its real size before its review, and a measured size that breaks rule 3 or 4 splits the step
+   then, by rules 5 and 6. So a finding that an estimate may be off is answered by this rule, unless the estimate is
+   wrong on its face, for example when it leaves out a file that the step's text names.
 
 The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reuse-slice-7):
 
@@ -2051,7 +2054,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Needs:** 7b, 7a11.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders for the rules of 7a and
   7a1, and the 422 `not_available` of the stub's `startRun` on a `uses` file.
-- **Demo:** the stub refuses and accepts the same one-file cases as `flow check`.
+- **Demo:** the stub loader gives the engine's answer on each one-file case of `corpus-uses`.
 
 ### 7b4: The stub resolver and its codes
 
@@ -2064,7 +2067,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Needs:** 7b2, 7a10.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders for the rules of 7a2, 7a3
   and 7a4, with a folder case whose cycle goes back to `root.yml`, which is `USES_CYCLE` in the stub loader too.
-- **Demo:** the stub refuses and accepts the same `USES_` cases as `flow check`.
+- **Demo:** the stub loader gives the engine's answer on each folder case of `corpus-uses`.
 
 ### 7b3: The stub reads the used workflow
 
@@ -2381,8 +2384,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Adds:** the `used` map in `workflow-engine/core/src/view.rs`, one entry for each `uses` stage, built from the
   reach of 7a8 and present when the file has errors, in the check answer of the core, and with it in
   `flow check --json`, the stub's check answer and the `.json` files of the folder cases of `corpus-uses`, which both
-  loaders compare. A one-file case is checked with no resolver, which no route serves, so the spec's rule for the map
-  does not reach it, and its answer has no map.
+  loaders compare. The loaders check a one-file case with no resolver, which no route does, and leave the `used` map
+  out of its `.json` and out of the comparison.
 - **Needs:** 7a8, 7g4.
 - **Tests:** unit, on the core:
   - the `used` map: each field for a used workflow with a gate at depth 3; `params` in the order of the used
@@ -2554,7 +2557,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
     at that point (3b, and 6 when slice 6 has not shipped). `workflow-engine/core/tests/keys.rs` and
     `workflow-canvas/stub-api/core/keys.test.ts` assert slice 7 and that skip list with no feature or setting, and drop
     the variants that 7a and 7b added.
-  - **Resolver.** The resolver becomes a required argument of `check_text` for every caller outside tests, so no caller
+  - **Resolver.** The resolver becomes a required argument of `check_text` for every caller, tests too, so no caller
     can check a `uses` file without it.
   - **Preview removed.** The `preview-slice-7` feature, the stub setting, the CI steps that use them and the
     `stage_fields` filters of `servedFields` and `contract_stage_fields` go. The `BUILD_SLICE` paragraph of
