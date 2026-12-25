@@ -118,7 +118,8 @@ Claude native files. Those exports are slice 14.
 ## Order and dependencies
 
 The table above is one valid order. These are the dependencies. A Why sentence that begins "Ordered after X" marks X as an order
-choice for that step, which reads no code of X; a later step that reads X keeps the edge as its path to X:
+choice for that step, which reads no code of X; the edge stays the path to X and to the steps X needs, for that
+step and for a later step that reads them:
 
 ```mermaid
 flowchart LR
@@ -276,7 +277,7 @@ flowchart LR
 | 7a8  | 7a7                                  | Ordered after 7a7: the reach of gates reads the same used workflows as the worst case.                                                                         |
 | 7b   | 7a8                                  | The contract rows describe what the engine checks, through 7a8.                                                                                                |
 | 7b2  | 7b, 7a1, 7a6                         | The stub checks one file under the stub build and the codes of 7b, against the cases of 7a and 7a1, and holds the refusals of Run guards that name 7b2, which the real server makes from 7a6. |
-| 7b4  | 7b2                                  | The stub resolver serves the reach, against the corpus cases that 7a3, 7a4 and 7a13 hold.                                                               |
+| 7b4  | 7b2                                  | The stub resolver reads the `uses` kind of the stub validator that 7b2 adds, against the corpus cases that 7a3, 7a4 and 7a13 hold.                      |
 | 7b3  | 7b4                                  | The stub reads the params and the worst case of the used workflow that 7b4 finds.                                                                              |
 | 7c   | 7a                                   | The state fields read the stage kind that 7a adds.                                                                                                             |
 | 7c2  | 7c                                   | The lock and the folders read the `parent` that 7c adds.                                                                                                       |
@@ -285,7 +286,7 @@ flowchart LR
 | 7d3  | 7a5, 7d2                             | Ordered after 7d2: both change the start of `run_workflow`. Start refusals read the reach and the child params that 7a5 computes.                              |
 | 7e   | 7a8, 7c2, 7d3                        | The runner needs the lock and folders of a tree, refusals made before any session, and the reach of gates of 7a8, so a loop over a `uses` stage that reaches a gate never runs.                     |
 | 7e2  | 7e                                   | Params, output baseline and outcome are read by the child run that 7e starts.                                                                                  |
-| 7e3  | 7e2                                  | The end of a child run needs a child run that starts.                                                                                                          |
+| 7e3  | 7e2                                  | The outputs check after a child passes reads the output baseline that 7e2 records.                                                                             |
 | 7e4  | 7e3                                  | The start failures read the stage state that 7e3 settles.                                                                                                      |
 | 7e5  | 7e4                                  | Repeats test a reserve that fails on a second pass, which 7e4 adds.                                                                                            |
 | 7e6  | 7e5                                  | Ordered after 7e5: the time limits hold for each session of a child run.                                                                                       |
@@ -1991,7 +1992,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7a5  | engine         | Reuse keys, the used workflow: the `with` keys and the child params                              | 30 / 50 / 600 / 0          |
 | 7a6  | server         | Reuse keys, one file: the real server's refusals of a `uses` file                                | 4 / 50 / 100 / 0           |
 | 7a7  | engine         | Reuse keys, the used workflow: the worst case                                                    | 14 / 50 / 250 / 0          |
-| 7a8  | engine         | Reuse keys, the used workflow: the reach of gates                                                | 27 / 50 / 500 / 0          |
+| 7a8  | engine         | Reuse keys, the used workflow: the reach of gates                                                | 28 / 50 / 500 / 0          |
 | 7b   | stub, contract | The stub build and the rows of the first contract version                                                    | 6 / 100 / 100 / 0          |
 | 7b2  | stub           | The rules of 7a, 7a1 and 7a6, in the stub                                                                    | 6 / 200 / 100 / 0          |
 | 7b4  | stub           | The rules of 7a2, 7a3, 7a4 and 7a13, in the stub                                                             | 4 / 200 / 100 / 0          |
