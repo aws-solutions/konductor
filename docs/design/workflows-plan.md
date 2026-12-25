@@ -1761,9 +1761,9 @@ reach. Until 7k, the corpus loaders of both the engine and the stub pass none fo
 folders for a folder case, so a one-file case keeps the answer it was written with, with no `used` map. In 7k `check_text` takes a resolver
 from every Rust caller: a test that does not test the reach, and the engine's corpus loader for a one-file case, pass
 the empty resolver, which marks every target as not read rather than missing. The empty resolver is a few lines that
-implement the resolver port and read nothing. Each crate that needs it defines its own in a test helper module (the
-tests of the core crate, of the adapters, of the CLI, and the engine corpus loader's test), so no code outside tests
-can reach it, with no Cargo change. The resolver port of 7a2 is a public trait of the core crate, as `WorkflowSource`
+implement the resolver port and read nothing. Each crate that needs it defines its own, once in a `#[cfg(test)]` module for its
+unit tests and once in a helper module of `tests/` for its integration tests (the core crate, the adapters with the
+engine corpus loader's test, and the CLI), so no code outside tests can reach it, with no Cargo change. The resolver port of 7a2 is a public trait of the core crate, as `WorkflowSource`
 is, so a crate outside the core can implement it, as `workflow-engine/adapters/tests/corpus.rs` implements
 `WorkflowSource` for its `NoFiles`. So the crates ship no empty resolver, and a caller outside tests passes the resolver of
 7a2. The stub's loader passes none for a one-file case. A check that passes no resolver, or
@@ -1784,8 +1784,8 @@ declare no `required` param without a default, so the rules of 7a5, 7a7 and 7a8 
 **Corpus cases.** This table is the one place that says which corpus case each rule of the spec's
 [Reuse keys](workflows-spec.md#reuse-keys) gets; the steps name it and do not restate it. A rule's Spec bullet is the
 bullet of Reuse keys that states it. One-file and folder cases sit in `workflow-canvas/api/corpus-uses/` in the forms of
-7a9 and 7a3. The other subsections of [Reuse](workflows-spec.md#reuse-slice-7) state rules of a run, which no check
-answer shows, so they have no corpus cases.
+7a9 and 7a3. The other subsections of [Reuse](workflows-spec.md#reuse-slice-7) state rules of a run and have no corpus
+cases of their own, except the `used` map of Reuse canvas, which 7g7 adds to the folder cases.
 
 | Spec bullet                 | Rule                                                                 | Group                         | Adds | Case       | Holds | Reason for unit test only                                                   |
 | --------------------------- | -------------------------------------------------------------------- | ----------------------------- | ---- | ---------- | ----- | --------------------------------------------------------------------------- |
@@ -1819,10 +1819,15 @@ answer shows, so they have no corpus cases.
 | Cycles and depth            | one workflow reached at two depths                                    | Reuse keys, reach             | 7a4  | unit only  |       | no check answer shows the depth found                                       |
 | `with`                      | a `with` key that is not a declared param, or is `goal`               | Reuse keys, the used workflow | 7a5  | folder     | 7a5   |                                                                             |
 | The child's params          | a required param of the used workflow with no value                   | Reuse keys, the used workflow | 7a5  | folder     | 7a5   |                                                                             |
-| One `USES_` code for a stage | the rules not checked beside a `USES_` code or an invalid `uses` name | Reuse keys, the used workflow | 7a5  | folder     | 7a5   |                                                                             |
+| One `USES_` code for a stage | the `with` key rule and the param rule not checked beside a `USES_` code or an invalid `uses` name | Reuse keys, the used workflow | 7a5 | folder | 7a5 | |
+| One `USES_` code for a stage | the reach of gates not checked beside a `USES_` code | Reuse keys, the used workflow | 7a8 | folder | 7a8 | |
 | A run has a worst case, with its children | the worst case of a used workflow: `LOOP_TOO_LONG`                    | Reuse keys, the used workflow | 7a7  | folder     | 7a7   |                                                                             |
 | One `USES_` code for a stage | the count of a stage with a `USES_` code                             | Reuse keys, the used workflow | 7a7  | folder     | 7a7   |                                                                             |
 | Loops                       | the reach of gates in a body, as a tail and with `on_exhausted`       | Reuse keys, the used workflow | 7a8  | folder     | 7a8   |                                                                             |
+| A used workflow checks clean | a used workflow reached twice is read and checked once | Reuse keys, reach | 7a3 | unit only | | no check answer shows how often a file is read |
+| Which file a name finds | a skipped file in front of a shipped one: `USES_TARGET_MISSING` that names `library/<name>` | Reuse keys, reach | 7a3 | unit only | | the stub's store holds no files to skip |
+| Where a name resolves | a canvas session with no project reaches user and shipped workflows only | Reuse keys, reach | 7a2 | unit only | | a folder case checks `root.yml` as a project file |
+| Loops | with no `on_fail`, only the `MISSING_KEY` of Loops | Reuse keys, the used workflow | 7a8 | folder | 7a8 | |
 
 The rule-group table gives the rule group of each step, in the subsections of
 [Reuse](workflows-spec.md#reuse-slice-7), and its estimated size:
@@ -2054,9 +2059,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   the `corpus-uses` cases that the Corpus cases table gives 7a5.
 - **Needs:** 7a4.
 - **Tests:** unit, each with its position:
-  - `with` keys: an undeclared key whose value holds a line feed (one `INVALID_VALUE` at the key, with a `corpus-uses`
-    case); a stage whose `uses` value is `a/b`, with `with: { x: y }`, which reports `INVALID_NAME` only, with a
-    `corpus-uses` case; the key `goal` and an unknown key (`INVALID_VALUE` at the key), a key that breaks the param name
+  - `with` keys: an undeclared key whose value holds a line feed (one `INVALID_VALUE` at the key); a stage whose `uses` value is `a/b`, with `with: { x: y }`, which reports `INVALID_NAME` only; the key `goal` and an unknown key (`INVALID_VALUE` at the key), a key that breaks the param name
     pattern (`INVALID_NAME` at the key and no `INVALID_VALUE` there, also beside a `USES_` code), and no `with` key or param diagnostic
     beside a stage with a `USES_` code;
   - params: a pass-through, an unset optional parent param that leaves the child's default in force, a `with` that wins,
@@ -2100,7 +2103,7 @@ The rule-group table gives the rule group of each step, in the subsections of
     `USES_TARGET_INVALID` in a body whose target holds a `human_input` stage (no `INVALID_VALUE` beside the code);
   - `on_exhausted: continue` on a `uses` stage that reaches a `human_review` stage at depth 1 and at depth 3
     (`INVALID_VALUE` at the `on_exhausted` value), `halt` there (clean), the same with no `on_fail` (`MISSING_KEY`
-    only, with a `corpus-uses` case), and a target with a `USES_` code (no `INVALID_VALUE` beside the code);
+    only), and a target with a `USES_` code (no `INVALID_VALUE` beside the code);
   - the corpus suite, with the cases that Adds names.
 - **Demo:** `flow check` on `ship-feature` says ok, and on each broken file prints its code.
 
