@@ -1854,7 +1854,7 @@ refusal is 422 `not_available` with the message of 7a. A `uses` run is a run who
 stage when the route is asked. `Stub reaches it` is the first step at which the stub can be
 asked the route for a `uses` run: it reads a `uses` file from 7b2 and holds child runs from 7g5. The stub serves a
 route before the real server, because its steps come first, and it refuses the route from the step that reaches it
-until the step that serves it, so the stub answers a route for a `uses` run only from the step at which it can run
+until the step that serves it, except `getWorkflow`, which no step refuses, so the stub answers a route for a `uses` run only from the step at which it can run
 one. A child run's id is never resumed. The engine refuses a resume of a child run's id from 7f, which 7e9 needs, so no
 user can start a child run before that refusal exists. Its row below means, on both servers: 422 `not_available`
 until the lift, then 409 `cannot_resume` with reason `child_run`, from 7h3 on the real server and 7g6 in the stub. `getRun` of a child run
@@ -2019,8 +2019,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7h3  | server         | Reuse canvas: the contract list, `startRun` and `resumeRun`, real server                      | 2 / 50 / 150 / 0           |
 | 7h4  | server         | Reuse canvas: the contract list, actions by a child run's id, real server                     | 3 / 100 / 150 / 0          |
 | 7i   | canvas         | Reuse canvas: the page reads a `uses` view, the `used` map and `scope`                        | 3 / 150 / 150 / 0          |
-| 7i2  | canvas         | Reuse canvas: the Workflow stage and its picker                                               | 6 / 200 / 200 / 0          |
-| 7i3  | canvas         | Reuse canvas: the `with` rows                                                                 | 3 / 100 / 150 / 0          |
+| 7i2  | canvas         | Reuse canvas: the Workflow stage, its picker, the kind change and the graph node              | 6 / 200 / 200 / 0          |
+| 7i3  | canvas         | Reuse canvas: the `with` rows and the picker's details of the picked workflow                 | 3 / 100 / 150 / 0          |
 | 7i4  | canvas         | Reuse canvas: the loop choices and the graph                                                  | 4 / 150 / 200 / 0          |
 | 7j   | canvas         | Reuse canvas: the Execution tab, the link                                                     | 8 / 200 / 250 / 0          |
 | 7j2  | canvas         | Reuse canvas: the Execution tab, the end sentences                                            | 3 / 50 / 200 / 0           |
