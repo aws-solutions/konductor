@@ -2044,7 +2044,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   spec's [Keys a `uses` stage takes](workflows-spec.md#reuse-keys) bullet says, in `workflow-engine/core/src/trust.rs`,
   `cli/konductor-rs/src/cli/flow.rs` and `cli/konductor-rs/src/cli/flow/trust_ask.rs`; 7d2 adds the summary and
   question lines of the used workflows, not the line of a `uses` stage. It is split from 7a by size rule 7: 7a and its
-  trust checks together measure over 1000 changed lines, more than size rule 4 allows.
+  trust checks together measure over 1000 changed lines, more than size rule 4 allows; the rule-group table's
+  figures are estimates, and size rule 7 decides by the measure.
 - **Needs:** 7a.
 - **Tests:** unit: the ambiguity check and the trust summary of a file with a `uses` stage, which flag and list no
   agent for it, also through `flow trust`; the trust question of a `uses` stage, which names its `uses` value in place
@@ -2569,7 +2570,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 - **Adds:** the callers of 7h in [Resolver callers](#slice-7-reuse), `scope` on a workflow document, the lift of 7a6's refusal on
   the workflow routes, the `used` view that 7g7
-  builds, the `uses` entry of `stage_fields` served from `workflow-engine/core/src/view.rs` at build 7, with
+  builds, the `trusted` flag of `getWorkflow` reading the reach that 7d hashes, the `uses` entry of `stage_fields` served from `workflow-engine/core/src/view.rs` at build 7, with
   `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs` keeping the `uses` kind of the contract
   example under `preview-slice-7`, `servedFields` in `workflow-canvas/stub-api/test-support/harness.ts` keeping the `uses` kind for the real server under `preview-slice-7`, and the place of `checkWorkflow`, with the `used` map that 7g7 puts in the check
   answer.
@@ -2613,8 +2614,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Tests:** the shared stub suite against the real server, with the 7g6 skips that name 7h3 removed, the lifts
   of [Run guards](#slice-7-reuse) that name 7h3 among them; a resume by a child run's id (409 `cannot_resume`), and an unknown id (404, not `child_run`); a used
   workflow broken between run and resume, where `resumeRun` answers 422 `invalid_workflow` with its diagnostic;
-  `startRun` of a trusted project workflow whose used workflow was edited, which answers 409 `trust_required`, with
-  `trusted` false from `getWorkflow`; `startRun` of a file whose used workflow is broken, which answers 422
+  `startRun` of a trusted project workflow whose used workflow was edited, which answers 409 `trust_required`; `startRun` of a file whose used workflow is broken, which answers 422
   `invalid_workflow` with `USES_TARGET_INVALID`; `resumeRun` of a halted parent, which starts a child run from its first
   stage, reads the used workflow again and is not `workflow_changed` after an edit to it.
 - **Demo:** `curl` starts a run of `ship-feature` on the server of `flow view`.
