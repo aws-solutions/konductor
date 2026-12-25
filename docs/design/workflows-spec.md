@@ -1588,15 +1588,15 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   for the workflow documents (the move of `stages[].uses` from the reserved-keys table to the key table, the stage
   kind, `stage_fields`, `scope`, the `used` map and the place of a text that `checkWorkflow` checks), and the third for runs (`parent`, `child_run`, `CHILD_FAILED`,
   the `cannot_resume` reason, `no_output` and the run and action passages). It carries:
-  - in the second version, the properties `Stage.uses` and `Stage.with` (a map of param name to one-line string of at
-    most 4096 characters), the stage kind `uses` in `StageKind`, a `kind: uses` branch of `Stage` that requires `uses`
-    and allows no `agent`, `human_review` or `human_input`, and the `Stage` description amended to name a `uses` stage;
   - in the first version, the `with` key rows, the four diagnostic codes, the `LOOP_TOO_LONG` row of the diagnostics table (the used workflow's worst case in the sum,
     the position at the `uses` value) and the `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses` and
     `with` cases;
-  - the `stage_fields` entry of `uses`, with `name` as for the other kinds, `uses` of type `name`, required, with the pattern `^(library/)?[a-z0-9][a-z0-9-]{0,63}$` and `max_length` 72, and `outcome`, and `with`
+  - in the second version, the properties `Stage.uses` and `Stage.with` (a map of param name to one-line string of at
+    most 4096 characters), the stage kind `uses` in `StageKind`, a `kind: uses` branch of `Stage` that requires `uses`
+    and allows no `agent`, `human_review` or `human_input`, and the `Stage` description amended to name a `uses` stage;
+  - in the second version, the `stage_fields` entry of `uses`, with `name` as for the other kinds, `uses` of type `name`, required, with the pattern `^(library/)?[a-z0-9][a-z0-9-]{0,63}$` and `max_length` 72, and `outcome`, and `with`
     left to the `used` view, sent only by a server whose build reads slice 7;
-  - a `used` map on the workflow documents of `getWorkflow`, `openWorkflow` and `createWorkflow`, on the
+  - in the second version, a `used` map on the workflow documents of `getWorkflow`, `openWorkflow` and `createWorkflow`, on the
     `SaveResponse` of `saveWorkflow` and on the answer of `checkWorkflow`, beside the view and present when
     the file has errors, and left out for a file with no `uses` stage. It has one entry for each `uses` stage by its
     name: the first stage of a name only, and no entry for a stage whose `name` is missing or not a string or that
@@ -1608,20 +1608,20 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     other than `goal` is `{ name, required, default }`, in the order of the used workflow's file, with `default` `null` for a param that has none, `asks_input` is true when the used workflow reaches a
     `human_input` stage at any depth, which the Designer's `on_fail` choice reads, and `asks_review` is true when it
     reaches a `human_review` stage at any depth, which the Designer's `on_exhausted` choice reads;
-  - `parent` on a run, `{ run_id, stage }`, and `child_run` on a run stage, on its `passes` entries and on `stage_state`
-    events;
-  - the reason `CHILD_FAILED` and the reason `child_run` of the `cannot_resume` answer;
-  - the 404 `no_output` of `getStageOutput` for a `uses` stage, as for a gate;
-  - `scope`, a `WorkflowScope` (`project` or `user`), on the workflow documents of `getWorkflow`, `openWorkflow` and
+  - in the second version, `scope`, a `WorkflowScope` (`project` or `user`), on the workflow documents of `getWorkflow`, `openWorkflow` and
     `createWorkflow` and not on `SaveResponse`: the place where the server found the root, and `project` for a root with
     no file, which the Designer's picker reads;
-  - the place of a text that `checkWorkflow` checks: the place where the server found the root, and a project file
+  - in the second version, the place of a text that `checkWorkflow` checks: the place where the server found the root, and a project file
     for a root with no file (a request whose `name` is not the root stays 403 `read_only_workflow`, before any check);
-  - `answerStage`, `sendStageInput` and `stopRun` taking a child run's id, and a child run counting as started by the
+  - in the third version, `parent` on a run, `{ run_id, stage }`, and `child_run` on a run stage, on its `passes` entries and on `stage_state`
+    events;
+  - in the third version, the reason `CHILD_FAILED` and the reason `child_run` of the `cannot_resume` answer;
+  - in the third version, the 404 `no_output` of `getStageOutput` for a `uses` stage, as for a gate;
+  - in the third version, `answerStage`, `sendStageInput` and `stopRun` taking a child run's id, and a child run counting as started by the
     server that started the run at the top;
-  - `listRuns` listing the runs of the root workflow that have no `parent`, so a child run is not listed and a client
+  - in the third version, `listRuns` listing the runs of the root workflow that have no `parent`, so a child run is not listed and a client
     opens it through `child_run`;
-  - `GET /api/runs/{id}/workflow` of a child run serving the child's kept `workflow.yml`, with `changed` computed
+  - in the third version, `GET /api/runs/{id}/workflow` of a child run serving the child's kept `workflow.yml`, with `changed` computed
     against the child's own `workflow_hash`, by its `scope` and name;
   - every passage of the contract that states the rules below, amended to match. In the second version: the
     `StageFields` description of which kinds a server sends, the Trust passage and the `trusted` description (an edit
