@@ -229,7 +229,7 @@ pub(crate) struct Checker<'a> {
     // How the targets of the `uses` stages are reached, when they are read at all.
     pub(crate) reach: Option<Reach<'a>>,
     // The target code of each distinct `uses` value and its message, or `None` for a target that checks clean, so each
-    // used workflow is read and checked once.
+    // distinct `uses` value is resolved and checked once.
     pub(crate) targets: BTreeMap<String, Option<(Code, String)>>,
     // The paths that the stages declare as outputs, for the paths of the gates.
     pub(crate) output_paths: Vec<crate::check_gate::OutputPath>,

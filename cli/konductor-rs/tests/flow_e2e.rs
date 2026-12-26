@@ -409,7 +409,7 @@ fn a_gate_file_checks_clean_and_flow_run_without_a_terminal_refuses_it() {
     );
 }
 
-/// A build with the reuse keys checks a `uses` file without reading its target, `flow show` prints `uses` and does not
+/// A build with the reuse keys checks a `uses` file whose target checks clean, `flow show` prints `uses` and does not
 /// expand the used workflow, and `flow run` refuses the file as a usage error.
 #[cfg(feature = "preview-slice-7")]
 #[test]
@@ -442,7 +442,7 @@ fn a_uses_file_checks_clean_shows_its_value_and_flow_run_refuses_it() {
     );
 }
 
-/// The workflow pair of the spec's Reuse keys, which later tests and demos name.
+/// The workflow pair of the spec's Reuse keys, which the tests and demos that name `ship-feature` or `review-code` use.
 #[cfg(feature = "preview-slice-7")]
 const REUSE_FIXTURE: [(&str, &str); 2] = [
     (
