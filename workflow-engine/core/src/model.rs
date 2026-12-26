@@ -214,7 +214,7 @@ impl Workflow {
 
     /// The resolved workflow as JSON. Keys are sorted, except that the `outputs` of a stage keep the order of the
     /// file, as the stage prompt lists them. Nothing in it names a machine path, and the same workflow always gives
-    /// the same bytes whatever order its other keys had in the file.
+    /// the same bytes whatever order its other keys had in the file. The `with` values of a stage keep the file order too.
     pub fn to_json(&self) -> Json {
         let mut root = Json::object();
         root.insert("format", Json::str(&self.format));

@@ -417,11 +417,11 @@ impl Checker<'_> {
             // A `with` value names an earlier stage or the run: its own stage has not run when the child starts.
             for value in &info.with {
                 for reference in value.template.references() {
-                    let own = info.name.as_deref() == Some(reference.scope.as_str());
-                    let message = if own {
+                    let scope = reference.scope.as_str();
+                    let message = if info.name.as_deref() == Some(scope) || ahead.contains(scope) {
                         Some(format!(
-                            "{} names an output of this stage. A `with` value can name only the outputs of an earlier \
-                             stage.",
+                            "{} names this stage or a later one. A `with` value can name only the outputs of an \
+                             earlier stage.",
                             Self::shown(reference)
                         ))
                     } else {
