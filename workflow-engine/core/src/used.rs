@@ -61,7 +61,9 @@ pub(crate) fn target_problem(
     let below = shared.borrow_mut().depth(reach.resolver, &workflow);
     if below >= MAX_LEVELS_BELOW {
         let message = format!(
-            "`{uses}` has a chain of {below} levels of `uses` below it, so this one would be more than {MAX_LEVELS_BELOW}."
+            "`{uses}` has {below} levels of `uses` below it, so the chain through this stage has {}, more than \
+             {MAX_LEVELS_BELOW}.",
+            below + 1
         );
         return Some((Code::UsesTooDeep, message));
     }

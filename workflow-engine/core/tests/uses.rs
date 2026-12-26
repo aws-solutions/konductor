@@ -299,6 +299,21 @@ fn the_check_reads_no_file_for_a_uses_stage_and_its_trust_input_is_the_workflow_
 struct Workflows {
     texts: std::collections::BTreeMap<String, String>,
     asked: std::cell::Cell<usize>,
+    /// The prompt files read through the sources it gives, one for each check of a workflow that names one.
+    prompts_read: std::rc::Rc<std::cell::Cell<usize>>,
+}
+
+/// The source of a found workflow: every prompt file reads as a short text, and each read is counted.
+struct Prompts(std::rc::Rc<std::cell::Cell<usize>>);
+
+impl workflow_core::WorkflowSource for Prompts {
+    fn workflow_bytes(&self, _: &str) -> Option<Vec<u8>> {
+        None
+    }
+    fn prompt_file_bytes(&self, _: &str) -> Option<Vec<u8>> {
+        self.0.set(self.0.get() + 1);
+        Some(b"Review it.\n".to_vec())
+    }
 }
 
 impl workflow_core::Resolver for Workflows {
@@ -312,7 +327,7 @@ impl workflow_core::Resolver for Workflows {
         let found = self.texts.get(uses).map(|text| workflow_core::Resolved {
             place: workflow_core::Place::Project,
             bytes: text.clone().into_bytes(),
-            source: Box::new(MemorySource::default()),
+            source: Box::new(Prompts(self.prompts_read.clone())),
         });
         workflow_core::Resolution {
             found,
@@ -350,7 +365,8 @@ fn a_used_workflow_with_an_error_names_it_and_its_first_error_and_no_value() {
 #[test]
 fn a_used_workflow_reached_twice_is_read_and_checked_once() {
     let mut workflows = Workflows::default();
-    let clean = "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Review.\nstages:\n  - name: inner\n    agent: k-developer\n";
+    // Its check reads its prompt file, so the count of reads is the count of its checks.
+    let clean = "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Review.\nstages:\n  - name: inner\n    agent: k-developer\n    prompt_file: review.md\n";
     workflows.texts.insert("review-code".into(), clean.into());
     let text = format!(
         "{}  - name: again\n    uses: review-code\n",
@@ -359,6 +375,7 @@ fn a_used_workflow_reached_twice_is_read_and_checked_once() {
     let checked = reached(&text, &workflows);
     assert_eq!(checked.diagnostics, vec![]);
     assert_eq!(workflows.asked.get(), 1);
+    assert_eq!(workflows.prompts_read.get(), 1);
 }
 
 #[test]
