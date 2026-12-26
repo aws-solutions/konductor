@@ -118,7 +118,8 @@ Claude native files. Those exports are slice 14.
 ## Order and dependencies
 
 The table above is one valid order. These are the dependencies. A Why sentence that begins "Ordered after X" marks the edge to X as
-order only: no step reaches code through it, and a step reaches the code it reads through code needs alone:
+order only, and every other edge is a code need: no step reaches code through an order-only edge, and a step reaches
+the code it reads through code needs alone:
 
 ```mermaid
 flowchart LR
@@ -274,7 +275,7 @@ flowchart LR
 | 7a6  | 7a                                   | The server refuses the `uses` files that 7a's rules read, as 5a's server refused gate files.                                                                   |
 | 7a7  | 7a5, 7a13                            | Ordered after 7a5. The worst case counts the used workflows that 7a2 finds, once 7a4 and 7a13 stop cycles and depth.                                           |
 | 7a8  | 7a7, 7a13                            | Ordered after 7a7. The reach of gates reads the used workflows that 7a2 finds, once 7a4 and 7a13 stop cycles and depth.                                        |
-| 7b   | 7a8, 7a7, 7a5                        | The contract rows describe the engine: the `INVALID_VALUE` row at `on_fail` for the reach of gates of 7a8, the `LOOP_TOO_LONG` row of the worst case of 7a7 and the `with` rows of 7a5. |
+| 7b   | 7a8, 7a7, 7a5                        | The contract rows describe the engine: the `INVALID_VALUE` rows at `on_fail` and at `on_exhausted` for the reach of gates of 7a8, the `LOOP_TOO_LONG` row of the worst case of 7a7, at the `uses` value as in 7a1, and the `with` rows of 7a5. |
 | 7b2  | 7b, 7a1, 7a6                         | The stub checks one file under the stub build and the codes of 7b, against the cases of 7a and the `with` and loop cases of 7a1, and holds the refusals of Run guards that name 7b2, which the real server makes from 7a6. |
 | 7b4  | 7b2                                  | The stub resolver reads the `uses` kind of the stub validator that 7b2 adds, against the corpus cases that 7a3, 7a4 and 7a13 hold.                      |
 | 7b3  | 7b4                                  | The stub reads the params and the worst case of the used workflow that the resolver of 7b4 finds.                                                              |
@@ -386,7 +387,7 @@ later parts are not in the first release. Slice 14 is cut into 14a Kiro, 14b Cla
   [Keys](workflows-spec.md#keys) rule says (D3). The build slice is one constant. A test lists every
   key in the wire types with exactly one slice tag, and fails when a key has none, two, or a tag that no slice has.
 - **Tests per step.** Unit tests for the core, functional tests with the fake harness through the real adapters,
-  and Playwright tests for any canvas change.
+  and Playwright tests for any change to what the canvas page draws.
 - **A release is a merge to main** that passes CI. A tagged release is a Konductor version with a git tag (`vX.Y.Z`). A
   merge of a step to main is a release but not a tagged one. A change of the contract version does not tag a
   release. The first step that adds a command a user can run (1c) adds a
@@ -1757,7 +1758,7 @@ slice that docs and an example file ship in the same change as the feature.
 
      | Group                         | Bullets of Reuse keys                                                                |
      | ----------------------------- | ------------------------------------------------------------------------------------ |
-     | Reuse keys, one file          | Stage kind; Keys a `uses` stage takes, but not its run-time parts; `with`, with the name pattern of its Key rule but not its declared-param part; the loop keys and a `uses` stage in a body (Loops); the count of a stage whose target the check does not read or whose `uses` value is not a valid name |
+     | Reuse keys, one file          | Stage kind; Keys a `uses` stage takes, but not its run-time parts; `with`, with the name pattern of its Key rule but not its declared-param part; the loop keys and a `uses` stage in a body (Loops); the count of a stage whose target the check does not read or whose `uses` value is not a valid name, and the `LOOP_TOO_LONG` position at the `uses` value of such a stage |
      | Reuse keys, reach             | Where a name resolves; Which file a name finds; A used workflow checks clean; One `USES_` code for a stage: the order of the codes, the `with` rules checked beside a code, and a target the check does not read, which is not missing; Cycles and depth |
      | Reuse keys, the used workflow | the declared-param part of the Key rule of `with` (a param of the used workflow, not `goal`, and no such code for a key that breaks the name pattern); The child's params; A run has a worst case; the reach of gates (Loops); the rules not checked beside a `USES_` code, beside a `uses` value that is not a valid name, or beside a target the check does not read; the count of a stage with a `USES_` code (One `USES_` code) |
 
@@ -2122,7 +2123,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** the ambiguity check, the trust hash, the trust summary and the trust question treat a `uses` stage as the
   spec's [Keys a `uses` stage takes](workflows-spec.md#reuse-keys) bullet says, in `workflow-engine/core/src/trust.rs`,
   `cli/konductor-rs/src/cli/flow.rs` and `cli/konductor-rs/src/cli/flow/trust_ask.rs`; 7d2 adds the summary and
-  question lines of the used workflows, not the line of a `uses` stage.
+  question lines of the used workflows, not the line of a `uses` stage, and 7d adds the frames of the workflows it reaches.
 - **Needs:** 7a.
 - **Tests:** unit: the ambiguity check and the trust summary of a file with a `uses` stage, which flag and list no
   agent for it, also through `flow trust`; the trust question of a `uses` stage, which names its `uses` value in place
@@ -2134,7 +2135,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** the keys `stages[].with` and `stages[].with.<name>` in the key table and in `keys::find` (tag 7, a sub-key
   takes its parent's tag, as `outputs.<name>` does); the rules for `with` shapes, values and references, and the loop
   rules for the kind (a `uses` stage as a tail and in a body, and a `uses` stage whose target the check does not read,
-  or whose `uses` value is not a valid name, counting 1 for each pass in the worst case, as the spec's One `USES_` code bullet says), in the core types and in `flow check`
+  or whose `uses` value is not a valid name, counting 1 for each pass in the worst case, as the spec's One `USES_` code bullet says, with `LOOP_TOO_LONG` at the `uses` value
+  of the stage that takes the total over 100), in the core types and in `flow check`
   and `flow show` output; and `with` as written in the view of a `uses` stage and in `flow show`.
   `workflow-engine/core/tests/keys.rs` gets the `with` and `with.<name>` rows, and `with_effective_key` (or
   `NO_EFFECT_ON_ITS_OWN`) gains `stages[].with` and `stages[].with.<name>`. So that the engine, the contract and the
@@ -2263,7 +2265,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   has not shipped. The four `USES_` codes of [Reuse codes](workflows-spec.md#reuse-codes) go in the contract and in `DIAGNOSTIC_CODES` of `stub-api/core/model.ts`,
   which the drift test compares with the contract, with the `LOOP_TOO_LONG` row (the used workflow's worst case in the
   sum, the position at the `uses` value) and the `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses`
-  and `with` cases, the `INVALID_VALUE` row at `on_fail` for the reach of gates among them. They go in the contract minor version that 7a1 opens when no release is tagged between them, and in
+  and `with` cases, the `INVALID_VALUE` rows at `on_fail` and at `on_exhausted` for the reach of gates among them. They go in the contract minor version that 7a1 opens when no release is tagged between them, and in
   the next minor version when one is. The rows describe the engine, which is why 7b needs 7a5, 7a7 and 7a8, and the stub reads them
   in 7b2, 7b4 and 7b3. `workflow-canvas/README.md` gets the `STUB_BUILD=7` paragraph and the `preview-slice-7` line for
   the `WC_SERVER_BIN` suite.
@@ -3203,7 +3205,7 @@ A step is done when all of these hold:
 
 - At the release step of a slice, such as 4f, 5n or 7k, the build slice constant moves, or, when the build slice is past
   that slice (slice 6 after 7k), the slice leaves the skip list; at every step the one-slice-per-key test passes.
-- Tests pass: unit, functional with the fake harness and, for canvas changes, Playwright.
+- Tests pass: unit, functional with the fake harness and, for a change to what the canvas page draws, Playwright.
 - The canvas shows nothing the engine does not honor.
 - The demo works with the fake harness, and once by hand on each real harness the step adds.
 - Docs and an example file ship in the same change, except where [Rules for every slice](#rules-for-every-slice)
