@@ -424,16 +424,19 @@ fn a_used_workflow_that_uses_the_checked_file_is_a_cycle_whatever_the_resolver_f
 fn a_cycle_beside_a_broken_with_entry_reports_both() {
     let mut workflows = Workflows::default();
     workflows.texts.insert("loop".into(), using_twice("loop"));
-    for (with, code, path) in [
+    // The value and the key of an entry share its path, so the place tells them apart.
+    for (with, code, path, at) in [
         (
             "with: { target: \"a\\nb\" }",
             "INVALID_VALUE",
             "stages.check.with.target",
+            (13, 21, 13, 27),
         ),
         (
             "with: { Target: a }",
             "INVALID_NAME",
             "stages.check.with.Target",
+            (13, 13, 13, 19),
         ),
     ] {
         let checked = reached(&wf(&format!("uses: loop\n{with}")), &workflows);
@@ -447,5 +450,23 @@ fn a_cycle_beside_a_broken_with_entry_reports_both() {
             [("USES_CYCLE", "stages.check.uses"), (code, path)],
             "{with}"
         );
+        assert_eq!(place(&checked.diagnostics[1]), at, "{with}");
     }
+}
+
+#[test]
+fn a_used_workflow_is_checked_through_the_resolver_so_its_own_missing_target_makes_it_invalid() {
+    let mut workflows = Workflows::default();
+    workflows.texts.insert("x".into(), using_twice("y"));
+    let checked = reached(&wf("uses: x"), &workflows);
+    let d = only(&checked);
+    assert_eq!(
+        (d.code.as_str(), d.path.as_str()),
+        ("USES_TARGET_INVALID", "stages.check.uses")
+    );
+    assert!(
+        d.message.contains("USES_TARGET_MISSING at line 7"),
+        "{}",
+        d.message
+    );
 }
