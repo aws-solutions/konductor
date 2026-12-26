@@ -740,7 +740,13 @@ describe('workflow canvas API contract', () => {
       );
       const invalid = row('INVALID_VALUE');
       expect(invalid).toMatch(
-        /A `uses` stage has a key that only a session reads[^.]*, except a second key that names a kind, which is only `STAGE_KIND_AMBIGUOUS`/,
+        /A `with` entry reports only the first rule it fails, in this order: its type, its key's pattern, a declared param, then its value and reference\./,
+      );
+      expect(row('LOOP_TOO_LONG')).toMatch(
+        /of 0 for a gate, the `max_iterations` of the loop of another stage in a body, and 1 for any other stage/,
+      );
+      expect(invalid).toMatch(
+        /A `uses` stage has a stage key that this build reads other than `name`,[^.]*, except a second key that names a kind, which is only `STAGE_KIND_AMBIGUOUS`/,
       );
       expect(invalid).toMatch(/a stage of another kind has `with`/);
       expect(invalid).toMatch(
@@ -3194,7 +3200,7 @@ describe('workflow canvas API contract', () => {
     it('says that version 1.42.0 only adds the with rows, the four USES_ codes and the uses cases of slice 7', () => {
       const description = words(spec.info.description);
       expect(description).toMatch(
-        /Version 1\.41\.1 changes descriptions only[^]*Version 1\.42\.0 only adds the key-table rows `stages\[\]\.with` and `stages\[\]\.with\.<name>` of slice 7, which a build reads only at slice 7, the diagnostic codes `USES_TARGET_MISSING`, `USES_TARGET_INVALID`, `USES_CYCLE` and `USES_TOO_DEEP`, and the cases of a `uses` stage and of `with` in the rows of `WRONG_TYPE`, `INVALID_NAME`, `INVALID_VALUE` and `LOOP_TOO_LONG`\. A client that sends no `uses` or `with` key gets the same answers\./,
+        /Version 1\.41\.1 changes descriptions only[^]*Version 1\.42\.0 only adds the key-table rows `stages\[\]\.with` and `stages\[\]\.with\.<name>` of slice 7, which a build reads only at slice 7, the diagnostic codes `USES_TARGET_MISSING`, `USES_TARGET_INVALID`, `USES_CYCLE` and `USES_TOO_DEEP`, and the cases of a `uses` stage and of `with` in the rows of `WRONG_TYPE`, `INVALID_NAME`, `INVALID_VALUE` and `LOOP_TOO_LONG`, and says that a gate counts 0 in the sum of `LOOP_TOO_LONG`, as it did since 1\.41\.0\. A client that sends no `uses` or `with` key gets the same answers\./,
       );
     });
 
