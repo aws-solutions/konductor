@@ -1,0 +1,11 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A used workflow.
+stages:
+  - name: one
+    agent: k-developer
+  - name: two
+    agent: k-developer
+  - name: three
+    agent: k-developer

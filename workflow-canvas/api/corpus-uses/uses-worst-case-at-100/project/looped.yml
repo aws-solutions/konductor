@@ -1,0 +1,11 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A used workflow with a loop.
+stages:
+  - name: draft
+    agent: k-developer
+  - name: test
+    agent: k-developer
+    on_fail: draft
+    max_iterations: 10

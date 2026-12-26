@@ -35,20 +35,29 @@ pub(crate) struct Used {
     errors: BTreeMap<Workflow, Option<(Code, usize)>>,
     /// The most levels below each workflow that reaches no cycle.
     depths: BTreeMap<Workflow, usize>,
-    /// The params of each workflow that checks clean.
-    params: BTreeMap<Workflow, BTreeMap<String, Param>>,
+    /// The params and the worst case of each workflow that checks clean.
+    clean: BTreeMap<Workflow, Clean>,
+}
+
+/// What a check learns of a used workflow that checks clean.
+#[derive(Clone, Default)]
+pub(crate) struct Clean {
+    /// The params it declares.
+    pub(crate) params: BTreeMap<String, Param>,
+    /// The most sessions a run of it can start, its own `uses` stages included.
+    pub(crate) worst_case: usize,
 }
 
 pub(crate) type Shared = Rc<RefCell<Used>>;
 
-/// The params of the workflow that a `uses` value names from a file at `reach.place`, when it checks clean, or else its
+/// What the check learns of the workflow that a `uses` value names from a file at `reach.place`, when it checks clean, or else its
 /// target code and message, in the order of the spec's One `USES_` code bullet: `USES_CYCLE`, else
 /// `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else `USES_TARGET_INVALID`.
 pub(crate) fn target(
     shared: &Shared,
     reach: Reach<'_>,
     uses: &str,
-) -> Result<BTreeMap<String, Param>, (Code, String)> {
+) -> Result<Clean, (Code, String)> {
     let found = shared
         .borrow_mut()
         .resolve(reach.resolver, reach.place, uses);
@@ -74,7 +83,7 @@ pub(crate) fn target(
     let Some((code, line)) = first_error(shared, reach.resolver, &workflow) else {
         return Ok(shared
             .borrow()
-            .params
+            .clean
             .get(&workflow)
             .cloned()
             .unwrap_or_default());
@@ -103,10 +112,14 @@ fn first_error(
         resolver,
         place: workflow.0,
     };
-    let checked = check_reached(&workflow.1, &text, source.as_ref(), reach, shared.clone());
-    if let Some(clean) = &checked.workflow {
-        let params = clean.params.clone();
-        shared.borrow_mut().params.insert(workflow.clone(), params);
+    let (checked, worst_case) =
+        check_reached(&workflow.1, &text, source.as_ref(), reach, shared.clone());
+    if let Some(found) = &checked.workflow {
+        let clean = Clean {
+            params: found.params.clone(),
+            worst_case,
+        };
+        shared.borrow_mut().clean.insert(workflow.clone(), clean);
     }
     let first = checked
         .diagnostics

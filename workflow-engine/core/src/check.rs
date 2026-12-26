@@ -95,17 +95,18 @@ pub fn check_text(
         // The checked file is on every path of the walk, whatever text of it a resolver would find.
         used.borrow_mut().on_path(reach.place, name);
     }
-    check_with(name, text, source, reach, used)
+    check_with(name, text, source, reach, used).0
 }
 
-/// The check of a used workflow, which reads its own targets through the walk of the file that reaches it.
+/// The check of a used workflow, which reads its own targets through the walk of the file that reaches it, and its
+/// worst case.
 pub(crate) fn check_reached(
     name: &str,
     text: &str,
     source: &dyn WorkflowSource,
     reach: Reach<'_>,
     used: Shared,
-) -> Checked {
+) -> (Checked, usize) {
     check_with(name, text, source, Some(reach), used)
 }
 
@@ -115,7 +116,7 @@ fn check_with(
     source: &dyn WorkflowSource,
     reach: Option<Reach<'_>>,
     used: Shared,
-) -> Checked {
+) -> (Checked, usize) {
     let build = BUILD_SLICE;
     let map = SourceMap::new(text);
     let loaded = load(text, &map);
@@ -133,6 +134,8 @@ fn check_with(
         loops: Vec::new(),
         gates: BTreeMap::new(),
         uses_values: BTreeMap::new(),
+        uses_worst: BTreeMap::new(),
+        worst_case: 0,
         reach,
         used,
         file_params: None,
@@ -168,13 +171,14 @@ fn check_with(
     } else {
         None
     };
-    Checked {
+    let checked = Checked {
         name: name.to_string(),
         workflow,
         diagnostics,
         stage_count,
         trust_inputs: TrustInputs::new(text.as_bytes().to_vec(), checker.prompt_bytes),
-    }
+    };
+    (checked, checker.worst_case)
 }
 
 /// The name that addresses each stage in a path: usable (a name that is not reserved) and not used before.
@@ -255,6 +259,10 @@ pub(crate) struct Checker<'a> {
     pub(crate) gates: BTreeMap<usize, GateKind>,
     // The place of each `uses` value by stage index: a `uses` stage that takes the total over the limit reports there.
     pub(crate) uses_values: BTreeMap<usize, (Vec<Seg>, Span)>,
+    // The worst case of the used workflow of each `uses` stage whose target checks clean, by stage index.
+    pub(crate) uses_worst: BTreeMap<usize, usize>,
+    // The most sessions a run of this file can start, once its loops are checked.
+    worst_case: usize,
     // How the targets of the `uses` stages are reached, when they are read at all.
     pub(crate) reach: Option<Reach<'a>>,
     // The workflows that the check reaches, shared with the checks of the used workflows under it.
@@ -1021,20 +1029,24 @@ impl<'a> Checker<'a> {
         self.check_loop_sessions(&accepted, names.len().min(MAX_STAGES));
     }
 
-    /// The most sessions a run can start: each agent stage counts the passes of the body that holds it, or 1, and a gate
-    /// starts no session.
+    /// The most sessions a run can start: each agent stage counts the passes of the body that holds it, or 1, a gate
+    /// starts no session, and a `uses` stage whose target checks clean counts the worst case of its used workflow for
+    /// each pass (spec: "A run has a worst case, with its children").
     fn check_loop_sessions(&mut self, bodies: &[Body], stages: usize) {
         let gates = self.gates.clone();
+        let uses_worst = self.uses_worst.clone();
         let passes = |stage: usize| {
             if gates.contains_key(&stage) {
                 return 0;
             }
+            let each = uses_worst.get(&stage).copied().unwrap_or(1);
             bodies
                 .iter()
                 .find(|b| b.entry <= stage && stage <= b.tail)
-                .map_or(1, |b| b.max_iterations as usize)
+                .map_or(each, |b| b.max_iterations as usize * each)
         };
         let total: usize = (0..stages).map(passes).sum();
+        self.worst_case = total;
         if total <= MAX_LOOP_SESSIONS {
             return;
         }
