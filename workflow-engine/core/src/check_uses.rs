@@ -239,7 +239,7 @@ fn target_problem(reach: Reach<'_>, uses: &str) -> Option<(Code, String)> {
         return Some((Code::UsesTargetMissing, message));
     };
     let Some(text) = decode_file(found.bytes.clone()) else {
-        let message = format!("The used workflow `{uses}` is not UTF-8 text.");
+        let message = format!("The used workflow `{uses}` is passed over by the file rules.");
         return Some((Code::UsesTargetMissing, message));
     };
     let checked = check_text(name, &text, found.source.as_ref(), None);

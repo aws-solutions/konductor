@@ -168,16 +168,16 @@ fn a_bare_uses_value_in_a_shipped_workflow_is_a_missing_target() {
         place: Place::Shipped,
     };
     for (uses, codes) in [
-        ("plan", vec!["USES_TARGET_MISSING"]),
+        ("plan", vec![("USES_TARGET_MISSING", "stages.work.uses")]),
         ("library/plan", vec![]),
     ] {
         let text = workflow.replace("    agent: k-developer", &format!("    uses: {uses}"));
         let source = workflow_adapters::FileSource::empty();
         let checked = workflow_core::check_text("t", &text, &source, Some(reach));
-        let found: Vec<&str> = checked
+        let found: Vec<(&str, &str)> = checked
             .diagnostics
             .iter()
-            .map(|d| d.code.as_str())
+            .map(|d| (d.code.as_str(), d.path.as_str()))
             .collect();
         assert_eq!(found, codes, "{uses}");
     }

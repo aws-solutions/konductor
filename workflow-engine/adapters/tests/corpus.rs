@@ -381,9 +381,9 @@ fn every_uses_folder_case_gives_its_expected_result() {
     assert!(wrong.is_empty(), "these folder cases differ: {wrong:?}");
 }
 
-/// A loop code is raised by a case of the loop folder, and every other code by a case of the main folder. The reuse
-/// folder is read in every build, with the `root.json` of each folder case: this test reads the files and checks no
-/// case.
+/// A loop code is raised by a case of the loop folder, a reuse code by a case of the reuse folder, and every other code
+/// by a case of the main folder. The reuse folder is read in every build, with the `root.json` of each folder case:
+/// this test reads the files and checks no case.
 #[test]
 fn every_diagnostic_code_is_in_the_corpus() {
     let folders = [corpus_dir(), loop_corpus_dir(), uses_corpus_dir()];

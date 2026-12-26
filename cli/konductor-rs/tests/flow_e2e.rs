@@ -461,18 +461,29 @@ fn uses_file(target: &str) -> String {
     format!("format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Use one.\nstages:\n  - name: check\n    uses: {target}\n")
 }
 
-/// The codes of `flow check --json` on `name`, and its exit code.
+/// The exit code of `flow check --json` on `name`, and each diagnostic's code, path and message.
 #[cfg(feature = "preview-slice-7")]
-fn check_codes(project: &Project, name: &str) -> (i32, Vec<String>) {
+fn check_codes(project: &Project, name: &str) -> (i32, Vec<[String; 3]>) {
     let output = project.flow(&["check", name, "--json"]);
     let report = workflow_core::json::parse(&stdout(&output)).expect("json");
-    let codes = report
+    let field = |d: &workflow_core::json::Json, key| {
+        d.get(key).and_then(|v| v.as_str()).unwrap().to_string()
+    };
+    let found = report
         .get("diagnostics")
         .and_then(|d| d.as_array())
-        .unwrap()
-        .iter();
-    let codes = codes.map(|d| d.get("code").and_then(|c| c.as_str()).unwrap().to_string());
-    (exit(&output), codes.collect())
+        .unwrap();
+    let found = found
+        .iter()
+        .map(|d| [field(d, "code"), field(d, "path"), field(d, "message")]);
+    (exit(&output), found.collect())
+}
+
+/// Whether the answer is one `USES_TARGET_MISSING` at the `uses` value of the stage `check`.
+#[cfg(feature = "preview-slice-7")]
+fn one_missing_target(answer: &(i32, Vec<[String; 3]>)) -> bool {
+    let at_uses = |d: &[String; 3]| d[0] == "USES_TARGET_MISSING" && d[1] == "stages.check.uses";
+    answer.0 == 65 && answer.1.len() == 1 && at_uses(&answer.1[0])
 }
 
 #[cfg(feature = "preview-slice-7")]
@@ -494,8 +505,8 @@ fn a_planned_library_row_and_a_skipped_file_before_a_built_in_one_are_missing_ta
         ("library", "library/k-design-doc-creation"),
     ] {
         project.write(&format!("{name}.yml"), &uses_file(target));
-        let missing = vec!["USES_TARGET_MISSING".to_string()];
-        assert_eq!(check_codes(&project, name), (65, missing), "{target}");
+        let answer = check_codes(&project, name);
+        assert!(one_missing_target(&answer), "{target}: {answer:?}");
     }
     // A project file of a built-in name that is not UTF-8 is passed over, and the built-in one is not used for it.
     std::fs::write(
@@ -504,13 +515,9 @@ fn a_planned_library_row_and_a_skipped_file_before_a_built_in_one_are_missing_ta
     )
     .unwrap();
     project.write("skipped.yml", &uses_file("k-plan"));
-    let output = project.flow(&["check", "skipped"]);
-    assert_eq!(exit(&output), 65, "{}", stderr(&output));
-    let shown = format!("{}{}", stdout(&output), stderr(&output));
-    assert!(
-        shown.contains("USES_TARGET_MISSING") && shown.contains("`library/k-plan`"),
-        "{shown}"
-    );
+    let answer = check_codes(&project, "skipped");
+    assert!(one_missing_target(&answer), "{answer:?}");
+    assert!(answer.1[0][2].contains("`library/k-plan`"), "{answer:?}");
 }
 
 #[cfg(feature = "preview-slice-7")]
@@ -519,8 +526,8 @@ fn a_user_file_does_not_reach_a_project_workflow() {
     let project = Project::new("uses-user");
     project.write("child.yml", REUSE_FIXTURE[1].1);
     project.write_user("parent.yml", &uses_file("child"));
-    let missing = vec!["USES_TARGET_MISSING".to_string()];
-    assert_eq!(check_codes(&project, "parent"), (65, missing));
+    let answer = check_codes(&project, "parent");
+    assert!(one_missing_target(&answer), "{answer:?}");
 }
 
 #[test]
