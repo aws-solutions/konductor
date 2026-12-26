@@ -19,7 +19,7 @@
         "kind": "uses",
         "name": "check",
         "range": {
-          "end_line": 8,
+          "end_line": 9,
           "line": 6
         },
         "uses": "review-code",

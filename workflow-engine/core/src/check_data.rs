@@ -30,7 +30,7 @@ pub(crate) struct StageInfo {
     pub name: Option<String>,
     pub outputs: BTreeSet<String>,
     pub references: Option<Pending>,
-    /// The template of each `with` value of a `uses` stage that holds a reference, checked as a value of this stage.
+    /// The template of each `with` value of a `uses` stage that holds a reference or an escape.
     pub with: Vec<Pending>,
 }
 

@@ -50,7 +50,9 @@ impl<'a> Checker<'a> {
             let allowed = matches!(*found, "name" | "outcome" | "outputs")
                 || crate::keys::is_stage_kind(found)
                 || (loop_key && kind == GateKind::Review);
-            if *found == "with" {
+            if *found == "with" && entries.contains_key("uses") {
+                continue;
+            } else if *found == "with" {
                 self.refuse_with(entry, at, &format!("a `{key}`"));
                 complete = false;
             } else if !allowed {

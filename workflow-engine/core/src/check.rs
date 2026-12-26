@@ -720,8 +720,10 @@ impl<'a> Checker<'a> {
         let agent = entries
             .get("agent")
             .and_then(|entry| self.name_of(entry, &child(at, "agent")).map(str::to_string));
+        // Beside `uses` the stage is only ambiguous, so its `with` is not reported.
         let with_refused = entries
             .get("with")
+            .filter(|_| !entries.contains_key("uses"))
             .map(|entry| self.refuse_with(entry, at, "an agent"))
             .is_some();
 

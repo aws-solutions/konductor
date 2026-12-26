@@ -141,7 +141,7 @@ impl<'a> Checker<'a> {
                 complete = false;
                 continue;
             }
-            match self.with_value_problem(text) {
+            match Self::with_value_problem(text) {
                 Some(message) => {
                     self.report(Code::InvalidValue, &key_at, found.value_span(), message);
                     complete = false;
@@ -162,8 +162,8 @@ impl<'a> Checker<'a> {
     }
 
     /// What is wrong with a `with` value as a whole: a character of Cc or Cf, more than the limit, or text around a
-    /// reference, since a reference renders as a param's value or an output's path and never as a file's content.
-    fn with_value_problem(&self, text: &str) -> Option<String> {
+    /// reference. A value is text, or one reference that renders as a param's value or an output's path.
+    fn with_value_problem(text: &str) -> Option<String> {
         if text.chars().any(is_cc_or_cf) {
             return Some(
                 "A `with` value must be one line with no control or format character.".to_string(),

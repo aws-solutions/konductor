@@ -2,11 +2,11 @@
   "diagnostics": [
     {
       "code": "INVALID_VALUE",
-      "column": 21,
-      "end_column": 4120,
-      "end_line": 8,
+      "column": 15,
+      "end_column": 4112,
+      "end_line": 9,
       "file": "with-value-rules.yml",
-      "line": 8,
+      "line": 9,
       "path": "stages.long.with.target",
       "severity": "error"
     },
@@ -14,9 +14,9 @@
       "code": "INVALID_VALUE",
       "column": 21,
       "end_column": 27,
-      "end_line": 11,
+      "end_line": 12,
       "file": "with-value-rules.yml",
-      "line": 11,
+      "line": 12,
       "path": "stages.line.with.target",
       "severity": "error"
     },
@@ -24,9 +24,9 @@
       "code": "INVALID_VALUE",
       "column": 21,
       "end_column": 31,
-      "end_line": 14,
+      "end_line": 15,
       "file": "with-value-rules.yml",
-      "line": 14,
+      "line": 15,
       "path": "stages.hidden.with.target",
       "severity": "error"
     }

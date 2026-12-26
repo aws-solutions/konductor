@@ -74,6 +74,25 @@ fn uses_beside_agent_is_only_stage_kind_ambiguous() {
 }
 
 #[test]
+fn with_beside_uses_and_another_kind_key_is_only_stage_kind_ambiguous() {
+    for kind in ["agent: k-developer", "human_review: Look."] {
+        let checked = check(&wf(&format!(
+            "uses: review-code\n{kind}\nwith: {{ target: a }}"
+        )));
+        assert_eq!(codes(&checked), ["STAGE_KIND_AMBIGUOUS"], "{kind}");
+    }
+}
+
+#[test]
+fn a_with_value_refuses_a_tab_and_the_joiners_that_typed_text_takes() {
+    use workflow_core::rules::is_cc_or_cf;
+    for c in ['\t', '\n', '\u{200b}', '\u{200c}', '\u{200d}'] {
+        assert!(is_cc_or_cf(c), "{c:?}");
+    }
+    assert!(!is_cc_or_cf('a'));
+}
+
+#[test]
 fn a_uses_value_that_is_not_a_string_is_wrong_type() {
     assert_eq!(
         one("uses: 5"),
@@ -178,32 +197,18 @@ fn the_view_of_a_uses_stage_has_its_kind_and_value_and_no_agent() {
 
 #[test]
 fn the_view_and_flow_show_carry_with_as_written_in_the_order_of_the_file() {
-    let text = wf("uses: review-code\nwith:\n  target: '{write.code}'\n  depth: shallow");
-    let text = text.replace(
-        "    agent: k-developer\n",
-        "    agent: k-developer\n    outputs: { code: src/feature.py }\n",
-    );
+    // `target` comes before `depth`, so a map in name order would differ.
+    let text = wf("uses: review-code\nwith:\n  target: '{run.goal}'\n  depth: shallow");
     let workflow = check(&text).workflow.expect("valid");
-    assert_eq!(
-        workflow.stages[1].with,
-        vec![
-            ("target".to_string(), "{write.code}".to_string()),
-            ("depth".to_string(), "shallow".to_string()),
-        ]
-    );
     let view = workflow_core::view::workflow_view(&workflow, &text);
-    let stage = &view.get("stages").and_then(|s| s.as_array()).unwrap()[1];
-    let expected = r#"{"target":"{write.code}","depth":"shallow"}"#;
-    assert_eq!(
-        stage.get("with").map(|w| w.compact()).as_deref(),
-        Some(expected)
-    );
-    let shown = workflow.to_json();
-    let stage = &shown.get("stages").and_then(|s| s.as_array()).unwrap()[1];
-    assert_eq!(
-        stage.get("with").map(|w| w.compact()).as_deref(),
-        Some(expected)
-    );
+    for json in [view, workflow.to_json()] {
+        let stage = &json.get("stages").and_then(|s| s.as_array()).unwrap()[1];
+        let with = stage.get("with").map(|w| w.compact());
+        assert_eq!(
+            with.as_deref(),
+            Some(r#"{"target":"{run.goal}","depth":"shallow"}"#)
+        );
+    }
 }
 
 /// A catalog that records the agent ids it is asked for and finds an ambiguous definition for each.
