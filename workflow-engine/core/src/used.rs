@@ -155,7 +155,9 @@ impl Used {
 }
 
 /// The `uses` values of a workflow text that are valid, in the order of its stages, read whether or not the text
-/// checks clean, so a cycle through a broken workflow is found.
+/// checks clean, so a cycle through a broken workflow is found. A stage that also has another kind key is that kind,
+/// as the check reads it, so its `uses` is not a step. This list must hold every value that `read_uses` resolves:
+/// [`first_error`] checks only a workflow that reaches no cycle, and its checks end only then.
 fn uses_values(text: &str) -> Vec<String> {
     let map = SourceMap::new(text);
     let Some(Node::Map(root)) = load(text, &map).root else {
@@ -169,7 +171,15 @@ fn uses_values(text: &str) -> Vec<String> {
         .items
         .iter()
         .filter_map(|stage| match stage {
-            Node::Map(stage) => stage.entries.iter().find(|e| e.key.text == "uses"),
+            Node::Map(stage) => {
+                let other = ["agent", "human_review", "human_input"];
+                let kind = |e: &&crate::yaml::Entry| other.contains(&e.key.text.as_str());
+                let entries = || stage.entries.iter().filter(|e| !e.duplicate);
+                entries()
+                    .find(kind)
+                    .is_none()
+                    .then(|| entries().find(|e| e.key.text == "uses"))?
+            }
             _ => None,
         })
         .filter_map(|entry| match &entry.value {

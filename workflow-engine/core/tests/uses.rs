@@ -470,3 +470,20 @@ fn a_used_workflow_is_checked_through_the_resolver_so_its_own_missing_target_mak
         d.message
     );
 }
+
+#[test]
+fn a_uses_value_beside_another_kind_key_is_no_step_of_the_walk() {
+    let mut workflows = Workflows::default();
+    let ambiguous = using_twice("").replace(
+        "    agent: k-developer\n",
+        "    agent: k-developer\n    uses: t\n",
+    );
+    workflows.texts.insert("x".into(), ambiguous);
+    let checked = reached(&wf("uses: x"), &workflows);
+    let d = only(&checked);
+    assert_eq!(
+        (d.code.as_str(), d.path.as_str()),
+        ("USES_TARGET_INVALID", "stages.check.uses")
+    );
+    assert!(d.message.contains("STAGE_KIND_AMBIGUOUS"), "{}", d.message);
+}
