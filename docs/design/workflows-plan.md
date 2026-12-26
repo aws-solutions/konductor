@@ -2320,8 +2320,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 - **Adds:** `parent` on a run state and `child_run` on a stage state and on a pass, the reason `CHILD_FAILED` with the
   code of that name in `core/src/result.rs` (it repeats under `on_fail`), the `child_run` field of `stage_state` events
-  and its replay from the state, the reading of a missing field as `null`, and the changes to the run-state table and
-  the text of the dead-owner sweep that reads a `uses` stage. `CONTRACT_REASONS` in
+  and its replay from the state, the reading of a missing field as `null`, and the changes to the run-state table.
+  The dead-owner settle of child runs is 7e8's. `CONTRACT_REASONS` in
   `workflow-engine/core/tests/stage_result.rs` gains `CHILD_FAILED` with a comment that the contract lists it from 7g3.
   No child run starts.
 - **Needs:** 7a.
