@@ -2343,7 +2343,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Tests:** a reader that finds the lock held by the run at the top and does not settle a fixture child run; a stop
   rule asked from a child run, which reads the run at the top from the lock; one that
   finds it held by an unrelated run, which leaves the child run unsettled too; 21 fixture
-  runs with child runs among them, which keep `stages/` of the newest 20 trees, a tree removed whole; and a start of a
+  trees, some with child runs, which keep `stages/` of the newest 20 trees, the oldest tree removed whole; and a start of a
   child run, passed to the rule as the run being started, which removes nothing.
 - **Demo:** a test reads a fixture child run under a live lock of its parent as `running`.
 
