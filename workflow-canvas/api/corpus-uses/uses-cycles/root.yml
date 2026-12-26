@@ -1,0 +1,17 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A reuse case.
+stages:
+  - name: to-s
+    uses: s
+  - name: to-t
+    uses: t
+  - name: to-v
+    uses: v
+  - name: to-r
+    uses: r
+  - name: to-b
+    uses: b
+  - name: to-y
+    uses: y

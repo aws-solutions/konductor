@@ -308,6 +308,7 @@ impl workflow_core::Resolver for Workflows {
 
     fn resolve(&self, _: workflow_core::Place, uses: &str) -> workflow_core::Resolution {
         self.asked.set(self.asked.get() + 1);
+        assert!(self.asked.get() <= 200, "more than 200 lookups");
         let found = self.texts.get(uses).map(|text| workflow_core::Resolved {
             place: workflow_core::Place::Project,
             bytes: text.clone().into_bytes(),
@@ -368,4 +369,123 @@ fn a_name_that_no_workflow_has_is_a_missing_target() {
         (d.code.as_str(), place(d)),
         ("USES_TARGET_MISSING", (12, 11, 12, 22))
     );
+}
+
+/// A workflow whose stages `a` and `b` both use `next`, or that has no `uses` stage when `next` is empty.
+fn using_twice(next: &str) -> String {
+    let stages = if next.is_empty() {
+        "  - name: a\n    agent: k-developer\n".to_string()
+    } else {
+        format!("  - name: a\n    uses: {next}\n  - name: b\n    uses: {next}\n")
+    };
+    format!(
+        "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Pass it on.\nstages:\n{stages}"
+    )
+}
+
+#[test]
+fn a_chain_of_40_workflows_that_each_use_the_next_twice_is_walked_once() {
+    // The check runs on a thread, so a walk that repeats fails the test in ten seconds instead of hanging it.
+    let (done, answer) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut workflows = Workflows::default();
+        for n in 0..40 {
+            let next = if n == 39 {
+                String::new()
+            } else {
+                format!("w{}", n + 1)
+            };
+            workflows.texts.insert(format!("w{n}"), using_twice(&next));
+        }
+        let checked = reached(&wf("uses: w0"), &workflows);
+        done.send((checked.diagnostics.len(), workflows.asked.get()))
+            .unwrap();
+    });
+    let answer = answer.recv_timeout(std::time::Duration::from_secs(10));
+    // One lookup for each `uses` value: `w0` from the checked file and the next one from each workflow.
+    assert_eq!(answer.expect("the check returns"), (0, 40));
+}
+
+#[test]
+fn a_used_workflow_that_uses_the_checked_file_is_a_cycle_whatever_the_resolver_finds_for_it() {
+    let mut workflows = Workflows::default();
+    workflows.texts.insert("x".into(), using_twice("t"));
+    // The resolver's own text for the checked file has no `uses` stage, as a saved file before an edit would.
+    workflows.texts.insert("t".into(), using_twice(""));
+    let checked = reached(&wf("uses: x"), &workflows);
+    let d = only(&checked);
+    assert_eq!(
+        (d.code.as_str(), d.path.as_str()),
+        ("USES_CYCLE", "stages.check.uses")
+    );
+}
+
+#[test]
+fn a_cycle_beside_a_broken_with_entry_reports_both() {
+    let mut workflows = Workflows::default();
+    workflows.texts.insert("loop".into(), using_twice("loop"));
+    // The value and the key of an entry share its path, so the place tells them apart.
+    for (with, code, path, at) in [
+        (
+            "with: { target: \"a\\nb\" }",
+            "INVALID_VALUE",
+            "stages.check.with.target",
+            (13, 21, 13, 27),
+        ),
+        (
+            "with: { Target: a }",
+            "INVALID_NAME",
+            "stages.check.with.Target",
+            (13, 13, 13, 19),
+        ),
+    ] {
+        let checked = reached(&wf(&format!("uses: loop\n{with}")), &workflows);
+        let found: Vec<(&str, &str)> = checked
+            .diagnostics
+            .iter()
+            .map(|d| (d.code.as_str(), d.path.as_str()))
+            .collect();
+        assert_eq!(
+            found,
+            [("USES_CYCLE", "stages.check.uses"), (code, path)],
+            "{with}"
+        );
+        assert_eq!(place(&checked.diagnostics[1]), at, "{with}");
+    }
+}
+
+#[test]
+fn a_used_workflow_is_checked_through_the_resolver_so_its_own_missing_target_makes_it_invalid() {
+    let mut workflows = Workflows::default();
+    workflows.texts.insert("x".into(), using_twice("y"));
+    let checked = reached(&wf("uses: x"), &workflows);
+    let d = only(&checked);
+    assert_eq!(
+        (d.code.as_str(), d.path.as_str()),
+        ("USES_TARGET_INVALID", "stages.check.uses")
+    );
+    assert!(
+        d.message.contains("USES_TARGET_MISSING at line 7"),
+        "{}",
+        d.message
+    );
+}
+
+#[test]
+fn a_uses_value_beside_another_kind_key_is_no_step_of_the_walk() {
+    let mut workflows = Workflows::default();
+    let ambiguous = using_twice("").replace(
+        "    agent: k-developer\n",
+        "    agent: k-developer\n    uses: t\n",
+    );
+    workflows.texts.insert("x".into(), ambiguous);
+    // `t` is the checked file, so a walk that took the step would find a cycle.
+    workflows.texts.insert("t".into(), using_twice(""));
+    let checked = reached(&wf("uses: x"), &workflows);
+    let d = only(&checked);
+    assert_eq!(
+        (d.code.as_str(), d.path.as_str()),
+        ("USES_TARGET_INVALID", "stages.check.uses")
+    );
+    assert!(d.message.contains("STAGE_KIND_AMBIGUOUS"), "{}", d.message);
 }

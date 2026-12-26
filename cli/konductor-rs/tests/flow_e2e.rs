@@ -530,6 +530,17 @@ fn a_user_file_does_not_reach_a_project_workflow() {
     assert!(one_missing_target(&answer), "{answer:?}");
 }
 
+#[cfg(feature = "preview-slice-7")]
+#[test]
+fn a_file_that_uses_itself_is_a_cycle() {
+    let project = Project::new("uses-self");
+    project.write("check.yml", &uses_file("check"));
+    let answer = check_codes(&project, "check");
+    assert_eq!(answer.0, 65, "{answer:?}");
+    assert_eq!(answer.1.len(), 1, "{answer:?}");
+    assert_eq!(answer.1[0][..2], ["USES_CYCLE", "stages.check.uses"]);
+}
+
 #[test]
 fn check_reports_the_place_of_each_problem_in_text_mode() {
     let project = Project::new("place");

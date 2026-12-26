@@ -60,6 +60,7 @@ fn the_codes_are_those_of_the_spec_in_its_order() {
             "LOOP_TOO_LONG",
             "USES_TARGET_MISSING",
             "USES_TARGET_INVALID",
+            "USES_CYCLE",
         ]
     );
 }
@@ -141,20 +142,25 @@ fn every_code_is_raised_by_some_case() {
     assert_eq!(raised, first_file);
 }
 
-/// A resolver that finds `broken`, a workflow with an error, and nothing else.
+/// A resolver that finds `broken`, a workflow with an error, and `loop`, which uses itself, and nothing else.
 #[cfg(feature = "preview-slice-7")]
-struct OneBroken;
+struct BrokenAndLoop;
 
 #[cfg(feature = "preview-slice-7")]
-impl workflow_core::Resolver for OneBroken {
+impl workflow_core::Resolver for BrokenAndLoop {
     fn reads_files(&self) -> bool {
         true
     }
 
     fn resolve(&self, _: workflow_core::Place, uses: &str) -> workflow_core::Resolution {
-        let found = (uses == "broken").then(|| workflow_core::Resolved {
+        let bytes = match uses {
+            "broken" => b"stages: 5\n".to_vec(),
+            "loop" => b"stages:\n  - name: again\n    uses: loop\n".to_vec(),
+            _ => Vec::new(),
+        };
+        let found = (!bytes.is_empty()).then(|| workflow_core::Resolved {
             place: workflow_core::Place::Project,
-            bytes: b"stages: 5\n".to_vec(),
+            bytes,
             source: Box::new(MemorySource::default()),
         });
         workflow_core::Resolution {
@@ -170,11 +176,12 @@ fn every_reuse_code_is_raised_through_a_resolver() {
     let cases = [
         (Code::UsesTargetMissing, "nowhere"),
         (Code::UsesTargetInvalid, "broken"),
+        (Code::UsesCycle, "loop"),
     ];
     for (code, target) in cases {
         let text = edit("    agent: k-architect", &format!("    uses: {target}"));
         let reach = workflow_core::Reach {
-            resolver: &OneBroken,
+            resolver: &BrokenAndLoop,
             place: workflow_core::Place::Project,
         };
         let checked =
