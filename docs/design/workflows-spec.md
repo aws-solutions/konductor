@@ -1363,8 +1363,9 @@ stages:
   stage: the evidence rule of [Stage result](#stage-result) holds for the declared outputs, and the `done_when` checks of
   this file run after the child run passes. `flow show` prints `uses` and `with` as written and does not expand the
   used workflow. The stage names no agent, so the ambiguity check skips it, and it adds no agent and no prompt
-  file to the trust hash, which covers the workflows it reaches, as the Trust bullet below says, and the repo tool
-  configuration files whole, whatever the stages. The trust summary lists no
+  file to the trust hash; the hash covers the workflows it reaches, as the Trust bullet of [Resume, verify and trust
+  with reuse](#resume-verify-and-trust-with-reuse) says, and the repo tool configuration files whole, whatever the
+  stages. The trust summary lists no
   agent for it. The trust question names its `uses` value in place of an agent and shows no prompt.
 - **`with`.** `with` sets params of the used workflow. Its rules, in the order they are checked. An entry
   reports the first rule it fails and no other, so `with: { Bad: 5 }` is `WRONG_TYPE` only:
@@ -1420,7 +1421,7 @@ stages:
   rule (a param of the used workflow, not `goal`), the param rule above and the `human_input` and `human_review` reach
   rules are not checked for any of these stages. The shape, key-pattern, value and reference rules of `with` are checked.
 - **Cycles and depth.** A workflow is told apart by its place and name. A level is one `uses` step to a target that
-  resolves, and the chain is the path of `uses` from the checked file to the workflow being read. A `uses` stage is
+  resolves, and a chain is a path of `uses` steps down from a workflow. A `uses` stage is
   `USES_CYCLE`, at its `uses` value, when a path of `uses` that starts at this stage, at any depth, reaches a workflow
   already on that path, the file that holds the stage included, and it reports no other `USES_` code. A chain of `uses` has at most 3 levels below the checked file, so a stage whose used workflow
   already has a chain of 3 or more levels below it is `USES_TOO_DEEP`, at its `uses` value. In either case the used
