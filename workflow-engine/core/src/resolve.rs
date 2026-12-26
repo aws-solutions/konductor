@@ -134,5 +134,9 @@ mod tests {
         let alone = crate::check_text("t", text, &NoFiles, None);
         assert_eq!(through.diagnostics, alone.diagnostics);
         assert_eq!(through.workflow, alone.workflow);
+        // A target that is not read is not missing.
+        if cfg!(feature = "preview-slice-7") {
+            assert_eq!(through.diagnostics, vec![]);
+        }
     }
 }

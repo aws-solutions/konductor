@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: Write a feature and get it through review.
+stages:
+  - name: write
+    agent: k-developer
+    prompt: Write the feature. On pass 2 or later, read REVIEW.md and fix what it says.
+    outputs: { code: src/feature.py }
+  - name: check
+    uses: review-code
+    with:
+      target: '{write.code}'
+    on_fail: write
+    max_iterations: 3

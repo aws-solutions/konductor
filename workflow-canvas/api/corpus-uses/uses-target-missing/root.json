@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "USES_TARGET_MISSING",
+      "column": 11,
+      "end_column": 18,
+      "end_line": 7,
+      "file": "root.yml",
+      "line": 7,
+      "path": "stages.check.uses",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

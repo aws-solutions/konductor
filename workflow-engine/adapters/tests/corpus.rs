@@ -7,6 +7,8 @@
 //! Set `UPDATE_CORPUS=1` to write the `.json` files from this loader (and the `.rust.json` files of the listed
 //! divergences). Read the diff before it is committed: a disagreement with the stub is a bug in one of them.
 
+mod common;
+
 use std::fs;
 use std::path::PathBuf;
 
@@ -305,14 +307,94 @@ fn every_uses_case_gives_its_expected_result() {
     assert!(wrong.is_empty(), "these reuse cases differ: {wrong:?}");
 }
 
-/// A loop code is raised by a case of the loop folder, and every other code by a case of the main folder. The reuse
-/// folder is read in every build: this test reads the files and checks no case.
+/// The answer to a folder case of the reuse corpus: `<case>/root.yml`, checked as the project workflow `root`
+/// through a resolver over the case's `project/`, `user/` and `library/` folders, the last as a test-only Library.
+#[cfg(feature = "preview-slice-7")]
+fn folder_answer(case: &std::path::Path) -> Json {
+    use workflow_adapters::{FileSource, Library, Lookup, Row};
+    let place = common::TempDir::new("corpus-case");
+    let copy = |from: &str, to: &str| {
+        for entry in fs::read_dir(case.join(from)).into_iter().flatten() {
+            let path = entry.unwrap().path();
+            let name = path.file_name().unwrap().to_str().unwrap().to_string();
+            place.write(
+                &format!("{to}/.konductor/workflows/{name}"),
+                &fs::read(&path).unwrap(),
+            );
+        }
+    };
+    copy("project", "project");
+    copy("user", "user");
+    let text = fs::read_to_string(case.join("root.yml")).unwrap();
+    place.write("project/.konductor/workflows/root.yml", text.as_bytes());
+    let rows = fs::read_dir(case.join("library")).into_iter().flatten();
+    let rows = rows.map(|entry| {
+        let path = entry.unwrap().path();
+        Row {
+            stem: path.file_stem().unwrap().to_str().unwrap().to_string(),
+            title: "A case".to_string(),
+            summary: "A corpus case.".to_string(),
+            waits: None,
+            text: Some(fs::read_to_string(&path).unwrap()),
+        }
+    });
+    let library = Library::from_rows(rows.collect()).expect("the library of the case");
+    let (project, user) = (place.path().join("project"), place.path().join("user"));
+    let lookup = Lookup::new(&project, Some(&user)).with_shipped(&library);
+    let reach = workflow_core::Reach {
+        resolver: &lookup,
+        place: workflow_core::Place::Project,
+    };
+    let checked = check_text("root", &text, &FileSource::under(&project), Some(reach));
+    comparable(&check_response(&checked, &text))
+}
+
+/// The folder cases of the reuse corpus: each `<case>/root.json` is the answer to its `root.yml`.
+#[cfg(feature = "preview-slice-7")]
+#[test]
+fn every_uses_folder_case_gives_its_expected_result() {
+    let update = std::env::var_os("UPDATE_CORPUS").is_some();
+    let mut cases: Vec<PathBuf> = fs::read_dir(uses_corpus_dir())
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.join("root.yml").is_file())
+        .collect();
+    cases.sort();
+    assert!(
+        cases.len() >= 4,
+        "the reuse corpus has {} folder cases",
+        cases.len()
+    );
+    let mut wrong = Vec::new();
+    for case in cases {
+        let actual = folder_answer(&case);
+        let expected_path = case.join("root.json");
+        if update {
+            fs::write(&expected_path, format!("{}\n", actual.pretty())).unwrap();
+            continue;
+        }
+        let expected = fs::read_to_string(&expected_path).expect("root.json");
+        if json::parse(&expected).expect("expected JSON") != actual {
+            wrong.push(case.file_name().unwrap().to_string_lossy().into_owned());
+        }
+    }
+    assert!(wrong.is_empty(), "these folder cases differ: {wrong:?}");
+}
+
+/// A loop code is raised by a case of the loop folder, a reuse code by a case of the reuse folder, and every other code
+/// by a case of the main folder. The reuse folder is read in every build, with the `root.json` of each folder case:
+/// this test reads the files and checks no case.
 #[test]
 fn every_diagnostic_code_is_in_the_corpus() {
     let folders = [corpus_dir(), loop_corpus_dir(), uses_corpus_dir()];
     let mut seen = std::collections::BTreeSet::new();
     for entry in folders.iter().flat_map(|dir| fs::read_dir(dir).unwrap()) {
         let path = entry.unwrap().path();
+        let path = if path.is_dir() {
+            path.join("root.json")
+        } else {
+            path
+        };
         if path.extension().is_some_and(|e| e == "json")
             && !path.to_string_lossy().ends_with(".rust.json")
             && path.file_name().is_some_and(|name| name != NOT_A_CASE)

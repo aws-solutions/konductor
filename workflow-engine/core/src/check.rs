@@ -22,7 +22,7 @@ use crate::model::{
     DEFAULT_MAX_ITERATIONS,
 };
 use crate::report::{quote, to_diagnostics, Problem, Seg, Span};
-use crate::resolve::{Reach, Resolution};
+use crate::resolve::Reach;
 use crate::rules::{
     code_points, decode_file, is_name, is_reserved_stage_name, is_semver, path_problem, NAME_RULE,
 };
@@ -228,8 +228,9 @@ pub(crate) struct Checker<'a> {
     pub(crate) uses_values: BTreeMap<usize, (Vec<Seg>, Span)>,
     // How the targets of the `uses` stages are reached, when they are read at all.
     pub(crate) reach: Option<Reach<'a>>,
-    // shortcut: what each `uses` stage reached, by stage index, which no rule reads until the target codes do.
-    pub(crate) targets: BTreeMap<usize, Resolution>,
+    // The target code of each distinct `uses` value and its message, or `None` for a target that checks clean, so each
+    // distinct `uses` value is resolved and checked once.
+    pub(crate) targets: BTreeMap<String, Option<(Code, String)>>,
     // The paths that the stages declare as outputs, for the paths of the gates.
     pub(crate) output_paths: Vec<crate::check_gate::OutputPath>,
     // The bytes of each prompt file as read, for the trust hash.

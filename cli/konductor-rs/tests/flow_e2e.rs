@@ -409,7 +409,7 @@ fn a_gate_file_checks_clean_and_flow_run_without_a_terminal_refuses_it() {
     );
 }
 
-/// A build with the reuse keys checks a `uses` file without reading its target, `flow show` prints `uses` and does not
+/// A build with the reuse keys checks a `uses` file whose target checks clean, `flow show` prints `uses` and does not
 /// expand the used workflow, and `flow run` refuses the file as a usage error.
 #[cfg(feature = "preview-slice-7")]
 #[test]
@@ -417,10 +417,10 @@ fn a_uses_file_checks_clean_shows_its_value_and_flow_run_refuses_it() {
     let project = Project::new("uses");
     let text = "format: konductor/1\nversion: 0.1.0\nname: parent\nintent:\n  outcome: Review.\nstages:\n  - name: check\n    uses: review-code\n";
     project.write("parent.yml", text);
-    // The used workflow does not check clean and has a stage `inner`, so reading or expanding it would show.
+    // The used workflow has a stage `inner`, so expanding it would show.
     project.write(
         "review-code.yml",
-        "format: konductor/1\nversion: 0.1.0\nname: review-code\nintent:\n  outcome: Review.\nstages:\n  - name: inner\n    agent: 5\n",
+        "format: konductor/1\nversion: 0.1.0\nname: review-code\nintent:\n  outcome: Review.\nstages:\n  - name: inner\n    agent: k-developer\n",
     );
     let output = project.flow(&["check", "parent", "--json"]);
     assert_eq!(exit(&output), 0, "{}", stdout(&output));
@@ -440,6 +440,94 @@ fn a_uses_file_checks_clean_shows_its_value_and_flow_run_refuses_it() {
         "{}",
         stderr(&output)
     );
+}
+
+/// The workflow pair of the spec's Reuse keys, which the tests and demos that name `ship-feature` or `review-code` use.
+#[cfg(feature = "preview-slice-7")]
+const REUSE_FIXTURE: [(&str, &str); 2] = [
+    (
+        "ship-feature.yml",
+        include_str!("fixtures/reuse/.konductor/workflows/ship-feature.yml"),
+    ),
+    (
+        "review-code.yml",
+        include_str!("fixtures/reuse/.konductor/workflows/review-code.yml"),
+    ),
+];
+
+/// A file whose stage `check` uses `target`, in the project.
+#[cfg(feature = "preview-slice-7")]
+fn uses_file(target: &str) -> String {
+    format!("format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Use one.\nstages:\n  - name: check\n    uses: {target}\n")
+}
+
+/// The exit code of `flow check --json` on `name`, and each diagnostic's code, path and message.
+#[cfg(feature = "preview-slice-7")]
+fn check_codes(project: &Project, name: &str) -> (i32, Vec<[String; 3]>) {
+    let output = project.flow(&["check", name, "--json"]);
+    let report = workflow_core::json::parse(&stdout(&output)).expect("json");
+    let field = |d: &workflow_core::json::Json, key| {
+        d.get(key).and_then(|v| v.as_str()).unwrap().to_string()
+    };
+    let found = report
+        .get("diagnostics")
+        .and_then(|d| d.as_array())
+        .unwrap();
+    let found = found
+        .iter()
+        .map(|d| [field(d, "code"), field(d, "path"), field(d, "message")]);
+    (exit(&output), found.collect())
+}
+
+/// Whether the answer is one `USES_TARGET_MISSING` at the `uses` value of the stage `check`.
+#[cfg(feature = "preview-slice-7")]
+fn one_missing_target(answer: &(i32, Vec<[String; 3]>)) -> bool {
+    let at_uses = |d: &[String; 3]| d[0] == "USES_TARGET_MISSING" && d[1] == "stages.check.uses";
+    answer.0 == 65 && answer.1.len() == 1 && at_uses(&answer.1[0])
+}
+
+#[cfg(feature = "preview-slice-7")]
+#[test]
+fn the_reuse_fixture_checks_clean() {
+    let project = Project::new("reuse-fixture");
+    for (name, text) in REUSE_FIXTURE {
+        project.write(name, text);
+    }
+    assert_eq!(check_codes(&project, "ship-feature"), (0, vec![]));
+}
+
+#[cfg(feature = "preview-slice-7")]
+#[test]
+fn a_planned_library_row_and_a_skipped_file_before_a_built_in_one_are_missing_targets() {
+    let project = Project::new("uses-missing");
+    for (name, target) in [
+        ("planned", "k-design-doc-creation"),
+        ("library", "library/k-design-doc-creation"),
+    ] {
+        project.write(&format!("{name}.yml"), &uses_file(target));
+        let answer = check_codes(&project, name);
+        assert!(one_missing_target(&answer), "{target}: {answer:?}");
+    }
+    // A project file of a built-in name that is not UTF-8 is passed over, and the built-in one is not used for it.
+    std::fs::write(
+        project.root.join(".konductor/workflows/k-plan.yml"),
+        [0xff, 0xfe],
+    )
+    .unwrap();
+    project.write("skipped.yml", &uses_file("k-plan"));
+    let answer = check_codes(&project, "skipped");
+    assert!(one_missing_target(&answer), "{answer:?}");
+    assert!(answer.1[0][2].contains("`library/k-plan`"), "{answer:?}");
+}
+
+#[cfg(feature = "preview-slice-7")]
+#[test]
+fn a_user_file_does_not_reach_a_project_workflow() {
+    let project = Project::new("uses-user");
+    project.write("child.yml", REUSE_FIXTURE[1].1);
+    project.write_user("parent.yml", &uses_file("child"));
+    let answer = check_codes(&project, "parent");
+    assert!(one_missing_target(&answer), "{answer:?}");
 }
 
 #[test]

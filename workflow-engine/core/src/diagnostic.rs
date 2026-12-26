@@ -29,11 +29,14 @@ pub enum Code {
     LoopTargetInvalid,
     LoopOverlap,
     LoopTooLong,
+    // The reuse codes of slice 7.
+    UsesTargetMissing,
+    UsesTargetInvalid,
 }
 
 impl Code {
     /// Every code, in the order the spec lists them.
-    pub const ALL: [Code; 19] = [
+    pub const ALL: [Code; 21] = [
         Code::YamlSyntax,
         Code::YamlUnsupported,
         Code::NotAMapping,
@@ -53,6 +56,8 @@ impl Code {
         Code::LoopTargetInvalid,
         Code::LoopOverlap,
         Code::LoopTooLong,
+        Code::UsesTargetMissing,
+        Code::UsesTargetInvalid,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -76,6 +81,8 @@ impl Code {
             Code::LoopTargetInvalid => "LOOP_TARGET_INVALID",
             Code::LoopOverlap => "LOOP_OVERLAP",
             Code::LoopTooLong => "LOOP_TOO_LONG",
+            Code::UsesTargetMissing => "USES_TARGET_MISSING",
+            Code::UsesTargetInvalid => "USES_TARGET_INVALID",
         }
     }
 

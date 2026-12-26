@@ -149,3 +149,36 @@ fn a_project_file_that_is_a_link_beside_a_shipped_workflow_finds_nothing() {
     assert_eq!(resolution.skipped, [Place::Project]);
     assert!(resolution.target().is_none());
 }
+
+#[cfg(feature = "preview-slice-7")]
+#[test]
+fn a_bare_uses_value_in_a_shipped_workflow_is_a_missing_target() {
+    let workflow = "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Plan it.\nstages:\n  - name: work\n    agent: k-developer\n";
+    let row = |stem: &str| Row {
+        stem: stem.to_string(),
+        title: "A title".to_string(),
+        summary: "A summary.".to_string(),
+        waits: None,
+        text: Some(workflow.to_string()),
+    };
+    let table = Library::from_rows(vec![row("plan")]).expect("table");
+    let lookup = Lookup::without_project(None).with_shipped(&table);
+    let reach = workflow_core::Reach {
+        resolver: &lookup,
+        place: Place::Shipped,
+    };
+    for (uses, codes) in [
+        ("plan", vec![("USES_TARGET_MISSING", "stages.work.uses")]),
+        ("library/plan", vec![]),
+    ] {
+        let text = workflow.replace("    agent: k-developer", &format!("    uses: {uses}"));
+        let source = workflow_adapters::FileSource::empty();
+        let checked = workflow_core::check_text("t", &text, &source, Some(reach));
+        let found: Vec<(&str, &str)> = checked
+            .diagnostics
+            .iter()
+            .map(|d| (d.code.as_str(), d.path.as_str()))
+            .collect();
+        assert_eq!(found, codes, "{uses}");
+    }
+}
