@@ -266,10 +266,10 @@ flowchart LR
 | 7a   | 5n                                   | 7a reads the build slice that 5n sets, and the stage kind and the `flow run` refusal come first, as a gate's did in 5a.                                        |
 | 7a12 | 7a                                   | The trust checks read the `uses` stage that 7a reads.                                                                                                                                                                                                                                                                                                     |
 | 7a1  | 7a                                   | The `with` values and the loop rules read the `uses` stage that 7a reads.                                                                                      |
-| 7a2  | 7a1                                  | Cross-file reading is a step of its own, after the rules of one file. A stage whose target 7a2 reads still counts 1 for each pass, as 7a1 sets.                     |
+| 7a2  | 7a1                                  | Cross-file reading is a step of its own, after the rules of one file. A stage whose target 7a2 reads counts 1 for each pass, as 7a1 sets.                     |
 | 7a3  | 7a2                                  | The target codes read what the resolver of 7a2 finds, and their cases join the corpus of 7a.                                                                   |
 | 7a4  | 7a3                                  | Cycles walk the workflows that 7a2 finds, in the folder-case form and target codes that 7a3 adds.                                                              |
-| 7a13 | 7a4                                  | Depth counts the levels of the chains that 7a4 walks.                                                                                                             |
+| 7a13 | 7a4                                  | Depth counts the levels below each used workflow and is kept beside the cycles that 7a4 finds.                                                                    |
 | 7a5  | 7a13                                 | The `with` keys and the child params read the used workflow that 7a2 finds, once 7a4 and 7a13 stop its cycles and depth.                                       |
 | 7a6  | 7a                                   | The server refuses the `uses` files that 7a's rules read, as 5a's server refused gate files.                                                                   |
 | 7a7  | 7a5, 7a13                            | Ordered after 7a5. The worst case counts the used workflows that 7a2 finds, once 7a4 and 7a13 stop cycles and depth.                                           |
@@ -1972,6 +1972,7 @@ checked at that Outcome from its `Holds` step.
 | Cycles and depth                          | a self use (A to S to S), a two-file cycle (A to T to U to T), a three-file cycle (A to V to W to X to V), a cycle back to `root.yml` (A to R to A), a chain that enters a cycle without being on it (A to B to C to B), and a cycle through a used workflow with an error (A to Y to Z to Y, with an error in Z) | Reuse keys, reach             | 7a4  | folder    | 7a4   | 11      | `USES_CYCLE` only at the `uses` value of the stage in the checked file that enters it                                                     |                                                                                                                                     |
 | Cycles and depth                          | a cycle below the used workflow (A to B to C to D to C)                                                                                                                                                                                                                                                  | Reuse keys, reach             | 7a4  | folder    | 7a4   | 3       | `USES_CYCLE` only at the `uses` value of A's stage                                                                                        |                                                                                                                                     |
 | Cycles and depth                          | a chain of 20 workflows, each using the next by two stages, looks each name up once from each place                                                                                                                                                                                                      | Reuse keys, reach             | 7a4  | unit only |       |         |                                                                                                                                           | no check answer shows how often a name is looked up                                                                                 |
+| Cycles and depth                          | the chain of 20 workflows of 7a4 finds the depth below each used workflow once                                                                                                                                                                                                                           | Reuse keys, reach             | 7a13 | unit only |       |         |                                                                                                                                           | no check answer shows how often a name is looked up                                                                                 |
 | Cycles and depth                          | a cycle whose chain is also too deep (A to B to C to D to E to B)                                                                                                                                                                                                                                        | Reuse keys, reach             | 7a13 | folder    | 7a13  | 4       | `USES_CYCLE` only at the `uses` value of A's stage                                                                                        |                                                                                                                                     |
 | Cycles and depth                          | the same name in two places                                                                                                                                                                                                                                                                              | Reuse keys, reach             | 7a4  | folder    | 7a4   | 2       | clean, pins `USES_CYCLE`                                                                                                                  |                                                                                                                                     |
 | Cycles and depth                          | A to B to C to D to E                                                                                                                                                                                                                                                                                    | Reuse keys, reach             | 7a13 | folder    | 7a13  | 4       | `USES_TOO_DEEP` at the `uses` value of A's stage                                                                                          |                                                                                                                                     |
@@ -2200,7 +2201,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 ### 7a4: Cycles
 
 - **Adds:** the code `USES_CYCLE`, and its place in the order of one `USES_` code for a stage, with the check of a used
-  workflow passing the resolver on, so the check walks each chain and stops at a workflow already on its path. The check keeps each used workflow's
+  workflow passing the resolver on, so the check walks the `uses` stages from the checked file and stops at a workflow already on its path. The check keeps each used workflow's
   cycle result by its place and name, so it walks each `uses` stage of the reach once. A cycle back to the
   root of a folder case is `USES_CYCLE` in the engine loader. `workflow-engine/core/tests/codes.rs` lists `USES_CYCLE`
   after the codes of 7a3, in spec order, raised through a resolver-backed check. 7a4 adds the folder cases whose `Holds` in the Corpus cases table is 7a4.
@@ -2217,9 +2218,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   `workflow-engine/core/tests/codes.rs` lists `USES_TOO_DEEP` after `USES_CYCLE`, raised through a resolver-backed
   check. 7a13 adds the folder cases whose `Holds` in the Corpus cases table is 7a13.
 - **Needs:** 7a4.
-- **Tests:** the test files that Adds names (`codes.rs`); its rows of [Corpus cases](#slice-7-reuse); the corpus suite, with the cases that Adds names; and
-  unit: the chain of 20 workflows of 7a4, which is `USES_TOO_DEEP` at both stages of the checked file and looks each
-  name up once from each place.
+- **Tests:** the test files that Adds names (`codes.rs`); its rows of [Corpus cases](#slice-7-reuse), its unit row among them; and the corpus suite, with the
+  cases that Adds names.
 - **Demo:** `flow check` on a chain A to B to C to D to E prints `USES_TOO_DEEP` at A's stage.
 
 ### 7a5: The used workflow's `with` keys and params
@@ -2387,11 +2387,12 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 - **Adds:** the start refusals over every workflow a run reaches (an agent that is not installed, a prompt or a param
   over its limit, with the params each child run would get), made before
-  any stage starts, with the child params computed by the rules of 7a5.
+  any stage starts, with the child params computed by the rules of 7a5. They go in a function of their own that
+  `run_workflow` calls after the refusal of 7a, which stays until 7e9, so the tests call that function.
 - **Needs:** 7a5, 7d2, 7d.
 - **Tests:** an agent that is missing two levels down, a param over its limit in a child and a rendered child prompt over its limit, each of which refuses the run before any session.
-- **Demo:** a test calls the runner below `flow run` on `ship-feature` with an agent missing from the used workflow and
-  sees the refusal before any session.
+- **Demo:** a test calls that function on `ship-feature` with an agent missing from the used workflow and sees the
+  refusal before any session.
 
 ### 7e: The runner starts a child run
 
@@ -2716,7 +2717,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   `startRun` of a trusted project workflow whose used workflow was edited, which answers 409 `trust_required`, and `resumeRun` of a halted
   parent of one, which answers the same; `startRun` of a file whose used workflow is broken, which answers 422
   `invalid_workflow` with `USES_TARGET_INVALID`; `resumeRun` of a halted parent, which starts a child run from its first
-  stage, reads the used workflow again and is not `workflow_changed` after an edit to it.
+  stage, reads the used workflow again and is not `workflow_changed` after an edit to it that `flow trust` records.
 - **Demo:** `curl` starts a run of `ship-feature` on the server of `flow view`.
 
 ### 7h4: The real server acts on child runs
