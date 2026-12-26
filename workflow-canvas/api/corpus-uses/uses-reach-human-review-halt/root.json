@@ -1,0 +1,42 @@
+{
+  "diagnostics": [],
+  "errors": 0,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 2
+    },
+    "valid": true
+  },
+  "view": {
+    "format": "konductor/1",
+    "intent": {
+      "outcome": "A reuse case."
+    },
+    "name": "root",
+    "stages": [
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "write",
+        "range": {
+          "end_line": 7,
+          "line": 6
+        }
+      },
+      {
+        "kind": "uses",
+        "name": "check",
+        "on_exhausted": "halt",
+        "on_fail": "write",
+        "range": {
+          "end_line": 11,
+          "line": 8
+        },
+        "uses": "reviews"
+      }
+    ],
+    "version": "0.1.0"
+  },
+  "warnings": 0
+}

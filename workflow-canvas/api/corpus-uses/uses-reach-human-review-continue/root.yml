@@ -1,0 +1,15 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A reuse case.
+stages:
+  - name: write
+    agent: k-developer
+  - name: near
+    uses: reviews
+    on_fail: write
+    on_exhausted: continue
+  - name: far
+    uses: b
+    on_fail: far
+    on_exhausted: continue

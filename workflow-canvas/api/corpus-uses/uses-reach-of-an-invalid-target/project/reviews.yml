@@ -1,0 +1,9 @@
+format: konductor/1
+intent:
+  outcome: A used workflow with an error.
+stages:
+  - name: work
+    agent: k-developer
+  - name: approve
+    human_review: Look at it.
+    outputs: { note: NOTE.md }
