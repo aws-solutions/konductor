@@ -32,11 +32,12 @@ pub enum Code {
     // The reuse codes of slice 7.
     UsesTargetMissing,
     UsesTargetInvalid,
+    UsesCycle,
 }
 
 impl Code {
     /// Every code, in the order the spec lists them.
-    pub const ALL: [Code; 21] = [
+    pub const ALL: [Code; 22] = [
         Code::YamlSyntax,
         Code::YamlUnsupported,
         Code::NotAMapping,
@@ -58,6 +59,7 @@ impl Code {
         Code::LoopTooLong,
         Code::UsesTargetMissing,
         Code::UsesTargetInvalid,
+        Code::UsesCycle,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -83,6 +85,7 @@ impl Code {
             Code::LoopTooLong => "LOOP_TOO_LONG",
             Code::UsesTargetMissing => "USES_TARGET_MISSING",
             Code::UsesTargetInvalid => "USES_TARGET_INVALID",
+            Code::UsesCycle => "USES_CYCLE",
         }
     }
 

@@ -1,0 +1,7 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A project workflow that uses the shipped one of its name.
+stages:
+  - name: to-library-x
+    uses: library/x

@@ -29,6 +29,7 @@ use crate::rules::{
 use crate::source::WorkflowSource;
 use crate::source_map::SourceMap;
 use crate::trust::TrustInputs;
+use crate::used::Shared;
 use crate::yaml::{load, Entry, Map, Node, ScalarKind};
 
 /// The result of checking one workflow.
@@ -88,6 +89,28 @@ pub fn check_text(
     source: &dyn WorkflowSource,
     reach: Option<Reach<'_>>,
 ) -> Checked {
+    let reach = reach.filter(|reach| reach.resolver.reads_files());
+    check_with(name, text, source, reach, Shared::default())
+}
+
+/// The check of a used workflow, which reads its own targets through the walk of the file that reaches it.
+pub(crate) fn check_reached(
+    name: &str,
+    text: &str,
+    source: &dyn WorkflowSource,
+    reach: Reach<'_>,
+    used: Shared,
+) -> Checked {
+    check_with(name, text, source, Some(reach), used)
+}
+
+fn check_with(
+    name: &str,
+    text: &str,
+    source: &dyn WorkflowSource,
+    reach: Option<Reach<'_>>,
+    used: Shared,
+) -> Checked {
     let build = BUILD_SLICE;
     let map = SourceMap::new(text);
     let loaded = load(text, &map);
@@ -105,8 +128,8 @@ pub fn check_text(
         loops: Vec::new(),
         gates: BTreeMap::new(),
         uses_values: BTreeMap::new(),
-        reach: reach.filter(|reach| reach.resolver.reads_files()),
-        targets: BTreeMap::new(),
+        reach,
+        used,
         output_paths: Vec::new(),
         prompt_bytes: BTreeMap::new(),
         prompt_reads: BTreeMap::new(),
@@ -228,9 +251,8 @@ pub(crate) struct Checker<'a> {
     pub(crate) uses_values: BTreeMap<usize, (Vec<Seg>, Span)>,
     // How the targets of the `uses` stages are reached, when they are read at all.
     pub(crate) reach: Option<Reach<'a>>,
-    // The target code of each distinct `uses` value and its message, or `None` for a target that checks clean, so each
-    // distinct `uses` value is resolved and checked once.
-    pub(crate) targets: BTreeMap<String, Option<(Code, String)>>,
+    // The workflows that the check reaches, shared with the checks of the used workflows under it.
+    pub(crate) used: Shared,
     // The paths that the stages declare as outputs, for the paths of the gates.
     pub(crate) output_paths: Vec<crate::check_gate::OutputPath>,
     // The bytes of each prompt file as read, for the trust hash.

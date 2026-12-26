@@ -1,0 +1,74 @@
+{
+  "diagnostics": [
+    {
+      "code": "USES_CYCLE",
+      "column": 11,
+      "end_column": 12,
+      "end_line": 7,
+      "file": "root.yml",
+      "line": 7,
+      "path": "stages.to-s.uses",
+      "severity": "error"
+    },
+    {
+      "code": "USES_CYCLE",
+      "column": 11,
+      "end_column": 12,
+      "end_line": 9,
+      "file": "root.yml",
+      "line": 9,
+      "path": "stages.to-t.uses",
+      "severity": "error"
+    },
+    {
+      "code": "USES_CYCLE",
+      "column": 11,
+      "end_column": 12,
+      "end_line": 11,
+      "file": "root.yml",
+      "line": 11,
+      "path": "stages.to-v.uses",
+      "severity": "error"
+    },
+    {
+      "code": "USES_CYCLE",
+      "column": 11,
+      "end_column": 12,
+      "end_line": 13,
+      "file": "root.yml",
+      "line": 13,
+      "path": "stages.to-r.uses",
+      "severity": "error"
+    },
+    {
+      "code": "USES_CYCLE",
+      "column": 11,
+      "end_column": 12,
+      "end_line": 15,
+      "file": "root.yml",
+      "line": 15,
+      "path": "stages.to-b.uses",
+      "severity": "error"
+    },
+    {
+      "code": "USES_CYCLE",
+      "column": 11,
+      "end_column": 12,
+      "end_line": 17,
+      "file": "root.yml",
+      "line": 17,
+      "path": "stages.to-y.uses",
+      "severity": "error"
+    }
+  ],
+  "errors": 6,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

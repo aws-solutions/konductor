@@ -308,6 +308,7 @@ impl workflow_core::Resolver for Workflows {
 
     fn resolve(&self, _: workflow_core::Place, uses: &str) -> workflow_core::Resolution {
         self.asked.set(self.asked.get() + 1);
+        assert!(self.asked.get() <= 200, "more than 200 lookups");
         let found = self.texts.get(uses).map(|text| workflow_core::Resolved {
             place: workflow_core::Place::Project,
             bytes: text.clone().into_bytes(),
@@ -368,4 +369,65 @@ fn a_name_that_no_workflow_has_is_a_missing_target() {
         (d.code.as_str(), place(d)),
         ("USES_TARGET_MISSING", (12, 11, 12, 22))
     );
+}
+
+/// A workflow whose stages `a` and `b` both use `next`, or that has no `uses` stage when `next` is empty.
+fn using_twice(next: &str) -> String {
+    let stages = if next.is_empty() {
+        "  - name: a\n    agent: k-developer\n".to_string()
+    } else {
+        format!("  - name: a\n    uses: {next}\n  - name: b\n    uses: {next}\n")
+    };
+    format!(
+        "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Pass it on.\nstages:\n{stages}"
+    )
+}
+
+#[test]
+fn a_chain_of_40_workflows_that_each_use_the_next_twice_is_walked_once() {
+    let mut workflows = Workflows::default();
+    for n in 0..40 {
+        let next = if n == 39 {
+            String::new()
+        } else {
+            format!("w{}", n + 1)
+        };
+        workflows.texts.insert(format!("w{n}"), using_twice(&next));
+    }
+    let checked = reached(&wf("uses: w0"), &workflows);
+    assert!(checked
+        .diagnostics
+        .iter()
+        .all(|d| d.code.as_str() != "USES_CYCLE"));
+    assert!(workflows.asked.get() <= 200);
+}
+
+#[test]
+fn a_cycle_beside_a_broken_with_entry_reports_both() {
+    let mut workflows = Workflows::default();
+    workflows.texts.insert("loop".into(), using_twice("loop"));
+    for (with, code, path) in [
+        (
+            "with: { target: \"a\\nb\" }",
+            "INVALID_VALUE",
+            "stages.check.with.target",
+        ),
+        (
+            "with: { Target: a }",
+            "INVALID_NAME",
+            "stages.check.with.Target",
+        ),
+    ] {
+        let checked = reached(&wf(&format!("uses: loop\n{with}")), &workflows);
+        let found: Vec<(&str, &str)> = checked
+            .diagnostics
+            .iter()
+            .map(|d| (d.code.as_str(), d.path.as_str()))
+            .collect();
+        assert_eq!(
+            found,
+            [("USES_CYCLE", "stages.check.uses"), (code, path)],
+            "{with}"
+        );
+    }
 }
