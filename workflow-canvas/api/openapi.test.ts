@@ -740,6 +740,16 @@ describe('workflow canvas API contract', () => {
       );
       const invalid = row('INVALID_VALUE');
       expect(invalid).toMatch(
+        /The four rules that need the used workflow to check clean are not checked for a stage with a `USES_` code, a `uses` value that is not a valid name, or a target that the check does not read\./,
+      );
+      expect(rows).toMatch(/\| `INVALID_VALUE` \| the value, or the key \|/);
+      expect(rows).toMatch(
+        /the key for `INVALID_NAME` and `INVALID_VALUE` where their rows say so/,
+      );
+      expect(row('USES_TOO_DEEP')).toMatch(
+        /A stage reports at most one `USES_` code: `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else `USES_TARGET_INVALID`\. A check that has no way to read other files reports none of the four\./,
+      );
+      expect(invalid).toMatch(
         /A `with` entry reports only the first rule it fails, in this order: its type, its key's pattern, a declared param, then its value and reference\./,
       );
       expect(row('LOOP_TOO_LONG')).toMatch(
