@@ -117,9 +117,9 @@ Claude native files. Those exports are slice 14.
 
 ## Order and dependencies
 
-The table above is one valid order. These are the dependencies. A Why sentence that begins "Ordered after X" marks X as an order
-choice for that step, which reads no code of X; the edge stays the path to X and to the steps X needs, for that
-step and for a later step that reads them:
+The table above is one valid order. These are the dependencies. A Why sentence that begins "Ordered after X" marks the edge to X as
+order only: the step reads no code of X. The edge stays in the table and the graph, and a later step that needs X,
+or what X needs, reaches it through this step:
 
 ```mermaid
 flowchart LR
@@ -2200,11 +2200,11 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 - **Adds:** in the real server, the refusals of [Run guards](#slice-7-reuse) that name 7a6, with the code of a planned
   Library row, reused for a `uses` file and checked after `invalid_workflow`, on the workflow routes as 5a refused a gate file
-  there. Each is a preview-only answer outside the contract, with the message of
+  there and on `resumeRun` of a `uses` run. Each is a preview-only answer outside the contract, with the message of
   7a.
 - **Needs:** 7a.
 - **Tests:** the refusals of [Run guards](#slice-7-reuse) that name 7a6, on a `uses` file that checks clean, each with
-  that message; `getWorkflow` of the same file, which is not refused.
+  that message, and for `resumeRun` on a fixture run whose kept copy holds a `uses` stage; `getWorkflow` of the same file, which is not refused.
 - **Demo:** in a build with `preview-slice-7`, `startRun` of a file with a `uses` stage answers 422 `not_available`.
 
 ### 7a7: The worst case
@@ -2563,13 +2563,15 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** in the stub, the lifts of [Run guards](#slice-7-reuse) that name 7g4, the `uses` entry that 7g puts in `STAGE_FIELDS`, which `stageFieldsOf` serves from here at
   `STUB_BUILD` 7, the place rule of `checkWorkflow` (the root's place, a project file for a root with no file), the callers of 7g4 in
   [Resolver callers](#slice-7-reuse), `scope` on a workflow
-  document, and the `used` map on the answers of `getWorkflow`, `openWorkflow` and `createWorkflow`. Its real-server skips are entries of `workflow-canvas/stub-api/test-support/real-server-skips.ts`.
+  document, and the `used` map on the answers of `getWorkflow`, `openWorkflow` and `createWorkflow`, with `trusted` reading the
+  hash of the reach. Its real-server skips are entries of `workflow-canvas/stub-api/test-support/real-server-skips.ts`.
 - **Needs:** 7g2.
 - **Tests:** the stub suite, with one case for each: the lifts of [Run guards](#slice-7-reuse) that name 7g4, each place
   rule of `checkWorkflow` on the stub's `checkText` function (the route test is 7g7's, since Run guards refuses the route
   until then), `scope` on a project root, a
   user root and a root with no file, a `used` view with each field, its `params` in the order of the used workflow's file, and the entries of `uses: a/b` and of a
-  stage with a `USES_` code, as the [`used` map](workflows-spec.md#reuse-canvas) gives them. The cases for the real server are skipped against it, each skip naming 7h.
+  stage with a `USES_` code, as the [`used` map](workflows-spec.md#reuse-canvas) gives them, and `trusted` false for a
+  trusted root whose used workflow was edited. The cases for the real server are skipped against it, each skip naming 7h.
 - **Demo:** `curl` on the stub answers a workflow document with a `uses` stage, its `used` map and its `scope`.
 
 ### 7g5: The stub reads child runs
@@ -2592,10 +2594,12 @@ The rule-group table gives the rule group of each step, in the subsections of
   `uses` stage that starts a child run, a child that fails, which gives the `uses` stage `CHILD_FAILED` with its
   `detail`, a repeat that starts another, a child that waits, with the `wait_ends_at` of its gate on each `uses`
   stage on the way, `stopRun`, `answerStage` and `sendStageInput` that take a child run's id, the 409 `gate_unverified` and
-  `answer_open` false of a waiting `uses` stage, and the `cannot_resume` reason `child_run` ahead of `not_halted`. Its real-server skips are entries of `workflow-canvas/stub-api/test-support/real-server-skips.ts`.
+  `answer_open` false of a waiting `uses` stage, and the `cannot_resume` reason `child_run` ahead of `not_halted`, with the trust check of `startRun` over the reach.
+  Its real-server skips are entries of `workflow-canvas/stub-api/test-support/real-server-skips.ts`.
 - **Needs:** 7g5.
 - **Tests:** the stub suite, with a case for each lift of [Run guards](#slice-7-reuse) that names 7g6, and cases
-  for a child that fails (`CHILD_FAILED` and its `detail` on the `uses` stage), a waiting child whose gate's
+  for a child that fails (`CHILD_FAILED` and its `detail` on the `uses` stage), a `startRun` of a trusted root whose
+  used workflow was edited, which answers 409 `trust_required`, a waiting child whose gate's
   `wait_ends_at` is on the `uses` stage, for a resume of a halted parent that starts a child run from its first stage, a run that starts a child run, a repeat that starts another child run, a
   waiting child answered by its id, typed input sent to a running child stage by its id, a stop by a child run's id and by a passed child's id (409 `not_running`), the 409 `gate_unverified` and `answer_open` false for a
   waiting `uses` stage, and the `child_run` reason of `cannot_resume` for a running child run's id, ahead of
