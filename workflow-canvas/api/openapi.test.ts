@@ -709,7 +709,7 @@ describe('workflow canvas API contract', () => {
       }
       const rows = spec.info.description.replace(/\s+/g, ' ');
       expect(rows).toMatch(
-        /\| `LOOP_TOO_LONG` \| an `on_fail` or `uses` value \| [^|]*a `uses` stage whose used workflow checks clean counts that workflow's worst case, its own `uses` stages included, for each of those passes\.[^|]*The position is the `uses` value when the stage that takes the sum over 100 is a `uses` stage/,
+        /\| `LOOP_TOO_LONG` \| an `on_fail` or `uses` value \| [^|]*a `uses` stage whose used workflow checks clean counts that workflow's worst case, its own `uses` stages included, once, or `max_iterations` times in a body\.[^|]*The position is the `uses` value when the stage that takes the sum over 100 is a `uses` stage/,
       );
       for (const code of [
         'USES_TARGET_MISSING',
@@ -721,6 +721,43 @@ describe('workflow canvas API contract', () => {
           new RegExp(`\\| \`${code}\` \\| the \`uses\` value \\|`),
         );
       }
+    });
+
+    it('gives the uses and with cases of WRONG_TYPE, INVALID_NAME and INVALID_VALUE', () => {
+      const rows = spec.info.description.replace(/\s+/g, ' ');
+      const row = (code: string) =>
+        rows.match(new RegExp(`\\| \`${code}\` \\|[^|]*\\|([^|]*)\\|`))?.[1] ??
+        '';
+      expect(row('WRONG_TYPE')).toMatch(
+        /`params`, `outputs` or `with` that is not a mapping/,
+      );
+      expect(row('WRONG_TYPE')).toMatch(
+        /`on_fail`, `on_exhausted` or `uses` text that is not a string, or a `with` value that is not a string/,
+      );
+      expect(row('INVALID_NAME')).toMatch(/a `with` key among them/);
+      expect(row('INVALID_NAME')).toMatch(
+        /A `uses` value is neither a workflow name nor `library\/` and a workflow name/,
+      );
+      const invalid = row('INVALID_VALUE');
+      expect(invalid).toMatch(
+        /A `uses` stage has a key that only a session reads[^.]*, except a second key that names a kind, which is only `STAGE_KIND_AMBIGUOUS`/,
+      );
+      expect(invalid).toMatch(/a stage of another kind has `with`/);
+      expect(invalid).toMatch(
+        /its reference is unknown, names a later stage or names an output of this stage, reported at the reference/,
+      );
+      expect(invalid).toMatch(
+        /a `with` key is `goal` or names no param of the used workflow, reported at the key/,
+      );
+      expect(invalid).toMatch(
+        /a param that the used workflow requires, with no default, gets no value [^.]*reported at the `uses` value once for each/,
+      );
+      expect(invalid).toMatch(
+        /a `uses` stage whose used workflow, at any depth, has a `human_input` stage is in a loop body or is its tail, reported at the `on_fail` of the loop/,
+      );
+      expect(invalid).toMatch(
+        /`on_exhausted: continue` is on a `uses` stage whose used workflow, at any depth, has a `human_review` stage, reported at the `on_exhausted` value/,
+      );
     });
 
     it('describes every diagnostic code, and only those', () => {

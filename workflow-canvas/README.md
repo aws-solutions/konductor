@@ -610,9 +610,10 @@ for an answer, and the stub keeps the wait of 60 minutes on its own clock. To se
 `waiting`, and answer it with `POST /api/runs/{id}/stages/approve/answer` and `{ "decision": "approve" }`.
 
 `STUB_BUILD=7` makes the stub a build at slice 7, as a binary built with the engine's `preview-slice-7` feature is: it
-reads the keys of slice 7, `uses` and `with`, and skips those of slices 3b and 6. Playwright starts the stub with it. A
-release is at slice 5, which names those keys and does not read them. A value other than `7` stops the command with a
-one-line error.
+takes the keys of slice 7, `uses` and `with`, and skips those of slices 3b and 6. Its checks of those keys are not there:
+it takes a `uses` stage or a `with` key and reports nothing about either. Playwright, `npm run stub` and the stub's
+vitest suite read it. A release names those keys and does not read them. A value other than `7` stops the command with a
+one-line error, and an empty one counts as unset.
 
 `STUB_WITHOUT` takes operations out of the `capabilities` of the session, as a
 comma separated list of `operationId`s, to show the page against a server that
@@ -803,7 +804,8 @@ The gate cases of the suite give the fake harness an entry that defers each gate
 run that waits for a person.
 
 Build the binary with the `preview-slice-7` feature (`cargo build --features preview-slice-7` in `cli/konductor-rs`, as the
-real-server workflow does), so that it reads the keys of slice 7 as the stub at `STUB_BUILD=7` does.
+real-server workflow does), so that it is a build at slice 7. The stub of the suite is at the slice of a release unless
+`STUB_BUILD=7` is set, so a case that depends on the build names the one it needs.
 
 The real-server suite needs the `flock(1)` program on the host, which the clock of the tests uses to see that the server
 has given the workspace lock back. Linux has it, and a stock macOS does not.
