@@ -1519,7 +1519,12 @@ fn add_claude_mismatches(
             .find(|d| d.runner == Runner::Claude)
     };
     let mut seen: Vec<&str> = Vec::new();
-    for stage in workflow.stages.iter().filter(|stage| stage.gate.is_none()) {
+    for stage in workflow
+        .stages
+        .iter()
+        // A `uses` stage names no agent. Its empty id would find no definition, so this filter states the rule.
+        .filter(|stage| stage.gate.is_none() && stage.uses.is_none())
+    {
         let agent = stage.agent.as_str();
         if seen.contains(&agent) {
             continue;
@@ -1687,7 +1692,12 @@ fn add_kiro_mismatches(
     // `nearest` is the catalog the summary was built from, and `nearest_base` the folder its labels are below.
     let kiro = FileAgentCatalog::new(context.project_root, context.home);
     let mut seen: Vec<&str> = Vec::new();
-    for stage in workflow.stages.iter().filter(|stage| stage.gate.is_none()) {
+    for stage in workflow
+        .stages
+        .iter()
+        // A `uses` stage names no agent. Its empty id would find no definition, so this filter states the rule.
+        .filter(|stage| stage.gate.is_none() && stage.uses.is_none())
+    {
         let agent = stage.agent.as_str();
         if seen.contains(&agent) {
             continue;
@@ -4197,6 +4207,30 @@ mod tests {
         let shown = terminal.shown.first().cloned().unwrap_or_default();
         let text = String::from_utf8_lossy(&err).into_owned() + &String::from_utf8_lossy(&out);
         (code, shown, text)
+    }
+
+    /// `flow trust` of a file with an agent stage and a `uses` stage asks about the one agent: the `uses` stage names
+    /// none, so the summary lists no agent line for it.
+    #[cfg(feature = "preview-slice-7")]
+    #[test]
+    fn flow_trust_of_a_uses_file_lists_only_the_agent_of_the_other_stage() {
+        let scratch = Scratch::new("trust-uses");
+        scratch.write(
+            "plan.yml",
+            "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Review.\nstages:\n  - name: write\n    agent: k-developer\n  - name: check\n    uses: review-code\n",
+        );
+        let (code, shown, text) = trust_from(&scratch, &scratch.0, &scratch.0);
+        assert_eq!(code, 0, "{text}");
+        let agents = shown
+            .split("Agents the stages run as:\n")
+            .nth(1)
+            .unwrap_or_else(|| panic!("the summary lists the agents: {shown}"));
+        let listed: Vec<&str> = agents
+            .lines()
+            .take_while(|line| !line.is_empty())
+            .filter(|line| !line.starts_with("    "))
+            .collect();
+        assert_eq!(listed, ["  k-developer"], "{shown}");
     }
 
     #[test]
