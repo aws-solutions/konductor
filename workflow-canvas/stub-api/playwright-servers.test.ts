@@ -24,7 +24,7 @@ describe('the Playwright web servers', () => {
     const [, stub] = webServersFor(apiTarget({ STUB_PORT: '6000' }));
     expect(stub).toMatchObject({
       url: `${originOf(6000)}/api/workflow`,
-      env: { STUB_PORT: '6000' },
+      env: { STUB_PORT: '6000', STUB_BUILD: '7' },
     });
   });
 

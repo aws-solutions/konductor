@@ -682,6 +682,100 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('gives LOOP_TOO_LONG at a uses value and the four USES_ codes, each at the uses value', () => {
+      const diagnostic = spec.components.schemas['Diagnostic']!;
+      const at = (code: string, path: string) => ({
+        code,
+        severity: 'error',
+        file: 'root.yml',
+        path,
+        line: 9,
+        column: 11,
+        end_line: 9,
+        end_column: 17,
+        message: 'A message.',
+      });
+      for (const code of [
+        'LOOP_TOO_LONG',
+        'USES_TARGET_MISSING',
+        'USES_TARGET_INVALID',
+        'USES_CYCLE',
+        'USES_TOO_DEEP',
+      ]) {
+        expect(
+          valueMatchesSchema(diagnostic, at(code, 'stages.after.uses')),
+          code,
+        ).toBe(true);
+      }
+      const rows = spec.info.description.replace(/\s+/g, ' ');
+      expect(rows).toMatch(
+        /\| `LOOP_TOO_LONG` \| an `on_fail` or `uses` value \| [^|]*a `uses` stage whose used workflow checks clean counts that workflow's worst case, its own `uses` stages included, once, or `max_iterations` times in a body\.[^|]*The position is the `uses` value when the stage that takes the sum over 100 is a `uses` stage/,
+      );
+      for (const code of [
+        'USES_TARGET_MISSING',
+        'USES_TARGET_INVALID',
+        'USES_CYCLE',
+        'USES_TOO_DEEP',
+      ]) {
+        expect(rows, code).toMatch(
+          new RegExp(`\\| \`${code}\` \\| the \`uses\` value \\|`),
+        );
+      }
+    });
+
+    it('gives the uses and with cases of WRONG_TYPE, INVALID_NAME and INVALID_VALUE', () => {
+      const rows = spec.info.description.replace(/\s+/g, ' ');
+      const row = (code: string) =>
+        rows.match(new RegExp(`\\| \`${code}\` \\|[^|]*\\|([^|]*)\\|`))?.[1] ??
+        '';
+      expect(row('WRONG_TYPE')).toMatch(
+        /`params`, `outputs` or `with` that is not a mapping/,
+      );
+      expect(row('WRONG_TYPE')).toMatch(
+        /`on_fail`, `on_exhausted` or `uses` text that is not a string, or a `with` value that is not a string/,
+      );
+      expect(row('INVALID_NAME')).toMatch(/a `with` key among them/);
+      expect(row('INVALID_NAME')).toMatch(
+        /A `uses` value is neither a workflow name nor `library\/` and a workflow name/,
+      );
+      const invalid = row('INVALID_VALUE');
+      expect(invalid).toMatch(
+        /The four rules that need the used workflow to check clean are not checked for a stage with a `USES_` code, a `uses` value that is not a valid name, or a target that the check does not read\./,
+      );
+      expect(rows).toMatch(/\| `INVALID_VALUE` \| the value, or the key \|/);
+      expect(rows).toMatch(
+        /the key for `INVALID_NAME` and `INVALID_VALUE` where their rows say so/,
+      );
+      expect(row('USES_TOO_DEEP')).toMatch(
+        /A stage reports at most one `USES_` code: `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else `USES_TARGET_INVALID`\. A check that has no way to read other files reports none of the four\./,
+      );
+      expect(invalid).toMatch(
+        /A `with` entry reports only the first rule it fails, in this order: its type, its key's pattern, a declared param, then its value and reference\./,
+      );
+      expect(row('LOOP_TOO_LONG')).toMatch(
+        /of 0 for a gate, the `max_iterations` of the loop of another stage in a body, and 1 for any other stage/,
+      );
+      expect(invalid).toMatch(
+        /A `uses` stage has a stage key that this build reads other than `name`,[^.]*, except a second key that names a kind, which is only `STAGE_KIND_AMBIGUOUS`/,
+      );
+      expect(invalid).toMatch(/A stage with no `uses` has `with`\./);
+      expect(invalid).toMatch(
+        /or has text around a reference, reported at the value, or its reference is unknown, names a later stage or names an output of this stage, reported at the reference/,
+      );
+      expect(invalid).toMatch(
+        /a `with` key is `goal` or names no param of the used workflow, reported at the key/,
+      );
+      expect(invalid).toMatch(
+        /a param that the used workflow requires, with no default, gets no value [^.]*reported at the `uses` value once for each/,
+      );
+      expect(invalid).toMatch(
+        /a `uses` stage whose used workflow, at any depth, has a `human_input` stage is in a loop body or is its tail, reported at the `on_fail` of the loop/,
+      );
+      expect(invalid).toMatch(
+        /`on_exhausted: continue` is on a `uses` stage whose used workflow, at any depth, has a `human_review` stage, reported at the `on_exhausted` value/,
+      );
+    });
+
     it('describes every diagnostic code, and only those', () => {
       const declared = spec.components.schemas['DiagnosticCode']?.['enum'];
       const described = [
@@ -3113,10 +3207,10 @@ describe('workflow canvas API contract', () => {
       );
     });
 
-    it('says that version 1.42.0 only adds the with rows of slice 7', () => {
+    it('says that version 1.42.0 only adds the with rows, the four USES_ codes and the uses cases of slice 7', () => {
       const description = words(spec.info.description);
       expect(description).toMatch(
-        /Version 1\.41\.1 changes descriptions only[^]*Version 1\.42\.0 only adds the key-table rows `stages\[\]\.with` and `stages\[\]\.with\.<name>` of slice 7, which a build reads only at slice 7/,
+        /Version 1\.41\.1 changes descriptions only[^]*Version 1\.42\.0 only adds the key-table rows `stages\[\]\.with` and `stages\[\]\.with\.<name>` of slice 7, which a build reads only at slice 7, the diagnostic codes `USES_TARGET_MISSING`, `USES_TARGET_INVALID`, `USES_CYCLE` and `USES_TOO_DEEP`, and the cases of a `uses` stage and of `with` in the rows of `WRONG_TYPE`, `INVALID_NAME`, `INVALID_VALUE` and `LOOP_TOO_LONG`, and says that a gate counts 0 in the sum of `LOOP_TOO_LONG`, as it has since 1\.41\.0\. A client that sends no `uses` or `with` key gets the same answers\./,
       );
     });
 

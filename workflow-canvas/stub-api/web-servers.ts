@@ -32,6 +32,8 @@ const stubServer = (target: ApiTarget): WebServer => ({
   env: {
     STUB_PORT: String(portOf(target.origin)),
     STUB_LAUNCH_CODE,
+    // A build at slice 7, as the engine's `preview-slice-7` feature is, for the steps of slice 7.
+    STUB_BUILD: '7',
   },
   // The stub answers 401 here until a session exists, which counts as up.
   url: `${target.origin}/api/workflow`,

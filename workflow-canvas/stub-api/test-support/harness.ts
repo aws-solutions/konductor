@@ -5,6 +5,7 @@ import {
   type RunningStub,
   type StubOptions,
 } from '../http/server.ts';
+import { stubBuild } from '../build.ts';
 import { countingSuffix, FakeClock } from './fake-clock.ts';
 import {
   BUSY_RUN_ID,
@@ -30,11 +31,16 @@ export interface TestStub {
   release(): Promise<void>;
 }
 
-/** Starts a stub whose clock and run ids the test controls. */
+/**
+ * Starts a stub whose clock and run ids the test controls, at the build that
+ * `STUB_BUILD` names unless the test names one.
+ */
 export async function openStub(options: StubOptions = {}): Promise<TestStub> {
   if (SERVER_BIN) return openRealServer(SERVER_BIN, options);
   const clock = new FakeClock();
+  const build = stubBuild();
   const stub = await startStub({
+    ...(build === undefined ? {} : { build }),
     port: 0,
     launchCode: LAUNCH_CODE,
     clock,
@@ -65,6 +71,8 @@ const STUB_ONLY = [
   'without',
   'userFiles',
   'projectRoot',
+  // The real server's build is the one its binary was built with.
+  'build',
 ] as const;
 
 async function openRealServer(

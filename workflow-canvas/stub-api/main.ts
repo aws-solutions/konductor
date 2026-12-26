@@ -6,7 +6,8 @@
  * with `trust_pending` and `trust_declined`, `blocked` ends a run with a
  * blocked stage and `busy` has a run that another program started.
  * `STUB_NO_ROOT=1` starts with no workflow open. `STUB_WORKFLOW=gated` serves a
- * workflow with a gate.
+ * workflow with a gate. `STUB_BUILD=7` makes the stub a build at slice 7, as the
+ * engine's `preview-slice-7` feature does.
  * `STUB_LAUNCH_CODE` sets the launch code, for tests only: it can be weaker
  * than the contract asks. `STUB_WITHOUT` takes operations out of the
  * session's `capabilities`, as a comma separated list, so the page can be
@@ -18,6 +19,7 @@
  */
 import { DEV_PAGE_PORT, originOf, stubPort } from './address.ts';
 import { withoutCapabilities } from './capabilities.ts';
+import { stubBuild } from './build.ts';
 import { exitOnConfigError } from './config-error.ts';
 import { stubWorkflow } from './fixture.ts';
 import { reusableLaunchCode } from './launch-mode.ts';
@@ -33,11 +35,13 @@ const root =
     ? null
     : exitOnConfigError(() => stubWorkflow());
 const without = exitOnConfigError(() => withoutCapabilities());
+const build = exitOnConfigError(() => stubBuild());
 const stub = await startStub({
   port,
   root,
   launchCode,
   without,
+  ...(build === undefined ? {} : { build }),
   reusableLaunchCode: reusableLaunchCode(process.argv, process.env),
 });
 

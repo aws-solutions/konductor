@@ -2266,13 +2266,15 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** the setting `STUB_BUILD`, and the skipped list of the stub when `STUB_BUILD` is 7: `3b`, and 6 when slice 6
   has not shipped. The four `USES_` codes of [Reuse codes](workflows-spec.md#reuse-codes) go in the contract and in `DIAGNOSTIC_CODES` of `stub-api/core/model.ts`,
   which the drift test compares with the contract, with the `LOOP_TOO_LONG` row (the used workflow's worst case in the
-  sum, the position at the `uses` value) and the `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses`
+  sum, the position at the `uses` value, and the 0 of a gate) and the `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses`
   and `with` cases, the `INVALID_VALUE` rows at `on_fail` and at `on_exhausted` for the reach of gates among them. They go in the contract minor version that 7a1 opens when no release is tagged between them, and in
   the next minor version when one is. The rows describe the engine, which is why 7b needs 7a5, 7a7 and 7a8, and the stub reads them
   in 7b2, 7b4 and 7b3. `workflow-canvas/README.md` gets the `STUB_BUILD=7` paragraph and the `preview-slice-7` line for
   the `WC_SERVER_BIN` suite.
   `workflow-canvas/stub-api/core/keys.test.ts` asserts the skip list `3b` at the stub's released build and `3b`, 6 at
-  `STUB_BUILD` 7, or `3b` alone at 7 once slice 6 has shipped.
+  `STUB_BUILD` 7, or `3b` alone at 7 once slice 6 has shipped. Until 7b2 a stub at `STUB_BUILD` 7 takes `uses` and
+  `with` and checks neither, so no case or demo of 7b sends `uses` to it, and the case at `STUB_BUILD` 7 that sends `with`
+  asserts only that it is not `NOT_SUPPORTED_BY_THIS_BUILD`.
 - **Needs:** 7a8, 7a7, 7a5.
 - **Tests:** the drift test, `npm run api:lint` with a schema case for the amended `LOOP_TOO_LONG` row, the
   `openapi.test.ts` cases for the version paragraph and for each key listed once, and `keys.test.ts`.

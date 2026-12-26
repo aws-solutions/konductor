@@ -33,16 +33,25 @@ export const PARAM_TYPE_SLICE: Slice = '13';
 export const REFERENCE_SLICE: Slice = '2';
 
 /**
- * The slices a build skips even when its slice is past them, because no
+ * The slices every build skips, even when its slice is past them, because no
  * engine code or canvas control serves their keys.
  */
 export const SKIPPED_SLICES: readonly Slice[] = ['3b'];
+
+/**
+ * The slices a build at `build` skips. A build at slice 7 (`STUB_BUILD=7`)
+ * also skips slice 6, which has not shipped, as the engine's `preview-slice-7`
+ * feature does.
+ */
+export function skippedSlices(build: Slice = BUILD_SLICE): readonly Slice[] {
+  return build === '7' ? [...SKIPPED_SLICES, '6'] : SKIPPED_SLICES;
+}
 
 /** Whether a build at `build` reads the keys of `slice`. */
 export function isBuiltIn(slice: Slice, build: Slice = BUILD_SLICE): boolean {
   return (
     SLICES.indexOf(slice) <= SLICES.indexOf(build) &&
-    !SKIPPED_SLICES.includes(slice)
+    !skippedSlices(build).includes(slice)
   );
 }
 
