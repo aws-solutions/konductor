@@ -1362,8 +1362,9 @@ stages:
   on a stage that has no `uses` is `INVALID_VALUE` at its value. `outputs` and `done_when` follow the rules of an agent
   stage: the evidence rule of [Stage result](#stage-result) holds for the declared outputs, and the `done_when` checks of
   this file run after the child run passes. `flow show` prints `uses` and `with` as written and does not expand the
-  used workflow. The stage names no agent, so the ambiguity check skips it, and it adds no agent and no file of
-  its own to the trust hash, which covers the repo tool configuration files whole, whatever the stages. The trust summary lists no
+  used workflow. The stage names no agent, so the ambiguity check skips it, and it adds no agent and no prompt
+  file to the trust hash, which covers the workflows it reaches, as the Trust bullet below says, and the repo tool
+  configuration files whole, whatever the stages. The trust summary lists no
   agent for it. The trust question names its `uses` value in place of an agent and shows no prompt.
 - **`with`.** `with` sets params of the used workflow. Its rules, in the order they are checked. An entry
   reports the first rule it fails and no other, so `with: { Bad: 5 }` is `WRONG_TYPE` only:
@@ -1422,7 +1423,7 @@ stages:
   `USES_CYCLE`, at its `uses` value, when a path of `uses` that starts at this stage, at any depth, reaches a workflow
   already on that path, the file that holds the stage included, and it reports no other `USES_` code. A chain of `uses` has at most 3 levels below the checked file, so a stage whose used workflow
   already has a chain of 3 or more levels below it is `USES_TOO_DEEP`, at its `uses` value. In either case the used
-  workflow is not checked further, and the stage counts as the rule above says. A chain A to B to C to D is clean, and
+  workflow's own diagnostics are not checked further, the walk for a cycle goes on at any depth, and the stage counts as the rule above says. A chain A to B to C to D is clean, and
   A to B to C to D to E is `USES_TOO_DEEP` at the `uses` value of A's stage. A to B to C to D to C is `USES_CYCLE` at
   the `uses` value of A's stage.
 - **A run has a worst case, with its children.** The worst case of [Load rules](#load-rules) counts a `uses` stage as the worst
