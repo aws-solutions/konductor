@@ -680,3 +680,20 @@ fn a_uses_tail_whose_loop_has_a_diagnostic_counts_its_worst_case_once() {
         ["LOOP_TOO_LONG", "LOOP_TARGET_INVALID"]
     );
 }
+
+#[test]
+fn a_uses_tail_that_counts_its_child_loses_to_its_own_loop_as_the_place_of_loop_too_long() {
+    let mut workflows = Workflows::default();
+    // `write` 1, then `check` 30 for each of 3 passes, then 10 agent stages: 101, crossed at `a10`, in no body.
+    workflows.texts.insert("big".into(), worst_case_of(30));
+    let mut text = wf("uses: big\non_fail: check\nmax_iterations: 3");
+    for i in 1..=10 {
+        text.push_str(&format!("  - name: a{i}\n    agent: k-developer\n"));
+    }
+    let checked = reached(&text, &workflows);
+    let d = only(&checked);
+    assert_eq!(
+        (d.code.as_str(), d.path.as_str()),
+        ("LOOP_TOO_LONG", "stages.check.on_fail")
+    );
+}

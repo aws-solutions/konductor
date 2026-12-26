@@ -876,7 +876,7 @@ stages:
   `LOOP_TOO_LONG`. A file has at most 40 stages, so only a loop or a `uses` stage can take the total over 100. Only a loop with no diagnostic has a body, and an agent stage of
   a loop with a diagnostic counts 1, a gate 0, a `uses` stage its worst case once. Add the stages in file order. The stage that takes the total over 100 sets the
   position, which is the `uses` value of a `uses` stage, else the `on_fail` of its own loop. In no body, it is the
-  `on_fail` of the nearest earlier loop with no diagnostic or the `uses` value of the nearest earlier `uses` stage whose used
+  `on_fail` of the nearest earlier loop with no diagnostic or the `uses` value of the nearest earlier `uses` stage in no body whose used
   workflow counts more than 1, whichever is later in the file.
   `flow check` reports it, so no run starts on a file whose worst case is over the cap. The cap bounds sessions,
   not time: each pass keeps the 30 minute stage limit.
