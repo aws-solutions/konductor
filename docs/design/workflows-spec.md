@@ -876,7 +876,7 @@ stages:
   `LOOP_TOO_LONG`. A file has at most 40 stages, so only a loop or a `uses` stage can take the total over 100. Only a loop with no diagnostic has a body, and an agent stage of
   a loop with a diagnostic counts 1, a gate 0, a `uses` stage its worst case once. Add the stages in file order. The stage that takes the total over 100 sets the
   position, which is the `uses` value of a `uses` stage, else the `on_fail` of its own loop, or of the nearest earlier loop with no diagnostic when it is in no
-  body. `flow check` reports it, so no run starts on a file whose worst case is over the cap. The cap bounds sessions,
+  body, or with no such loop the `uses` value of the nearest earlier `uses` stage. `flow check` reports it, so no run starts on a file whose worst case is over the cap. The cap bounds sessions,
   not time: each pass keeps the 30 minute stage limit.
 - **Every loop stops.** A loop has a limit by default, bodies do not nest, and the worst case has a cap. Nothing at run
   time raises a limit: no stage, param or agent output changes `max_iterations`. A resume starts a new run with a new
@@ -1433,8 +1433,8 @@ stages:
 - **A run has a worst case, with its children.** The worst case of [Load rules](#load-rules) counts a `uses` stage as the worst
   case of its used workflow: that file's own sum, its own `uses` stages included. Inside a body it is multiplied by the
   `max_iterations` of the loop, as an agent stage is. A total over 100
-  sessions is `LOOP_TOO_LONG`, at the `uses` value of the stage that takes it over, so a tree of runs is held to the
-  cap that one file is.
+  sessions is `LOOP_TOO_LONG`, at the `uses` value of the stage that takes it over, or at the position that
+  [Load rules](#load-rules) gives a stage of another kind, so a tree of runs is held to the cap that one file is.
 - **Loops.** The three loop keys are allowed on a `uses` stage, and a `uses` stage may sit in a body of another loop. A
   `uses` stage whose used workflow, at any depth, has a `human_input` stage is `INVALID_VALUE` in a body and as a tail,
   at the `on_fail` value of the loop that holds it, because a repeat would ask the same questions again.

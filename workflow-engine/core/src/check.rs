@@ -1068,8 +1068,20 @@ impl<'a> Checker<'a> {
             .iter()
             .find(|b| b.entry <= crossing && crossing <= b.tail)
             .or_else(|| bodies.iter().rev().find(|b| b.tail < crossing));
-        let Some(body) = holder else { return };
-        self.report(Code::LoopTooLong, &body.at, body.span, message);
+        if let Some(body) = holder {
+            self.report(Code::LoopTooLong, &body.at, body.span, message);
+            return;
+        }
+        // With no loop before it, only a `uses` stage that counts its used workflow can have taken the total this far,
+        // so the nearest earlier one is where the author changes it.
+        let earlier = self
+            .uses_worst
+            .range(..crossing)
+            .next_back()
+            .and_then(|(stage, _)| self.uses_values.get(stage).cloned());
+        if let Some((at, span)) = earlier {
+            self.report(Code::LoopTooLong, &at, span, message);
+        }
     }
 
     fn read_typed_input(&mut self, entry: &Entry, at: &[Seg]) -> Option<bool> {
