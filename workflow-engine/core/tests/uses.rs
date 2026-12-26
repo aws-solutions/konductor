@@ -582,12 +582,14 @@ fn a_with_entry_wins_renders_as_a_prompt_does_and_an_undeclared_parent_param_is_
             "    agent: k-developer\n",
             "    agent: k-developer\n    outputs: { code: src/feature.py }\n",
         )
-        .replace("stages:\n", "params:\n  p: {}\n  q: {}\nstages:\n");
+        .replace("stages:\n", "params:\n  p: {}\n  q: {}\n  s: {}\nstages:\n");
     let child = CHILD_WITH_P.replace("p: { default: src/ }", "p: {}\n  r: {}");
     let parent = check(&parent).workflow.expect("the parent checks clean");
     let child = check(&child).workflow.expect("the child checks clean");
-    // `p` is given by the parent and `q` is not: `{run.q}` renders as the empty string, which `with` gives `p`.
-    let given = [("goal", "Ship it."), ("p", "lib/")].map(|(k, v)| (k.to_string(), v.to_string()));
+    // `p` is given by the parent and `q` is not: `{run.q}` renders as the empty string, which `with` gives `p`. `s`
+    // is given but the child does not declare it, so it is not passed.
+    let given = [("goal", "Ship it."), ("p", "lib/"), ("s", "v")]
+        .map(|(k, v)| (k.to_string(), v.to_string()));
     let outputs = [(
         ("write".to_string(), "code".to_string()),
         "src/feature.py".to_string(),
