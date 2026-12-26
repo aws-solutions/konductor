@@ -62,7 +62,7 @@ pub(crate) fn target_problem(
 }
 
 /// The first error by position of a used workflow's own check, which reads its own targets through the same walk. It
-/// is asked only for a workflow that reaches no cycle, so the checks end.
+/// is asked only for a workflow that reaches no cycle.
 fn first_error(
     shared: &Shared,
     resolver: &dyn Resolver,
@@ -71,6 +71,8 @@ fn first_error(
     if let Some(known) = shared.borrow().errors.get(workflow) {
         return *known;
     }
+    // A workflow is marked before its check, so a check that reaches it again returns at once and the checks end.
+    shared.borrow_mut().errors.insert(workflow.clone(), None);
     let (text, source) = shared.borrow().texts[workflow].clone();
     let reach = Reach {
         resolver,
@@ -156,8 +158,8 @@ impl Used {
 
 /// The `uses` values of a workflow text that are valid, in the order of its stages, read whether or not the text
 /// checks clean, so a cycle through a broken workflow is found. A stage that also has another kind key is that kind,
-/// as the check reads it, so its `uses` is not a step. This list must hold every value that `read_uses` resolves:
-/// [`first_error`] checks only a workflow that reaches no cycle, and its checks end only then.
+/// as the check reads it, so its `uses` is not a step. This list should hold every value that `read_uses` resolves, so
+/// that a cycle is reported as `USES_CYCLE`.
 fn uses_values(text: &str) -> Vec<String> {
     let map = SourceMap::new(text);
     let Some(Node::Map(root)) = load(text, &map).root else {
