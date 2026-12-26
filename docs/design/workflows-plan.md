@@ -1352,8 +1352,8 @@ A failed stage can send the run back to an earlier stage, with a limit. The rule
 engine (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The
 engine key and the canvas control reach a user in the same tagged release (D13). 4a adds a cargo feature, `preview-slice-4`, to
 the core crate. The adapters crate and the CLI crate forward it. With the feature on, the build slice is 4 and 3b stays
-skipped. The stub takes the same setting from the environment variable `KONDUCTOR_BUILD_SLICE`, which only the test
-harnesses set: the stub suite, and from 4e the stub that Playwright starts. Tests, demos and CI jobs of 4a to 4e build
+skipped. The stub takes the same setting from the environment variable `KONDUCTOR_BUILD_SLICE` (until 4f, as
+[Slice 7: Reuse](#slice-7-reuse) notes), which only the test harnesses set: the stub suite, and from 4e the stub that Playwright starts. Tests, demos and CI jobs of 4a to 4e build
 with the feature, and no release build enables it. A test on the release binary, run in CI before 4f, asserts that its
 build slice is 3a. 4a rewrites the doc comment of `check_text` that says no later slice can be checked.
 
@@ -1483,7 +1483,7 @@ A run can stop at a stage for a person's decision or typed answers. The rules ar
 constant in the engine and the stub together. The engine key and the canvas control reach a user in the same tagged
 release (D13). 5a adds a cargo feature, `preview-slice-5`, to the core crate, and the adapters and CLI crates forward it. With
 the feature on, the build slice is 5 and 3b stays skipped. The stub's tests pass slice 5 to its check, and from 5i
-`STUB_BUILD=5` sets it for a stub server that a test or a demo starts. Tests, demos and CI jobs of 5a to 5m build with the feature, and
+`STUB_BUILD=5` (until 5n, as [Slice 7: Reuse](#slice-7-reuse) notes) sets it for a stub server that a test or a demo starts. Tests, demos and CI jobs of 5a to 5m build with the feature, and
 the release-binary test asserts slice 4 until 5n.
 
 - **Why:** a workflow needs to stop for an approval or an answer that only a person can give, and no workflow key may give it.
@@ -1690,7 +1690,9 @@ and the canvas control reach a user in the same tagged release (D13). 7a adds a 
 crate, and the adapters and CLI crates forward it. With the feature on, the build slice is 7 and the skipped slices are
 3b and 6, because no engine code or canvas control serves the keys of slice 6. If slice 6 ships first, the list holds 3b
 only, and 7a leaves it so. If slice 6 ships while the steps before 7k are open, its release step drops 6 from the skip lists
-of `preview-slice-7` and `STUB_BUILD` 7 and from the tests that assert them. The stub has no build setting: its build is the constant `BUILD_SLICE` in
+of `preview-slice-7` and `STUB_BUILD` 7 and from the tests that assert them. The stub has no build setting: the settings of slices 4 and 5 (`KONDUCTOR_BUILD_SLICE` and `STUB_BUILD=5`) existed
+only during that slice's steps and were removed at its release (4f, 5n), so the base has none, and its build is the
+constant `BUILD_SLICE` in
 `workflow-canvas/stub-api/core/keys.ts`. 7b adds the setting `STUB_BUILD`, which the stub's test harness, `stub-api/main.ts` and `stub-api/web-servers.ts`
 read, for the stub demos, Playwright and the screenshots. Tests, demos and CI jobs of the steps before 7k
 build with the feature, and the release-binary test asserts the released slice (5, or 6 once slice 6 has shipped) until 7k.
@@ -1852,7 +1854,9 @@ steps name it and do not restate it.
 - **The served-fields rule.** The contract adds a field first and each side serves it from its
   own step, and in between the contract tests compare only the served fields, through the `servedFields` filter that
   7g adds and the filter it adds to `contract_stage_fields` for `stage_fields` and through examples that gain a field
-  only at the step that serves it on both sides (7h for the `used` map), as in slice 5; a route that no step refuses
+  only at the step that serves it on both sides (7h for the `used` map and `scope`), as in slice 5. A field added this
+  way is optional in the schema, and a shared test that compares a whole document leaves `scope` out against a server
+  that does not serve it, through `servedFields`, which 7g4 widens to `scope`. A route that no step refuses
   answers without the field until its in-full step.
 - **The stub first.** The stub serves a route before the real server, because its steps come first, and it refuses
   the route from the step that reaches it until the step that serves it, so the stub answers a route for a `uses` run
@@ -2114,7 +2118,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   stays the stage kind `stages[].uses` until 7g moves it, so the drift test counts each key once), and adds them to
   `workflow-canvas/stub-api/core/keys.ts` and `keys.test.ts`: constants a test compares. It sets `info.version` and
   writes the version paragraph, with its cases in `workflow-canvas/api/openapi.test.ts`. Row 7 of the Reserved keys
-  table in `docs/design/workflows-spec.md` gets the two keys. 7a1 adds the `corpus-uses` cases whose `Holds` in the Corpus cases
+  table in `docs/design/workflows-spec.md` gets the two keys, because that table lists the keys of later slices that
+  `KEY_TABLE` holds (the spec's Keys section), and `with` joins `KEY_TABLE` here, as each slice 5 key did in its step. 7a1 adds the `corpus-uses` cases whose `Holds` in the Corpus cases
   table is 7a1, in the form of 7a. Its mechanical lines are the `with` default in the same stage literals as the
   `uses: None` of 7a.
 - **Needs:** 7a.
@@ -2564,7 +2569,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   `STUB_BUILD` 7, the place rule of `checkWorkflow` (the root's place, a project file for a root with no file), the callers of 7g4 in
   [Resolver callers](#slice-7-reuse), `scope` on a workflow
   document, and the `used` map on the answers of `getWorkflow`, `openWorkflow` and `createWorkflow`, with `trusted` reading the
-  hash of the reach. Its real-server skips are entries of `workflow-canvas/stub-api/test-support/real-server-skips.ts`.
+  hash of the reach. It widens `servedFields` to `scope` for the shared tests. Its real-server skips are entries of `workflow-canvas/stub-api/test-support/real-server-skips.ts`.
 - **Needs:** 7g2.
 - **Tests:** the stub suite, with one case for each: the lifts of [Run guards](#slice-7-reuse) that name 7g4, each place
   rule of `checkWorkflow` on the stub's `checkText` function (the route test is 7g7's, since Run guards refuses the route
