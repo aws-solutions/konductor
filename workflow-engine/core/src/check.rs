@@ -90,7 +90,12 @@ pub fn check_text(
     reach: Option<Reach<'_>>,
 ) -> Checked {
     let reach = reach.filter(|reach| reach.resolver.reads_files());
-    check_with(name, text, source, reach, Shared::default())
+    let used = Shared::default();
+    if let Some(reach) = reach {
+        // The checked file is on every path of the walk, whatever text of it a resolver would find.
+        used.borrow_mut().on_path(reach.place, name);
+    }
+    check_with(name, text, source, reach, used)
 }
 
 /// The check of a used workflow, which reads its own targets through the walk of the file that reaches it.

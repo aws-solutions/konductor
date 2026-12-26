@@ -87,6 +87,11 @@ fn first_error(
 }
 
 impl Used {
+    /// Puts the workflow `name` at `place` on the path of the walk for good, as the checked file is.
+    pub(crate) fn on_path(&mut self, place: Place, name: &str) {
+        self.cycles.insert((place, name.to_string()), None);
+    }
+
     fn resolve(
         &mut self,
         resolver: &dyn Resolver,
@@ -99,9 +104,11 @@ impl Used {
         }
         let name = uses.strip_prefix("library/").unwrap_or(uses);
         let resolution = resolver.resolve(from, uses);
-        let found = match resolution.target().is_some() {
-            false => Err(match (&resolution.found, resolution.skipped.first()) {
-                (Some(_), Some(place)) => format!(
+        let usable = resolution.target().is_some();
+        let found_any = resolution.found.is_some();
+        let found = match resolution.found.filter(|_| usable) {
+            None => Err(match (found_any, resolution.skipped.first()) {
+                (true, Some(place)) => format!(
                     "The {} file `{name}.yml` is passed over by the file rules, and a built-in workflow has the same \
                      name. Fix the file, or write `library/{name}`.",
                     place_name(*place)
@@ -111,8 +118,7 @@ impl Used {
                 ),
                 _ => format!("`uses` names `{uses}`, and this file reaches no workflow of that name."),
             }),
-            true => {
-                let target = resolution.found.expect("a target");
+            Some(target) => {
                 match decode_file(target.bytes) {
                     None => Err(format!("The used workflow `{uses}` is passed over by the file rules.")),
                     Some(text) => {

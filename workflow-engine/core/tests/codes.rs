@@ -144,10 +144,10 @@ fn every_code_is_raised_by_some_case() {
 
 /// A resolver that finds `broken`, a workflow with an error, and `loop`, which uses itself, and nothing else.
 #[cfg(feature = "preview-slice-7")]
-struct OneBroken;
+struct BrokenAndLoop;
 
 #[cfg(feature = "preview-slice-7")]
-impl workflow_core::Resolver for OneBroken {
+impl workflow_core::Resolver for BrokenAndLoop {
     fn reads_files(&self) -> bool {
         true
     }
@@ -181,7 +181,7 @@ fn every_reuse_code_is_raised_through_a_resolver() {
     for (code, target) in cases {
         let text = edit("    agent: k-architect", &format!("    uses: {target}"));
         let reach = workflow_core::Reach {
-            resolver: &OneBroken,
+            resolver: &BrokenAndLoop,
             place: workflow_core::Place::Project,
         };
         let checked =
