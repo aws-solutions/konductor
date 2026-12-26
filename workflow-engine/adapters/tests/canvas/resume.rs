@@ -22,7 +22,7 @@ const HELLO_WRITES: &str = "format: konductor/1\nname: hello\nversion: 0.1.0\nin
 
 /// A trusted run of the root `text` whose `review` stage gives no result, so the run halts there. Every stage after
 /// this one succeeds again.
-fn halted_at_review(f: &Fixture, text: &str) -> String {
+pub(crate) fn halted_at_review(f: &Fixture, text: &str) -> String {
     write_root(f, text);
     trust(f);
     f.entry
@@ -44,7 +44,7 @@ fn halted_at_review(f: &Fixture, text: &str) -> String {
     run_id
 }
 
-fn resume(f: &Fixture, run_id: &str, body: &str) -> Reply {
+pub(crate) fn resume(f: &Fixture, run_id: &str, body: &str) -> Reply {
     call(f, "POST", &format!("/api/runs/{run_id}/resume"), Some(body))
 }
 
@@ -58,7 +58,7 @@ fn refused_for(reply: &Reply) -> (u16, String, String) {
     (reply.status, reply.code(), reason)
 }
 
-fn state_path(f: &Fixture, run_id: &str, file: &str) -> PathBuf {
+pub(crate) fn state_path(f: &Fixture, run_id: &str, file: &str) -> PathBuf {
     f.project
         .path()
         .join(format!(".konductor/runs/{run_id}/{file}"))

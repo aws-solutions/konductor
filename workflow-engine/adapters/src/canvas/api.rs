@@ -336,6 +336,18 @@ pub(super) fn too_large_text(text: &str) -> Result<(), ApiError> {
     Ok(())
 }
 
+/// A valid workflow with a `uses` stage is refused where this build would open, check, save or run it: this build runs
+/// no used workflow, and the contract has no code for the refusal, so it reuses `not_available`, the code of a planned
+/// library entry. A file with errors gets its diagnostics first.
+pub(super) fn refuse_uses(checked: &Checked) -> Result<(), ApiError> {
+    match &checked.workflow {
+        Some(workflow) if checked.is_valid() && workflow.has_uses() => {
+            Err(ApiError::new("not_available").message(workflow_core::USES_NOT_RUN))
+        }
+        _ => Ok(()),
+    }
+}
+
 pub(super) fn invalid(checked: &Checked) -> ApiError {
     ApiError::new("invalid_workflow").with("diagnostics", diagnostics_json(&checked.diagnostics))
 }
@@ -356,6 +368,7 @@ pub fn check_workflow(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
     let (root, target) = writable_name(&current, name)?;
     too_large_text(&text)?;
     let checked = check(root, &target, &text);
+    refuse_uses(&checked)?;
     ok(check_response(&checked, &text))
 }
 
@@ -389,6 +402,7 @@ pub(super) fn save_workflow_with(
     if !checked.is_valid() {
         return Err(invalid(&checked));
     }
+    refuse_uses(&checked)?;
     before_lock();
     let _one_save = shared
         .saves
@@ -622,6 +636,7 @@ pub(super) fn start_run_with(
     if !checked.is_valid() {
         return Err(invalid(&checked));
     }
+    refuse_uses(&checked)?;
     // The params against the declaration, and the rendered prompts, come before trust: a refused call reveals nothing
     // about the state of a run.
     let workflow = checked
@@ -1302,6 +1317,7 @@ pub fn resume_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, A
     if !checked.is_valid() {
         return Err(invalid(&checked));
     }
+    refuse_uses(&checked)?;
     let workflow = checked
         .workflow
         .clone()

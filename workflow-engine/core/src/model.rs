@@ -66,6 +66,11 @@ impl Workflow {
         self.stages.iter().any(|stage| stage.gate.is_some())
     }
 
+    /// Whether any stage runs another workflow.
+    pub fn has_uses(&self) -> bool {
+        self.stages.iter().any(|stage| stage.uses.is_some())
+    }
+
     /// Whether any check of `intent.accept` runs a program.
     pub fn has_run_check(&self) -> bool {
         self.intent

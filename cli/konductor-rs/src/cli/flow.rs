@@ -680,7 +680,7 @@ fn run_workflow(
         print_show(&checked, found.scope, &skipped, context.json, out, err);
         return EXIT_WORKFLOW_ERRORS;
     };
-    if workflow.stages.iter().any(|stage| stage.uses.is_some()) {
+    if workflow.has_uses() {
         return usage_error(workflow_core::USES_NOT_RUN, context, out, err);
     }
     let params = match parse_params(&args.params) {
