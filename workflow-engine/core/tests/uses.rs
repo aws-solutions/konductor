@@ -479,6 +479,8 @@ fn a_uses_value_beside_another_kind_key_is_no_step_of_the_walk() {
         "    agent: k-developer\n    uses: t\n",
     );
     workflows.texts.insert("x".into(), ambiguous);
+    // `t` is the checked file, so a walk that took the step would find a cycle.
+    workflows.texts.insert("t".into(), using_twice(""));
     let checked = reached(&wf("uses: x"), &workflows);
     let d = only(&checked);
     assert_eq!(
