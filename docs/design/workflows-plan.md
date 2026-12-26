@@ -1751,7 +1751,7 @@ slice that docs and an example file ship in the same change as the feature.
    - **Spec rules.** A rule of a [Reuse](workflows-spec.md#reuse-slice-7) subsection belongs to the group that names
      that subsection; a rule that more than one subsection states belongs to the group of the step whose rule-group
      cell names it. The run-time parts of Reuse keys (the `outcome` not passed to the child, the passing of the child's
-     params and `with` values into the child run, and the outputs and `done_when` checks after the child passes) belong to What a used workflow does. [Why reuse takes this
+     params and `with` values into the child run (7a5 computes the child params; 7e2 only writes them into the child run), and the outputs and `done_when` checks after the child passes) belong to What a used workflow does. [Why reuse takes this
      shape](workflows-spec.md#why-reuse-takes-this-shape) gives reasons and holds no rule of any group. The three
      groups of Reuse keys split its bullets so:
 
@@ -1787,7 +1787,7 @@ slice that docs and an example file ship in the same change as the feature.
    apart from the release step 7k, or is over a limit of rule 4, is split into steps that each add part of its rules, with their own tests.
 7. **Estimates and findings.** Sizes exist only to decide splits, so they are coarse. Each estimate in the
    rule-group table is a guess written before the code exists, its code lines rounded to the nearest 50 and its test
-   lines the corpus part at the rate of rule 5 plus the other test lines, the sum rounded to the nearest 50; mechanical lines are counted at the call sites and literals they change.
+   lines being the corpus part at the rate of rule 5 plus the other test lines, rounded to the nearest 50; mechanical lines are counted at the call sites and literals they change.
    The step's own pull request measures its real size before its review, and a measured size that breaks rule 4, or a
    measured step that holds more than one rule group (rule 3), splits the step then, by rule 6. A size finding that
    would not move the step across a limit of rule 4 (400 lines of code, 1000 in all) is closed with a note that cites
@@ -1857,7 +1857,24 @@ steps name it and do not restate it.
   only at the step that serves it on both sides (7h for the `used` map and `scope`), as in slice 5. A field added this
   way is optional in the schema, and a shared test that compares a whole document leaves `scope` out against a server
   that does not serve it, through `servedFields`, which 7g4 widens to `scope`. A route that no step refuses
-  answers without the field until its in-full step.
+  answers without the field until its in-full step. Each field that the stub serves before the real server, and how
+  the shared tests meet it in between:
+
+  | Field                                                         | Stub | Real server | In between                     |
+  | ------------------------------------------------------------- | ---- | ----------- | ------------------------------ |
+  | the stage kind `uses` and `with` in a view                    | 7g4  | 7h          | skips of 7g4 naming 7h         |
+  | the `USES_` codes in a check answer                           | 7g7  | 7h          | skips of 7g7 naming 7h         |
+  | the `stage_fields` entry of `uses`                            | 7g4  | 7h          | `servedFields` of 7g           |
+  | the `used` map                                                | 7g4  | 7h          | skips of 7g4 naming 7h         |
+  | `scope` on a workflow document                                | 7g4  | 7h          | `servedFields` of 7g4          |
+  | `parent` and `child_run`                                      | 7g5  | 7h2         | skips of 7g5 naming 7h2        |
+  | the 404 `no_output` of a `uses` stage                         | 7g5  | 7h2         | skips of 7g5 naming 7h2        |
+  | `listRuns` without child runs                                 | 7g5  | 7h2         | skips of 7g5 naming 7h2        |
+  | `getRunWorkflow` of a child run                               | 7g5  | 7h2         | skips of 7g5 naming 7h2        |
+  | `CHILD_FAILED` and its `detail`                               | 7g6  | 7h2         | skips of 7g3 naming 7j2        |
+  | the `cannot_resume` reason `child_run`                        | 7g6  | 7h3         | skips of 7g6 naming 7h3        |
+  | `answer_open` false and `wait_ends_at` of a waiting `uses` stage | 7g6 | 7h4      | skips of 7g6 naming 7h4        |
+
 - **The stub first.** The stub serves a route before the real server, because its steps come first, and it refuses
   the route from the step that reaches it until the step that serves it, so the stub answers a route for a `uses` run
   only from the step at which it can run one. `getWorkflow` is the exception: no step refuses it.
@@ -2118,8 +2135,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   stays the stage kind `stages[].uses` until 7g moves it, so the drift test counts each key once), and adds them to
   `workflow-canvas/stub-api/core/keys.ts` and `keys.test.ts`: constants a test compares. It sets `info.version` and
   writes the version paragraph, with its cases in `workflow-canvas/api/openapi.test.ts`. Row 7 of the Reserved keys
-  table in `docs/design/workflows-spec.md` gets the two keys, because that table lists the keys of later slices that
-  `KEY_TABLE` holds (the spec's Keys section), and `with` joins `KEY_TABLE` here, as each slice 5 key did in its step. 7a1 adds the `corpus-uses` cases whose `Holds` in the Corpus cases
+  table in `docs/design/workflows-spec.md` gets the two keys, because that table lists each slice's keys after 3a that
+  `KEY_TABLE` holds (the spec's Keys section), keeping a row after its slice ships, as rows 4 and 5 are, and `with` joins `KEY_TABLE` here, as each slice 5 key did in its step. 7a1 adds the `corpus-uses` cases whose `Holds` in the Corpus cases
   table is 7a1, in the form of 7a. Its mechanical lines are the `with` default in the same stage literals as the
   `uses: None` of 7a.
 - **Needs:** 7a.
@@ -2552,7 +2569,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   run and action passages that the spec lists to amend. `CHILD_FAILED` joins `STAGE_REASONS`, which the drift test
   compares with the contract, and the `REASONS` list of `workflow-canvas/api/openapi.test.ts`, which pins the
   `StageReason` enum and a description of each reason.
-  `workflow-canvas/stub-api/test-support/real-server-skips.ts` gains an entry for `/^a run blocked for CHILD_FAILED > /`,
+  `workflow-canvas/stub-api/test-support/real-server-skips.ts` gains an entry for `/^a run blocked for CHILD_FAILED > /`, naming 7j2,
   because a fake reply cannot end a child run on the real server, as for `STOPPED`; 7j2 covers `CHILD_FAILED` there.
 - **Needs:** 7g2, 7c.
 - **Tests:** `npm run api:lint`, the `openapi.test.ts` cases for the version paragraph and `info.version`, the drift
@@ -2773,8 +2790,9 @@ The rule-group table gives the rule group of each step, in the subsections of
   cases on the real server. Those run on the fixture `workflow-canvas/e2e/real/reuse.yml` and the workflow it uses,
   which 7j adds, whose agent stages declare no outputs and whose child holds a `human_review`, so a rejection in the
   canvas gives `CHILD_FAILED` and a repeat. They are copied and trusted as `e2e/real/gates.yml` is, behind a
-  `flow check` probe in `workflow-canvas/scripts/e2e-real.sh`, with a `WC_REQUIRE_REUSE=1` guard in that script and in
-  `.github/workflows/workflow-canvas-real-server.yml`, so a binary that does not take the file fails the job.
+  `flow check` probe in `workflow-canvas/scripts/real-server.sh`, with a `WC_REQUIRE_REUSE=1` guard there that
+  `workflow-canvas/scripts/e2e-real.sh` calls as it calls `require_gates`; the job of
+  `.github/workflows/workflow-canvas-real-server.yml` sets it, so a binary that does not take the file fails the job.
 - **Needs:** 7g, 7h4, 7i2.
 - **Tests:** Playwright against the real server and the stand-in `kiro-cli`: run `e2e/real/reuse.yml` and follow the
   link to the child run and back; a child that waits for an answer, whose waiting `uses` stage shows that the answer is asked at the child run
@@ -2807,7 +2825,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   - **Build slice.** `BUILD_SLICE` moves to 7 in the engine and the stub, with the skipped slices that the build needs
     at that point (3b, and 6 when slice 6 has not shipped). `workflow-engine/core/tests/keys.rs` and
     `workflow-canvas/stub-api/core/keys.test.ts` assert slice 7 and that skip list with no feature or setting, and drop
-    the variants that 7a and 7b added.
+    the variants that 7a and 7b added. Row 7 of the spec's Reserved keys table stays, as rows 4 and 5 do.
   - **Resolver.** `check_text` needs a resolver in every Rust caller; who passes which one is in
     [Resolver callers](#slice-7-reuse).
   - **Preview removed.** The `preview-slice-7` feature, the stub setting, the CI steps that use them,
