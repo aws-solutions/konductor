@@ -162,11 +162,14 @@ impl<'a> Checker<'a> {
             }
             // The child's goal is always this run's goal.
             if params.is_some_and(|params| key == "goal" || !params.contains_key(key)) {
-                let message = format!(
-                    "{} is not a param that the used workflow declares, so `with` cannot set it. The goal of a \
-                     child is always the goal of its parent.",
-                    quote(key)
-                );
+                let message = if key == "goal" {
+                    "`with` cannot set `goal`: the goal of a child is always the goal of its parent.".to_string()
+                } else {
+                    format!(
+                        "{} is not a param that the used workflow declares.",
+                        quote(key)
+                    )
+                };
                 self.report(Code::InvalidValue, &key_at, found.key.span, message);
                 complete = false;
                 continue;
@@ -210,9 +213,12 @@ impl<'a> Checker<'a> {
         uses_at: &[Seg],
         entry: &Entry,
     ) -> bool {
+        // A file whose own params have an error has no params to pass, and that error is the one to report.
+        let Some(own) = &self.file_params else {
+            return true;
+        };
         let passes = |name: &str| {
-            self.file_params
-                .get(name)
+            own.get(name)
                 .is_some_and(|own| own.required == Some(true) || own.default.is_some())
         };
         let unmet: Vec<String> = params

@@ -578,3 +578,17 @@ fn a_required_child_param_with_no_source_is_named_in_the_message() {
     );
     assert!(d.message.contains("`target`"), "{}", d.message);
 }
+
+#[test]
+fn a_file_whose_own_params_have_an_error_gets_no_second_finding_for_a_required_child_param() {
+    let mut workflows = Workflows::default();
+    let child = CHILD_WITH_P.replace("p: { default: src/ }", "p: { required: true }");
+    workflows.texts.insert("child".into(), child);
+    let params = "params:\n  p: { required: true }\n  Bad: {}\nstages:\n";
+    let checked = reached(&wf("uses: child").replace("stages:\n", params), &workflows);
+    let d = only(&checked);
+    assert_eq!(
+        (d.code.as_str(), d.path.as_str()),
+        ("INVALID_NAME", "params.Bad")
+    );
+}
