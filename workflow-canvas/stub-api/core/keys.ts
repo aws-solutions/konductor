@@ -33,7 +33,7 @@ export const PARAM_TYPE_SLICE: Slice = '13';
 export const REFERENCE_SLICE: Slice = '2';
 
 /**
- * The slices a build skips even when its slice is past them, because no
+ * The slices every build skips, even when its slice is past them, because no
  * engine code or canvas control serves their keys.
  */
 export const SKIPPED_SLICES: readonly Slice[] = ['3b'];

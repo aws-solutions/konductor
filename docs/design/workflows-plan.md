@@ -2273,7 +2273,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   the `WC_SERVER_BIN` suite.
   `workflow-canvas/stub-api/core/keys.test.ts` asserts the skip list `3b` at the stub's released build and `3b`, 6 at
   `STUB_BUILD` 7, or `3b` alone at 7 once slice 6 has shipped. Until 7b2 a stub at `STUB_BUILD` 7 takes `uses` and
-  `with` and checks neither, so no case or demo of 7b sends either to it.
+  `with` and checks neither, so no case or demo of 7b sends `uses` to it, and the one case that sends `with` asserts only
+  that it is not `NOT_SUPPORTED_BY_THIS_BUILD`.
 - **Needs:** 7a8, 7a7, 7a5.
 - **Tests:** the drift test, `npm run api:lint` with a schema case for the amended `LOOP_TOO_LONG` row, the
   `openapi.test.ts` cases for the version paragraph and for each key listed once, and `keys.test.ts`.
