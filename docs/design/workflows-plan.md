@@ -1690,8 +1690,8 @@ and the canvas control reach a user in the same tagged release (D13). 7a adds a 
 crate, and the adapters and CLI crates forward it. With the feature on, the build slice is 7 and the skipped slices are
 3b and 6, because no engine code or canvas control serves the keys of slice 6. If slice 6 ships first, the list holds 3b
 only, and 7a leaves it so. If slice 6 ships while the steps before 7k are open, its release step drops 6 from the skip lists
-of `preview-slice-7` and `STUB_BUILD` 7 and from the tests that assert them. The stub has no build setting: the settings of slices 4 and 5 (`KONDUCTOR_BUILD_SLICE` and `STUB_BUILD=5`) existed
-only during that slice's steps and were removed at its release (4f, 5n), so the base has none, and its build is the
+of `preview-slice-7` and `STUB_BUILD` 7 and from the tests that assert them. The stub has no build setting: the settings of slices 4 and 5 (`KONDUCTOR_BUILD_SLICE` and `STUB_BUILD=5`) live
+only during that slice's steps, and its release step (4f, 5n) removes them, so main after 4f and 5n holds neither, and its build is the
 constant `BUILD_SLICE` in
 `workflow-canvas/stub-api/core/keys.ts`. 7b adds the setting `STUB_BUILD`, which the stub's test harness, `stub-api/main.ts` and `stub-api/web-servers.ts`
 read, for the stub demos, Playwright and the screenshots. Tests, demos and CI jobs of the steps before 7k
@@ -1855,8 +1855,9 @@ steps name it and do not restate it.
   own step, and in between the contract tests compare only the served fields, through the `servedFields` filter that
   7g adds and the filter it adds to `contract_stage_fields` for `stage_fields` and through examples that gain a field
   only at the step that serves it on both sides (7h for the `used` map and `scope`), as in slice 5. A field added this
-  way is optional in the schema, and a shared test that compares a whole document leaves `scope` out against a server
-  that does not serve it, through `servedFields`, which 7g4 widens to `scope`. A route that no step refuses
+  way is optional in the schema, and a shared test that compares a whole document adds `scope` to its expectation when the
+  server under test serves it (the stub from 7g4, the real server from 7h), through `servedFields`, which 7g4 widens
+  to `scope`. A route that no step refuses
   answers without the field until its in-full step. Each field that the stub serves before the real server, and how
   the shared tests meet it in between:
 
@@ -1871,7 +1872,8 @@ steps name it and do not restate it.
   | the 404 `no_output` of a `uses` stage                         | 7g5  | 7h2         | skips of 7g5 naming 7h2        |
   | `listRuns` without child runs                                 | 7g5  | 7h2         | skips of 7g5 naming 7h2        |
   | `getRunWorkflow` of a child run                               | 7g5  | 7h2         | skips of 7g5 naming 7h2        |
-  | `CHILD_FAILED` and its `detail`                               | 7g6  | 7h2         | skips of 7g3 naming 7j2        |
+  | the reason `CHILD_FAILED` on a scripted stage                 | 7g3  | 7h2         | the lasting skip of 7g3        |
+  | `CHILD_FAILED` with its `detail` on a `uses` stage            | 7g6  | 7h2         | the lasting skip of 7g3        |
   | the `cannot_resume` reason `child_run`                        | 7g6  | 7h3         | skips of 7g6 naming 7h3        |
   | `answer_open` false and `wait_ends_at` of a waiting `uses` stage | 7g6 | 7h4      | skips of 7g6 naming 7h4        |
 
@@ -2569,7 +2571,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   run and action passages that the spec lists to amend. `CHILD_FAILED` joins `STAGE_REASONS`, which the drift test
   compares with the contract, and the `REASONS` list of `workflow-canvas/api/openapi.test.ts`, which pins the
   `StageReason` enum and a description of each reason.
-  `workflow-canvas/stub-api/test-support/real-server-skips.ts` gains an entry for `/^a run blocked for CHILD_FAILED > /`, naming 7j2,
+  `workflow-canvas/stub-api/test-support/real-server-skips.ts` gains an entry for `/^a run blocked for CHILD_FAILED > /`, which stays, as the `STOPPED` entry does,
   because a fake reply cannot end a child run on the real server, as for `STOPPED`; 7j2 covers `CHILD_FAILED` there.
 - **Needs:** 7g2, 7c.
 - **Tests:** `npm run api:lint`, the `openapi.test.ts` cases for the version paragraph and `info.version`, the drift
@@ -2626,8 +2628,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   waiting child answered by its id, typed input sent to a running child stage by its id, a stop by a child run's id and by a passed child's id (409 `not_running`), the 409 `gate_unverified` and `answer_open` false for a
   waiting `uses` stage, and the `child_run` reason of `cannot_resume` for a running child run's id, ahead of
   `not_halted`. The cases for the real server are skipped against it, each skip naming 7h3 for the start, resume,
-  repeat and `child_run` cases and 7h4 for the rest, except the child-failure case, which keeps the real-server
-  skip of 7g3, as 7j2 covers `CHILD_FAILED` on the real server. The refusal cases of 7g5 become its lift cases.
+  repeat and `child_run` cases and 7h4 for the rest, except the child-failure case, named under `a run blocked for CHILD_FAILED >`,
+  which keeps the lasting skip of 7g3, as 7j2's Playwright cases cover `CHILD_FAILED` on the real server. The refusal cases of 7g5 become its lift cases.
 - **Demo:** `curl` on the stub answers a gate of a child run by its id.
 
 ### 7g7: The `used` map in the check answer
@@ -2830,7 +2832,8 @@ The rule-group table gives the rule group of each step, in the subsections of
     [Resolver callers](#slice-7-reuse).
   - **Preview removed.** The `preview-slice-7` feature, the stub setting, the CI steps that use them,
     `servedFields` and its call sites in `stub-api/http/workflow.test.ts`, `stub-api/http/gates.test.ts` and
-    `stub-api/http/ui-wire.test.ts`, and the feature and setting gates of the `corpus-uses` readers go, and
+    `stub-api/http/ui-wire.test.ts`, and the feature and setting gates of the `corpus-uses` readers go, the two
+    whole-document expectations of `stub-api/http/workflow.test.ts` carry `scope`, and
     `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs` drops its `uses` filter. The `BUILD_SLICE` paragraph of
     `workflow-engine/README.md` is updated, and the `STUB_BUILD=7` paragraph and the `preview-slice-7` line leave
     `workflow-canvas/README.md`.
@@ -2840,8 +2843,8 @@ The rule-group table gives the rule group of each step, in the subsections of
     7k adds `a_release_build_reads_the_uses_keys` to `cli/konductor-rs/tests/flow_e2e.rs`, where the release binary
     checks a file with a `uses` stage clean, as slices 4 and 5 added theirs.
   - **CHANGELOG.** A line under `### Added` in `[Unreleased]` of `CHANGELOG.md` that says reuse is supported, and the
-    design-docs line and its `### Changed` heading removed if they are still under `[Unreleased]` and no other line is
-    under the heading.
+    design-docs line removed if it is still under `[Unreleased]`, and its `### Changed` heading with it when no other
+    line is under that heading.
 - **Library rows:** the planned rows in `workflow-engine/adapters/src/shipped.rs`, `workflow-canvas/api/library.json` and
   the stub's `library.ts` are re-checked. The `waits` text of a row keeps only the capabilities the build lacks, such as the
   conditions and per-item stages of slice 12. A row turns ready only when its text checks clean. No shipped text holds a `uses` stage in slice 7, so the

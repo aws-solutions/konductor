@@ -88,8 +88,8 @@ defaults to the file name without `.yml` and must equal it when present (`NAME_M
 Keys of later slices are reserved (D3). A key or check kind that the build's key table lists, but whose slice the build
 does not read, is `NOT_SUPPORTED_BY_THIS_BUILD` and names the slice. A key the table does not list is `UNKNOWN_KEY`.
 The key table is `KEY_TABLE` in `workflow-engine/core/src/keys.rs`, with the forms that the constants beside it tag
-(`PARAM_TYPE_SLICE`, `INTENT_STRING_FORM`). [Reserved keys](#reserved-keys) lists the keys of later slices that the
-table holds, and
+(`PARAM_TYPE_SLICE`, `INTENT_STRING_FORM`). [Reserved keys](#reserved-keys) lists each slice's keys after 3a that the
+table holds, and keeps a row after its slice ships, and
 [Planned keys](#planned-keys-slice-13) describes the slice 13 keys. A released key never changes meaning (D20). Every
 key belongs to exactly one slice, and a test checks it ([plan](workflows-plan.md#rules-for-every-slice)). A slice
 that ships in lettered steps tags a key with the step (`3a`).
@@ -2248,7 +2248,7 @@ the Keys table or the reserved keys.
 
 ## Reserved keys
 
-These keys and stage kinds belong to later slices (D3). [Keys](#keys) says what a build reports for each. Each is
+These keys and stage kinds belong to the slices after 3a (D3), and a row stays after its slice ships. [Keys](#keys) says what a build reports for each. Each is
 written as its key path:
 
 | Slice | Keys and stage kinds                                                                                                                                       |
