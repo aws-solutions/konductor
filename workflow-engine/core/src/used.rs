@@ -35,7 +35,7 @@ pub(crate) struct Used {
     errors: BTreeMap<Workflow, Option<(Code, usize)>>,
     /// The most levels below each workflow that reaches no cycle.
     depths: BTreeMap<Workflow, usize>,
-    /// The params and the worst case of each workflow that checks clean.
+    /// What the walk keeps of each workflow that checks clean.
     clean: BTreeMap<Workflow, Clean>,
 }
 
