@@ -682,6 +682,47 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('gives LOOP_TOO_LONG at a uses value and the four USES_ codes, each at the uses value', () => {
+      const diagnostic = spec.components.schemas['Diagnostic']!;
+      const at = (code: string, path: string) => ({
+        code,
+        severity: 'error',
+        file: 'root.yml',
+        path,
+        line: 9,
+        column: 11,
+        end_line: 9,
+        end_column: 17,
+        message: 'A message.',
+      });
+      for (const code of [
+        'LOOP_TOO_LONG',
+        'USES_TARGET_MISSING',
+        'USES_TARGET_INVALID',
+        'USES_CYCLE',
+        'USES_TOO_DEEP',
+      ]) {
+        expect(
+          valueMatchesSchema(diagnostic, at(code, 'stages.after.uses')),
+          code,
+        ).toBe(true);
+      }
+      const rows = spec.info.description.replace(/\s+/g, ' ');
+      expect(rows).toMatch(
+        /\| `LOOP_TOO_LONG` \| an `on_fail` or `uses` value \| [^|]*a `uses` stage whose used workflow checks clean counts that workflow's worst case, its own `uses` stages included, for each of those passes\.[^|]*The position is the `uses` value when the stage that takes the sum over 100 is a `uses` stage/,
+      );
+      for (const code of [
+        'USES_TARGET_MISSING',
+        'USES_TARGET_INVALID',
+        'USES_CYCLE',
+        'USES_TOO_DEEP',
+      ]) {
+        expect(rows, code).toMatch(
+          new RegExp(`\\| \`${code}\` \\| the \`uses\` value \\|`),
+        );
+      }
+    });
+
     it('describes every diagnostic code, and only those', () => {
       const declared = spec.components.schemas['DiagnosticCode']?.['enum'];
       const described = [
@@ -3113,10 +3154,10 @@ describe('workflow canvas API contract', () => {
       );
     });
 
-    it('says that version 1.42.0 only adds the with rows of slice 7', () => {
+    it('says that version 1.42.0 only adds the with rows, the four USES_ codes and the uses cases of slice 7', () => {
       const description = words(spec.info.description);
       expect(description).toMatch(
-        /Version 1\.41\.1 changes descriptions only[^]*Version 1\.42\.0 only adds the key-table rows `stages\[\]\.with` and `stages\[\]\.with\.<name>` of slice 7, which a build reads only at slice 7/,
+        /Version 1\.41\.1 changes descriptions only[^]*Version 1\.42\.0 only adds the key-table rows `stages\[\]\.with` and `stages\[\]\.with\.<name>` of slice 7, which a build reads only at slice 7, the diagnostic codes `USES_TARGET_MISSING`, `USES_TARGET_INVALID`, `USES_CYCLE` and `USES_TOO_DEEP`, and the cases of a `uses` stage and of `with` in the rows of `WRONG_TYPE`, `INVALID_NAME`, `INVALID_VALUE` and `LOOP_TOO_LONG`\. A client that sends no `uses` or `with` key gets the same answers\./,
       );
     });
 

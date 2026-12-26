@@ -9,6 +9,7 @@ import {
   isStageKind,
   KEY_TABLES,
   SKIPPED_SLICES,
+  skippedSlices,
   SLICES,
   sliceOf,
   STAGE_KEYS,
@@ -107,6 +108,20 @@ describe('what a build reads', () => {
       'max_iterations',
       'on_exhausted',
     ]);
+  });
+
+  it('skips 3b at the released build, and 3b and 6 at STUB_BUILD 7, where slice 6 has not shipped', () => {
+    expect(skippedSlices()).toEqual(['3b']);
+    expect(skippedSlices(BUILD_SLICE)).toEqual(['3b']);
+    expect(skippedSlices('7')).toEqual(['3b', '6']);
+    expect(isBuiltIn('6', '7')).toBe(false);
+    expect(isBuiltIn('3b', '7')).toBe(false);
+    expect(isBuiltIn('5', '7')).toBe(true);
+    expect(isBuiltIn('7', '7')).toBe(true);
+    expect(builtInKeys(STAGE_KEYS, '7')).toEqual(
+      expect.arrayContaining(['uses', 'with']),
+    );
+    expect(builtInKeys(STAGE_KEYS, '7')).not.toContain('parallel');
   });
 
   it('tags with and each with entry with slice 7, which this build does not read', () => {

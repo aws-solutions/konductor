@@ -21,6 +21,10 @@ export const DIAGNOSTIC_CODES = [
   'LOOP_TARGET_INVALID',
   'LOOP_OVERLAP',
   'LOOP_TOO_LONG',
+  'USES_TARGET_MISSING',
+  'USES_TARGET_INVALID',
+  'USES_CYCLE',
+  'USES_TOO_DEEP',
 ] as const;
 
 export type DiagnosticCode = (typeof DIAGNOSTIC_CODES)[number];
