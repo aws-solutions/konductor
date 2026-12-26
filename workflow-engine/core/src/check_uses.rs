@@ -14,7 +14,8 @@ use crate::template::Segment;
 use crate::yaml::{Entry, Map, Node};
 
 impl<'a> Checker<'a> {
-    /// Reads a stage that has `uses`. The workflow it names is not read here. `None` after a report.
+    /// Reads a stage that has `uses`. The workflow it names is resolved through the reach, when there is one, and is not
+    /// checked here. `None` after a report.
     pub(crate) fn read_uses(
         &mut self,
         entry: &Entry,

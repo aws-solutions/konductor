@@ -28,6 +28,16 @@ pub struct Resolution {
     pub skipped: Vec<Place>,
 }
 
+impl Resolution {
+    /// The workflow that the stage uses. A shipped one found behind a nearer file that was passed over is not used, so
+    /// a broken file never turns into a workflow that the author did not write (spec: "Which file a name finds").
+    pub fn target(&self) -> Option<&Resolved> {
+        self.found
+            .as_ref()
+            .filter(|found| found.place != Place::Shipped || self.skipped.is_empty())
+    }
+}
+
 /// Finds the workflow that a `uses` value names.
 pub trait Resolver {
     /// Whether this resolver reads files at all. A check through one that does not treats each target as not read,
@@ -35,7 +45,7 @@ pub trait Resolver {
     fn reads_files(&self) -> bool;
 
     /// The workflow that `uses` names from a file at `from`, nearest first: a bare name from the place of the file and
-    /// farther, and `library/<name>` from the shipped place only.
+    /// farther, and `library/<name>` from the shipped place only. A nearer file that is passed over is in `skipped`.
     fn resolve(&self, from: Place, uses: &str) -> Resolution;
 }
 
@@ -50,6 +60,8 @@ pub struct Reach<'a> {
 mod tests {
     use super::{Place, Reach, Resolution, Resolver};
     use crate::WorkflowSource;
+
+    const TEXT: &str = "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Do it.\nstages:\n  - name: check\n    uses: review-code\n";
 
     /// The reads-nothing resolver. It reads no file, so a check through it is the check of one file alone.
     struct ReadsNothing;
@@ -75,9 +87,45 @@ mod tests {
         }
     }
 
+    /// A resolver that reads files and records what it is asked.
+    #[cfg(feature = "preview-slice-7")]
+    struct Recording(std::cell::RefCell<Vec<(Place, String)>>);
+
+    #[cfg(feature = "preview-slice-7")]
+    impl Resolver for Recording {
+        fn reads_files(&self) -> bool {
+            true
+        }
+
+        fn resolve(&self, from: Place, uses: &str) -> Resolution {
+            self.0.borrow_mut().push((from, uses.to_string()));
+            Resolution {
+                found: None,
+                skipped: Vec::new(),
+            }
+        }
+    }
+
+    #[cfg(feature = "preview-slice-7")]
+    #[test]
+    fn the_check_asks_for_each_valid_uses_value_from_the_place_of_the_file() {
+        let text = format!(
+            "{TEXT}  - name: bad\n    uses: a/b\n  - name: other\n    uses: library/plan\n"
+        );
+        let recording = Recording(Default::default());
+        let reach = Reach {
+            resolver: &recording,
+            place: Place::User,
+        };
+        crate::check_text("t", &text, &NoFiles, Some(reach));
+        let asked = recording.0.into_inner();
+        let user = |uses: &str| (Place::User, uses.to_string());
+        assert_eq!(asked, [user("review-code"), user("library/plan")]);
+    }
+
     #[test]
     fn a_resolver_that_reads_nothing_gives_the_answer_of_no_resolver() {
-        let text = "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Do it.\nstages:\n  - name: check\n    uses: review-code\n";
+        let text = TEXT;
         let reach = Reach {
             resolver: &ReadsNothing,
             place: Place::Project,

@@ -225,9 +225,8 @@ impl Lookup {
     }
 }
 
-/// The resolver of the `uses` stages (spec: "Where a name resolves"). A nearer file that the file rules pass over
-/// leaves a usable user file to be found, but not a built-in one, so a broken file never turns into another workflow
-/// that the author did not write.
+/// The resolver of the `uses` stages (spec: "Where a name resolves"). The skipped nearer files go with what is found,
+/// and [`Resolution::target`] says whether a shipped workflow behind one is used.
 impl Resolver for Lookup {
     fn reads_files(&self) -> bool {
         true
@@ -238,15 +237,12 @@ impl Resolver for Lookup {
             Some(name) => self.find_in(name, Some(Scope::Shipped)),
             None => self.find_from(uses, scope_of(from)),
         };
-        let skipped: Vec<Place> = located.skipped.iter().map(|s| s.scope.into()).collect();
-        let found = located
-            .found
-            .filter(|found| found.scope != Scope::Shipped || skipped.is_empty())
-            .map(|found| Resolved {
-                place: found.scope.into(),
-                bytes: found.text.into_bytes(),
-                source: Box::new(found.source),
-            });
+        let skipped = located.skipped.iter().map(|s| s.scope.into()).collect();
+        let found = located.found.map(|found| Resolved {
+            place: found.scope.into(),
+            bytes: found.text.into_bytes(),
+            source: Box::new(found.source),
+        });
         Resolution { found, skipped }
     }
 }

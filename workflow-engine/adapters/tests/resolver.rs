@@ -23,7 +23,7 @@ fn table() -> Library {
 fn places(lookup: &Lookup, from: Place, names: &[&str]) -> Vec<Option<Place>> {
     names
         .iter()
-        .map(|name| lookup.resolve(from, name).found.map(|found| found.place))
+        .map(|name| lookup.resolve(from, name).target().map(|found| found.place))
         .collect()
 }
 
@@ -51,23 +51,22 @@ fn a_project_file_reaches_project_user_and_shipped_workflows() {
             Some(Place::Shipped)
         ]
     );
-    let p = lookup.resolve(Place::Project, "p").found.expect("found");
-    assert_eq!(p.bytes, b"project");
+    let p = lookup.resolve(Place::Project, "p");
+    assert_eq!(p.target().expect("found").bytes, b"project");
 }
 
 #[test]
 fn a_library_name_is_always_the_shipped_workflow() {
     let (project, home) = folders();
     project.write(&format!("{WORKFLOWS}/plan.yml"), b"project plan");
+    home.write(&format!("{WORKFLOWS}/plan.yml"), b"user plan");
     let table = table();
     let lookup = Lookup::new(project.path(), Some(home.path())).with_shipped(&table);
-    let found = lookup
-        .resolve(Place::Project, "library/plan")
-        .found
-        .expect("found");
+    let resolution = lookup.resolve(Place::Project, "library/plan");
+    let found = resolution.target().expect("found");
     assert_eq!(
-        (found.place, found.bytes),
-        (Place::Shipped, b"shipped".to_vec())
+        (found.place, &found.bytes[..]),
+        (Place::Shipped, &b"shipped"[..])
     );
 }
 
@@ -112,7 +111,10 @@ fn a_skipped_project_file_leaves_the_user_file_to_be_found() {
     project.write(&format!("{WORKFLOWS}/plan.yml"), &[0xff, 0xfe]);
     home.write(&format!("{WORKFLOWS}/plan.yml"), b"user");
     let resolution = Lookup::new(project.path(), Some(home.path())).resolve(Place::Project, "plan");
-    assert_eq!(resolution.found.map(|found| found.place), Some(Place::User));
+    assert_eq!(
+        resolution.target().map(|found| found.place),
+        Some(Place::User)
+    );
     assert_eq!(resolution.skipped, [Place::Project]);
 }
 
@@ -139,6 +141,11 @@ fn a_project_file_that_is_a_link_beside_a_shipped_workflow_finds_nothing() {
     let table = table();
     let lookup = Lookup::new(project.path(), None).with_shipped(&table);
     let resolution = lookup.resolve(Place::Project, "plan");
-    assert!(resolution.found.is_none());
+    // The resolver answers the shipped workflow and the skipped file, and the stage uses neither.
+    assert_eq!(
+        resolution.found.as_ref().map(|f| f.place),
+        Some(Place::Shipped)
+    );
     assert_eq!(resolution.skipped, [Place::Project]);
+    assert!(resolution.target().is_none());
 }

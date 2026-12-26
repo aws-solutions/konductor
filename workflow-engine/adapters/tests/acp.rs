@@ -1508,7 +1508,8 @@ fn a_tool_configuration_file_that_changes_between_two_stages_stops_the_second_st
     let checked = check_text(
         "t",
         "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Do it.\nstages:\n  - name: one\n    agent: k-a\n  - name: two\n    agent: k-a\n",
-        &FileSource::under(&project), None,
+        &FileSource::under(&project),
+        None,
     );
     // The same check `flow run` makes: the files the workflow was confirmed with, and the first one that differs.
     let scan = || scan_repo_config(&project, None, &project, &InstalledFiles::new());

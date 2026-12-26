@@ -566,6 +566,15 @@ fn workflow_lookup(context: &Context) -> Lookup {
     Lookup::new(context.project_root, context.home).with_shipped(context.library)
 }
 
+/// How `flow check` and `flow show` reach the workflows that a found file uses: through `lookup`, from the place the
+/// file was found.
+fn reach_of<'a>(lookup: &'a Lookup, found: &Found) -> Reach<'a> {
+    Reach {
+        resolver: lookup,
+        place: found.scope.into(),
+    }
+}
+
 /// Runs `flow check` or `flow show`.
 fn run(
     command: Command,
@@ -579,11 +588,12 @@ fn run(
         Err(code) => return code,
     };
     let lookup = workflow_lookup(context);
-    let reach = Reach {
-        resolver: &lookup,
-        place: found.scope.into(),
-    };
-    let checked = check_text(&name, &found.text, &found.source, Some(reach));
+    let checked = check_text(
+        &name,
+        &found.text,
+        &found.source,
+        Some(reach_of(&lookup, &found)),
+    );
     note_built_in_errors(context, &found, &checked, err);
     let code = if checked.is_valid() {
         0
@@ -7007,10 +7017,10 @@ mod tests {
         }
     }
 
-    /// `flow check` of a file in a folder outside a project resolves its `uses` values as a project file would, with
-    /// the working folder as its project place.
+    /// `flow check` and `flow show` take the working folder as the project root, so a file found there outside a
+    /// project reaches a workflow beside it as a project file does. Each found file reaches from its own place.
     #[test]
-    fn a_file_found_from_the_working_folder_outside_a_project_reaches_as_a_project_file() {
+    fn the_reach_of_flow_check_starts_at_the_place_where_the_file_was_found() {
         use workflow_core::{Place, Resolver};
         let tree = ScratchTree::new("uses-outside");
         let folder = tree.mkdir(".konductor/workflows");
@@ -7026,8 +7036,18 @@ mod tests {
         };
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let (_, found, _) = find(&context, "parent", &mut out, &mut err).expect("found");
-        let reached = workflow_lookup(&context).resolve(found.scope.into(), "child");
-        assert_eq!(reached.found.map(|f| f.place), Some(Place::Project));
+        let lookup = workflow_lookup(&context);
+        let reach = reach_of(&lookup, &found);
+        let reached = reach.resolver.resolve(reach.place, "child");
+        assert_eq!(reached.target().map(|f| f.place), Some(Place::Project));
+        for (scope, place) in [(Scope::User, Place::User), (Scope::Shipped, Place::Shipped)] {
+            let found = Found {
+                scope,
+                text: String::new(),
+                source: workflow_adapters::FileSource::empty(),
+            };
+            assert_eq!(reach_of(&lookup, &found).place, place);
+        }
     }
 
     /// A `$HOME` that is not any folder of the scratch tree.
