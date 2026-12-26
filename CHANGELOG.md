@@ -17,6 +17,10 @@ reference.
 - Workflows support loops: `on_fail` sends a failed stage back to an earlier one, up to `max_iterations` passes, and the canvas edits and shows them.
 - Workflows support human gates: `human_review` asks you to approve or reject, `human_input` asks you for typed answers, and both ask at the terminal or in the canvas.
 
+### Changed
+
+- Design docs specify workflow reuse (`uses`, `with`). This build does not run them.
+
 ## [2.2.1] - 2026-12-17
 
 ### Changed
