@@ -295,8 +295,8 @@ flowchart LR
 | 7f   | 7e8                                  | A resume starts a child run, and a stop can end it.                                                                                                            |
 | 7e9  | 7e8, 7f                              | The refusal on `flow run` lifts once a tree can run, wait and stop, with the refusal of 7f to resume a child run.                                              |
 | 7g   | 7b3                                  | Ordered after 7b3: the contract's second version follows the stub's last check step.                                                                           |
-| 7g2  | 7g                                   | The contract's workflow documents hold the `uses` stage of 7g, in the version that 7g opens.                                                                   |
-| 7g3  | 7g2, 7c                              | The contract's runs hold a waiting `uses` stage of 7g, in the next minor version after the one that 7g opens.                                                  |
+| 7g2  | 7g                                   | The contract's workflow documents hold the `uses` stage of 7g, in the version that 7g opens, or the next one when a release is tagged between them.            |
+| 7g3  | 7g2, 7c                              | The contract's runs hold a waiting `uses` stage, in the next minor version after the one that 7g2 writes.                                                      |
 | 7g4  | 7g2                                  | The stub serves `scope` and the `used` map that 7g2 defines, and the stage kind of 7g.                                                                         |
 | 7g5  | 7g3, 7g4                             | The stub serves the child runs that 7g3 defines, beside the documents of 7g4.                                                                                  |
 | 7g6  | 7g5                                  | Runs and actions by a child run's id need the child runs that 7g5 reads.                                                                                       |
@@ -1690,7 +1690,7 @@ and the canvas control reach a user in the same tagged release (D13). 7a adds a 
 crate, and the adapters and CLI crates forward it. With the feature on, the build slice is 7 and the skipped slices are
 3b and 6, because no engine code or canvas control serves the keys of slice 6. If slice 6 ships first, the list holds 3b
 only, and 7a leaves it so. If slice 6 ships while the steps before 7k are open, its release step drops 6 from the skip lists
-of `preview-slice-7` and `STUB_BUILD` 7 and from the tests that assert them. The stub has no build setting: the settings of slices 4 and 5 (`KONDUCTOR_BUILD_SLICE` and `STUB_BUILD=5`) live
+of `preview-slice-7` and `STUB_BUILD` 7 and from the tests that assert them. Before 7b the stub has no build setting: the settings of slices 4 and 5 (`KONDUCTOR_BUILD_SLICE` and `STUB_BUILD=5`) live
 only during that slice's steps, and its release step (4f, 5n) removes them, so main after 4f and 5n holds neither, and its build is the
 constant `BUILD_SLICE` in
 `workflow-canvas/stub-api/core/keys.ts`. 7b adds the setting `STUB_BUILD`, which the stub's test harness, `stub-api/main.ts` and `stub-api/web-servers.ts`
@@ -1881,7 +1881,9 @@ steps name it and do not restate it.
 
 - **The stub first.** The stub serves a route before the real server, because its steps come first, and it refuses
   the route from the step that reaches it until the step that serves it, so the stub answers a route for a `uses` run
-  only from the step at which it can run one. `getWorkflow` is the exception: no step refuses it.
+  only from the step at which it can run one. `getWorkflow` is the exception: no step refuses it. A row whose In between
+  cell is a lasting skip needs no such order, because no shared case runs it on the real server: the stub step of
+  `CHILD_FAILED` with its `detail`, 7g6, is not ordered before 7h2.
 - **A child run's id.** A child run's id is never resumed. The engine refuses a resume of a child run's id in
   `plan_resume` from 7f, which 7e9 needs, so no user can start a child run before that refusal exists. The route
   `resumeRun` by a child run's id is refused from 7e9 on the real server and from 7g5 in the stub, as its row says,
