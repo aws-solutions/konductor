@@ -35,7 +35,7 @@ pub fn create_workflow(shared: &Shared, body: &Json) -> Result<Reply, ApiError> 
         .new_files
         .clone()
         .unwrap_or_else(|_| FileSource::empty());
-    let checked = check_text(&name, &text, &destination);
+    let checked = check_text(&name, &text, &destination, None);
     if !checked.is_valid() {
         return Err(invalid(&checked));
     }
@@ -274,7 +274,7 @@ mod tests {
     }
 
     fn checked(name: &str, text: &str, source: &FileSource) -> Checked {
-        check_text(name, text, source)
+        check_text(name, text, source, None)
     }
 
     fn only_in(dir: &Path) -> Vec<String> {

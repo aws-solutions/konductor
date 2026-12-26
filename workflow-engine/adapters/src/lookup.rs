@@ -5,6 +5,7 @@
 use std::path::Path;
 
 use workflow_core::rules::decode_file;
+use workflow_core::{Place, Resolution, Resolved, Resolver};
 
 use crate::file_source::{FileSource, Skip};
 use crate::shipped::Library;
@@ -16,6 +17,16 @@ pub enum Scope {
     User,
     /// Built into the binary. Its source is empty, so it has no prompt files.
     Shipped,
+}
+
+impl From<Scope> for Place {
+    fn from(scope: Scope) -> Place {
+        match scope {
+            Scope::Project => Place::Project,
+            Scope::User => Place::User,
+            Scope::Shipped => Place::Shipped,
+        }
+    }
 }
 
 /// A workflow file that lookup found: its text, and the folder it came from, which is where its prompt files are.
@@ -194,5 +205,56 @@ impl Lookup {
             _ => None,
         };
         Located { found, skipped }
+    }
+
+    /// Like [`Lookup::find_in`], but from the folder of `from` and farther: a user file looks in the user folder and
+    /// then at the built-in workflows, and a built-in one looks at nothing.
+    pub fn find_from(&self, name: &str, from: Scope) -> Located {
+        let mut located = match from {
+            Scope::Project => self.find_in(name, None),
+            Scope::User => self.find_in(name, Some(Scope::User)),
+            Scope::Shipped => Located {
+                found: None,
+                skipped: Vec::new(),
+            },
+        };
+        if from == Scope::User && located.found.is_none() {
+            located.found = self.find_in(name, Some(Scope::Shipped)).found;
+        }
+        located
+    }
+}
+
+/// The resolver of the `uses` stages (spec: "Where a name resolves"). A nearer file that the file rules pass over
+/// leaves a usable user file to be found, but not a built-in one, so a broken file never turns into another workflow
+/// that the author did not write.
+impl Resolver for Lookup {
+    fn reads_files(&self) -> bool {
+        true
+    }
+
+    fn resolve(&self, from: Place, uses: &str) -> Resolution {
+        let located = match uses.strip_prefix("library/") {
+            Some(name) => self.find_in(name, Some(Scope::Shipped)),
+            None => self.find_from(uses, scope_of(from)),
+        };
+        let skipped: Vec<Place> = located.skipped.iter().map(|s| s.scope.into()).collect();
+        let found = located
+            .found
+            .filter(|found| found.scope != Scope::Shipped || skipped.is_empty())
+            .map(|found| Resolved {
+                place: found.scope.into(),
+                bytes: found.text.into_bytes(),
+                source: Box::new(found.source),
+            });
+        Resolution { found, skipped }
+    }
+}
+
+fn scope_of(place: Place) -> Scope {
+    match place {
+        Place::Project => Scope::Project,
+        Place::User => Scope::User,
+        Place::Shipped => Scope::Shipped,
     }
 }

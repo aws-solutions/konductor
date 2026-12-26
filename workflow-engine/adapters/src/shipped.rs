@@ -140,7 +140,7 @@ impl Library {
                 }
                 (Some(text), None) => {
                     text_problem(&stem, &text)?;
-                    let clean = check_text(&stem, &text, &FileSource::empty()).is_valid();
+                    let clean = check_text(&stem, &text, &FileSource::empty(), None).is_valid();
                     Entry {
                         stem,
                         title: row.title,
@@ -365,7 +365,7 @@ fn text_problem(stem: &str, text: &str) -> Result<(), String> {
     }
     // A `name` key that differs from the name checked under is reported at the key, so a probe name finds it whatever
     // the key holds.
-    let probe = check_text(PROBE_NAME, text, &FileSource::empty());
+    let probe = check_text(PROBE_NAME, text, &FileSource::empty(), None);
     if probe.diagnostics.iter().any(|d| d.path == "name") {
         return Err(format!("The text of `{stem}` has a `name` key."));
     }
@@ -505,7 +505,7 @@ stages:
             assert_eq!(text_problem(&entry.stem, text), Ok(()), "{}", entry.stem);
             // A `prompt_file` is `INVALID_VALUE` against an empty source, and a key of a later slice is
             // `NOT_SUPPORTED_BY_THIS_BUILD`. Nothing else may be wrong with a shipped text.
-            let checked = check_text(&entry.stem, text, &FileSource::empty());
+            let checked = check_text(&entry.stem, text, &FileSource::empty(), None);
             for d in &checked.diagnostics {
                 assert_eq!(
                     d.code,
@@ -659,7 +659,7 @@ stages:
             .get("k-adversarial-pull-request-review")
             .expect("row");
         let text = entry.text.as_deref().expect("text");
-        let clean = check_text(&entry.stem, text, &FileSource::empty()).is_valid();
+        let clean = check_text(&entry.stem, text, &FileSource::empty(), None).is_valid();
         let expected = if clean {
             Status::Ready
         } else {

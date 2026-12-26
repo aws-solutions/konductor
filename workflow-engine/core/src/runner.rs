@@ -1503,7 +1503,7 @@ mod tests {
             }
         }
         let text = "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Do it.\nstages:\n  - name: write\n    agent: k-developer\n  - name: review\n    agent: k-developer\n    on_fail: write\n";
-        let workflow = crate::check_text("t", text, &NoFiles)
+        let workflow = crate::check_text("t", text, &NoFiles, None)
             .workflow
             .expect("valid");
         let stage = |name: &str, status| StageState {

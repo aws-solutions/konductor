@@ -23,6 +23,7 @@ pub mod ports;
 pub mod prompt;
 pub mod reference;
 pub mod report;
+pub mod resolve;
 pub mod result;
 pub mod rules;
 pub mod run;
@@ -45,5 +46,6 @@ pub use prompt::{
     RepeatContext,
 };
 pub use reference::{parse_reference, Reference, ReferenceError};
+pub use resolve::{Place, Reach, Resolution, Resolved, Resolver};
 pub use result::{parse_result, Reason, StageResult};
 pub use source::{read_workflow_text, WorkflowSource};

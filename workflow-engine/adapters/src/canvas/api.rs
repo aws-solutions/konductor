@@ -239,7 +239,7 @@ fn unusable_file() -> ApiError {
 }
 
 fn check(root: &OpenRoot, name: &str, text: &str) -> Checked {
-    check_text(name, text, &root.source)
+    check_text(name, text, &root.source, None)
 }
 
 /// The editable document of a workflow file: what `getWorkflow` answers for the root, and what a create answers for
@@ -618,7 +618,7 @@ pub(super) fn start_run_with(
     let (goal, params) = read_params(body)?;
     let began_on = shared.root();
     let (name, found) = run_target(shared, &began_on, text_of(body, "name")?)?;
-    let checked = check_text(&name, &found.text, &found.source);
+    let checked = check_text(&name, &found.text, &found.source, None);
     if !checked.is_valid() {
         return Err(invalid(&checked));
     }
@@ -1298,7 +1298,7 @@ pub fn resume_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, A
         return Err(refused(ResumeRefusal::NotHalted));
     }
     let found = kept_workflow(shared, &store, &old)?;
-    let checked = check_text(&old.workflow, &found.text, &found.source);
+    let checked = check_text(&old.workflow, &found.text, &found.source, None);
     if !checked.is_valid() {
         return Err(invalid(&checked));
     }

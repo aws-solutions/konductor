@@ -840,7 +840,7 @@ pub(crate) fn run_body() -> &'static str {
 pub(crate) fn trust(f: &Fixture) {
     let source = FileSource::under(f.project.path());
     let text = fs::read_to_string(f.project.path().join(".konductor/workflows/hello.yml")).unwrap();
-    let checked = workflow_core::check_text("hello", &text, &source);
+    let checked = workflow_core::check_text("hello", &text, &source, None);
     let hash = checked.trust_inputs.hash(&[]);
     FileTrustStore::new(Some(f.home.path()))
         .record(&f.entry.repo_key(), "hello", &hash)

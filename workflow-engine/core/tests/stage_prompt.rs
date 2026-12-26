@@ -19,7 +19,7 @@ fn golden(name: &str) -> String {
 fn hello_plan() -> Workflow {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/hello-plan.yml");
     let text = std::fs::read_to_string(path).expect("read hello-plan.yml");
-    check_text("hello-plan", &text, &MemorySource::default())
+    check_text("hello-plan", &text, &MemorySource::default(), None)
         .workflow
         .expect("hello-plan is valid")
 }

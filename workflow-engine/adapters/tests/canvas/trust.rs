@@ -857,7 +857,7 @@ fn created_opened_and_copied_documents_say_whether_they_are_trusted() {
     let opened = call(&f, "POST", OPEN, Some(&open_body("other"))).json();
     assert!(!bool_of(&opened, "trusted"));
     let source = FileSource::under(f.project.path());
-    let hash = workflow_core::check_text("other", &other, &source)
+    let hash = workflow_core::check_text("other", &other, &source, None)
         .trust_inputs
         .hash(&[]);
     FileTrustStore::new(Some(f.home.path()))

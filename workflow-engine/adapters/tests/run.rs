@@ -34,7 +34,7 @@ fn hello_plan() -> Prepared {
     let text = fs::read_to_string(path).expect("read hello-plan.yml");
     let project = TempDir::new("unused");
     let source = workflow_adapters::FileSource::under(project.path());
-    let workflow = check_text("hello-plan", &text, &source)
+    let workflow = check_text("hello-plan", &text, &source, None)
         .workflow
         .expect("valid");
     prepare(workflow, None, &BTreeMap::new()).expect("prepared")
@@ -1249,7 +1249,7 @@ fn a_run_renders_params_and_output_paths_into_the_prompts() {
     let _serial = one_at_a_time();
     let project = TempDir::new("render-data");
     let source = workflow_adapters::FileSource::under(project.path());
-    let checked = check_text("with-data", WITH_DATA, &source);
+    let checked = check_text("with-data", WITH_DATA, &source, None);
     assert_eq!(checked.diagnostics, vec![]);
     let params = BTreeMap::from([("topic".to_string(), "the CHANGELOG".to_string())]);
     let prepared = prepare(checked.workflow.unwrap(), Some("Ship it."), &params).unwrap();

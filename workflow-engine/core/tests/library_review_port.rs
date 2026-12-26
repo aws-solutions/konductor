@@ -516,7 +516,7 @@ fn ingest_needs_diff_input_or_pr_url_and_fetches_with_read_only_gh() {
         .expect("the port has an ingest prompt");
 
     // Neither param is required: the format has no one-of key, so `ingest` is where the run stops without both.
-    let checked = check_text(NAME, &text, &MemorySource::default());
+    let checked = check_text(NAME, &text, &MemorySource::default(), None);
     let workflow = checked.workflow.expect("the port checks clean");
     for param in ["diff_input", "pr_url"] {
         let declared = workflow
@@ -870,7 +870,7 @@ const GOLDEN_PARAMS: &[(&str, &str)] = &[
 /// The prompt of each stage of the port as a run with `diff_input` and the golden `pr_url` renders it.
 fn rendered_prompts(params: &[(&str, &str)]) -> Vec<String> {
     let text = port_text();
-    let checked = check_text(NAME, &text, &MemorySource::default());
+    let checked = check_text(NAME, &text, &MemorySource::default(), None);
     let workflow = checked.workflow.expect("the port checks clean");
     let params: BTreeMap<String, String> = params
         .iter()
@@ -956,7 +956,7 @@ fn the_port_accepts_a_diff_param_of_65536_ascii_characters() {
 #[test]
 fn a_diff_param_over_its_limit_is_refused_before_a_prompt_is_made() {
     let text = port_text();
-    let checked = check_text(NAME, &text, &MemorySource::default());
+    let checked = check_text(NAME, &text, &MemorySource::default(), None);
     let params = BTreeMap::from([("diff_input".to_string(), "d".repeat(65_537))]);
     assert!(prepare(checked.workflow.unwrap(), None, &params).is_err());
 }
@@ -964,7 +964,7 @@ fn a_diff_param_over_its_limit_is_refused_before_a_prompt_is_made() {
 #[test]
 fn the_port_checks_clean_at_this_build() {
     let text = port_text();
-    let checked = check_text(NAME, &text, &MemorySource::default());
+    let checked = check_text(NAME, &text, &MemorySource::default(), None);
     assert_eq!(checked.diagnostics, vec![], "{:#?}", checked.diagnostics);
     assert!(checked.workflow.is_some());
 }

@@ -143,7 +143,7 @@ pub(super) fn verify(
         );
         return usage_error(&message, context, out, err);
     };
-    let checked = check_text(&run.workflow, &found.text, &found.source);
+    let checked = check_text(&run.workflow, &found.text, &found.source, None);
     let Some(workflow) = checked.workflow.clone() else {
         print_show(
             &checked,

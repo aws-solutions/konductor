@@ -113,7 +113,7 @@ pub fn list_library(shared: &Shared) -> Result<Reply, ApiError> {
 pub fn get_library_workflow(shared: &Shared, segment: &str) -> Result<Reply, ApiError> {
     let stem = stem_of(segment)?;
     let (_, text) = ready_entry(shared, &stem)?;
-    let checked = check_text(&stem, text, &FileSource::empty());
+    let checked = check_text(&stem, text, &FileSource::empty(), None);
     if !checked.is_valid() {
         return Err(ApiError::new("io_error"));
     }
@@ -157,7 +157,7 @@ pub fn copy_library_workflow(
         .new_files
         .clone()
         .unwrap_or_else(|_| FileSource::empty());
-    let checked = check_text(&target, text, &destination);
+    let checked = check_text(&target, text, &destination, None);
     if !checked.is_valid() {
         return Err(invalid(&checked));
     }

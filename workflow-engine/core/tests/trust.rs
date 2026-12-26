@@ -198,7 +198,7 @@ impl WorkflowSource for Shifting {
 #[test]
 fn the_loader_hashes_the_bytes_it_parsed() {
     let source = Shifting(Cell::new(0));
-    let checked = check_text("t", WITH_FILE, &source);
+    let checked = check_text("t", WITH_FILE, &source, None);
     assert!(checked.is_valid(), "{:?}", checked.diagnostics);
     let parsed = checked.workflow.as_ref().unwrap().stages[0]
         .prompt
@@ -587,7 +587,7 @@ stages:
 #[test]
 fn a_prompt_file_that_two_stages_name_is_read_once_and_hashed_as_read() {
     let source = Shifting(Cell::new(0));
-    let checked = check_text("t", TWO_STAGES_ONE_FILE, &source);
+    let checked = check_text("t", TWO_STAGES_ONE_FILE, &source, None);
     assert!(checked.is_valid(), "{:?}", checked.diagnostics);
     assert_eq!(source.0.get(), 1, "the file is read once");
     let stages = &checked.workflow.as_ref().unwrap().stages;

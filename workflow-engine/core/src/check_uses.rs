@@ -30,6 +30,10 @@ impl<'a> Checker<'a> {
             .insert(index, (uses_at.clone(), entry.value_span()));
         let uses = self.read_uses_value(entry, &uses_at);
         complete &= uses.is_some();
+        if let (Some(reach), Some(uses)) = (self.reach, &uses) {
+            let found = reach.resolver.resolve(reach.place, uses);
+            self.targets.insert(index, found);
+        }
 
         // The stage starts no session of its own, so it takes no key that only a session reads.
         for (found, entry) in entries {
