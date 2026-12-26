@@ -4,6 +4,8 @@ intent:
   outcome: A used workflow.
 params:
   p: { required: true, default: x }
+  q: { required: true }
+  r: { required: true }
 stages:
   - name: work
     agent: k-developer

@@ -6,9 +6,5 @@ params:
   q: { required: true }
   r: { default: x }
 stages:
-  - name: own-default
-    uses: a
-  - name: from-required
-    uses: b
-  - name: from-default
-    uses: c
+  - name: check
+    uses: child
