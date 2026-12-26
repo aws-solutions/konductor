@@ -1617,7 +1617,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     for a check that has no way to read other files: the check of one file alone, in the engine or the stub, which the
     conformance corpus uses for its one-file cases and whose answer no route of a server returns. The map has one entry for each `uses` stage by its
     name: the first stage of a name only, and no entry for a stage whose `name` is missing or not a string or that
-    has two stage-kind keys. An entry is `null` or a `used` view. A `null` entry of the
+    has two stage-kind keys, so a file whose `uses` stages all have no entry carries an empty map. An entry is `null`
+    or a `used` view. A `null` entry of the
     `used` map means that the stage's `uses` value is not a valid name or that the stage has a `USES_` code. A `used` view is
     `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, where `name` is the workflow name without `library/`,
     `scope` is a `UsedScope` of its own, `project`, `user` or `shipped`, as a run's state names the place (not the

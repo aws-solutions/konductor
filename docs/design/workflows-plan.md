@@ -2592,8 +2592,8 @@ The rule-group table gives the rule group of each step, in the subsections of
   document, and the `used` map on the answers of `getWorkflow`, `openWorkflow` and `createWorkflow`, with `trusted` reading the
   hash of the reach. It widens `servedFields` to `scope` for the shared tests. Its real-server skips are entries of `workflow-canvas/stub-api/test-support/real-server-skips.ts`.
 - **Needs:** 7g2.
-- **Tests:** the stub suite, with one case for each: the lifts of [Run guards](#slice-7-reuse) that name 7g4, each place
-  rule of `checkWorkflow` on the stub's `checkText` function (the route test is 7g7's, since Run guards refuses the route
+- **Tests:** the stub suite, with one case for each: the lifts of [Run guards](#slice-7-reuse) that name 7g4, the view of a
+  `uses` stage as the contract's `kind: uses` branch gives it, each place rule of `checkWorkflow` on the stub's `checkText` function (the route test is 7g7's, since Run guards refuses the route
   until then), `scope` on a project root, a
   user root and a root with no file, a `used` view with each field, its `params` in the order of the used workflow's file, and the entries of `uses: a/b` and of a
   stage with a `USES_` code, as the [`used` map](workflows-spec.md#reuse-canvas) gives them, and `trusted` false for a
@@ -2648,7 +2648,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   - the cases of the [`used` map](workflows-spec.md#reuse-canvas): each field for a used workflow with a gate at
     depth 3; `params` in the order of the used workflow's file, with two params declared out of name order; a file
     with no `uses` stage, and a check that passes no resolver or the reads-nothing one; two `uses` stages of one name; a stage
-    with no `name` or with `uses` and `agent`; `uses: a/b`, and a stage with `USES_TARGET_MISSING`.
+    with no `name` or with `uses` and `agent`, the file's only `uses` stage, which gives an empty map; `uses: a/b`, and a stage with `USES_TARGET_MISSING`.
   - `flow check --json` of `ship-feature`, which carries the `used` map; the stub's `checkWorkflow` and `saveWorkflow`
     answers for a file with a `uses` stage, with the `used` map; the corpus suites of both loaders (the stub's in `corpus.test.ts`) with the
     `used` map in each folder case; and a file with no `uses` stage.
@@ -2663,7 +2663,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs` keeping the `uses` kind of the contract
   example under `preview-slice-7`, `servedFields` in `workflow-canvas/stub-api/test-support/harness.ts` keeping the `uses` kind for the real server under `preview-slice-7`, and the place of `checkWorkflow`, with the `used` map that 7g7 puts in the check
   answer.
-  It adds the `POST /api/validate` and `GET /api/workflow` examples with a `uses` stage and its `used` map, in the next patch
+  It adds the `POST /api/validate` and `GET /api/workflow` examples with a `uses` stage, its `used` map and `scope`, in the next patch
   version of the contract in `workflow-canvas/api/openapi.yaml`, with its `openapi.test.ts` cases for the version paragraph and `info.version`, which
   `validate.test.ts` and `workflow.test.ts` answer on
   both servers. It removes the entries of `workflow-canvas/stub-api/test-support/real-server-skips.ts` that its Tests lift.
@@ -2829,7 +2829,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   - **Build slice.** `BUILD_SLICE` moves to 7 in the engine and the stub, with the skipped slices that the build needs
     at that point (3b, and 6 when slice 6 has not shipped). `workflow-engine/core/tests/keys.rs` and
     `workflow-canvas/stub-api/core/keys.test.ts` assert slice 7 and that skip list with no feature or setting, and drop
-    the variants that 7a and 7b added. Row 7 of the spec's Reserved keys table stays, as rows 4 and 5 do.
+    the variants that 7a and 7b added. The spec's Stage kind bullet names `uses` among the kinds this release knows. Row 7 of the spec's Reserved keys table stays, as rows 4 and 5 do.
   - **Resolver.** `check_text` needs a resolver in every Rust caller; who passes which one is in
     [Resolver callers](#slice-7-reuse).
   - **Preview removed.** The `preview-slice-7` feature, the stub setting, the CI steps that use them,
