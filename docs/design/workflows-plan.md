@@ -275,7 +275,7 @@ flowchart LR
 | 7a6  | 7a                                   | The server refuses the `uses` files that 7a's rules read, as 5a's server refused gate files.                                                                   |
 | 7a7  | 7a5                                  | Ordered after 7a5, which reads the used workflows that the worst case also reads.                                                                              |
 | 7a8  | 7a7                                  | Ordered after 7a7: the reach of gates reads the same used workflows as the worst case.                                                                         |
-| 7b   | 7a8                                  | The contract rows describe the engine's checks, up to the reach of gates of 7a8.                                                                               |
+| 7b   | 7a8                                  | The contract's `INVALID_VALUE` row at the `on_fail` value describes the reach of gates of 7a8.                                                                 |
 | 7b2  | 7b, 7a1, 7a6                         | The stub checks one file under the stub build and the codes of 7b, against the cases of 7a and the `with` and loop cases of 7a1, and holds the refusals of Run guards that name 7b2, which the real server makes from 7a6. |
 | 7b4  | 7b2                                  | The stub resolver reads the `uses` kind of the stub validator that 7b2 adds, against the corpus cases that 7a3, 7a4 and 7a13 hold.                      |
 | 7b3  | 7b4                                  | The stub reads the params and the worst case of the used workflow that the resolver of 7b4 finds.                                                              |
@@ -295,8 +295,8 @@ flowchart LR
 | 7f   | 7e8                                  | A resume starts a child run, and a stop can end it.                                                                                                            |
 | 7e9  | 7e8, 7f                              | The refusal on `flow run` lifts once a tree can run, wait and stop, with the refusal of 7f to resume a child run.                                              |
 | 7g   | 7b3                                  | Ordered after 7b3: the contract's second version follows the stub's last check step.                                                                           |
-| 7g2  | 7g                                   | The contract carries the rest of a workflow document, in the version that 7g opens.                                                                            |
-| 7g3  | 7g2, 7c                              | The contract carries what the run state adds, in the next minor version after the one that 7g opens.                                                           |
+| 7g2  | 7g                                   | The contract's workflow documents hold the `uses` stage of 7g, in the version that 7g opens.                                                                   |
+| 7g3  | 7g2, 7c                              | The contract's runs hold a waiting `uses` stage of 7g, in the next minor version after the one that 7g opens.                                                  |
 | 7g4  | 7g2                                  | The stub serves `scope` and the `used` map that 7g2 defines, and the stage kind of 7g.                                                                         |
 | 7g5  | 7g3, 7g4                             | The stub serves the child runs that 7g3 defines, beside the documents of 7g4.                                                                                  |
 | 7g6  | 7g5                                  | Runs and actions by a child run's id need the child runs that 7g5 reads.                                                                                       |
@@ -2054,7 +2054,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7i4  | canvas         | Reuse canvas: the loop choices, the graph node and Open                                       | 4 / 150 / 200 / 0          |
 | 7j   | canvas         | Reuse canvas: the Execution tab, the link, the parent line, the waiting text and no Resume    | 8 / 200 / 250 / 0          |
 | 7j2  | canvas         | Reuse canvas: the Execution tab, the end sentences                                            | 3 / 50 / 200 / 0           |
-| 7k   | every layer    | The release: the build slice, the resolver at every Rust caller, the feature and the filters removed, the contract patch, the Library rows and the CHANGELOG line | 80 / 200 / 200 / 75        |
+| 7k   | every layer    | The release: the build slice, the spec's Stage kind bullet, the resolver at every Rust caller, the feature and the filters removed, the contract patch, the Library rows and the CHANGELOG line | 80 / 200 / 200 / 75        |
 | 7k2  | docs           | The release: the user guide with its example pair, fake script and run test, `docs/guides/your-first-workflow.md`, the canvas guide and `cli/README.md` | 21 / 150 / 50 / 0          |
 
 - **Why:** a review or a plan that many workflows need should be written once, with its own loops, gates and checks.
@@ -2829,7 +2829,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   - **Build slice.** `BUILD_SLICE` moves to 7 in the engine and the stub, with the skipped slices that the build needs
     at that point (3b, and 6 when slice 6 has not shipped). `workflow-engine/core/tests/keys.rs` and
     `workflow-canvas/stub-api/core/keys.test.ts` assert slice 7 and that skip list with no feature or setting, and drop
-    the variants that 7a and 7b added. The spec's Stage kind bullet names `uses` among the kinds this release knows. Row 7 of the spec's Reserved keys table stays, as rows 4 and 5 do.
+    the variants that 7a and 7b added. 7k edits the spec's Stage kind bullet to name `uses` among the kinds this release knows. Row 7 of the spec's Reserved keys table stays, as rows 4 and 5 do.
   - **Resolver.** `check_text` needs a resolver in every Rust caller; who passes which one is in
     [Resolver callers](#slice-7-reuse).
   - **Preview removed.** The `preview-slice-7` feature, the stub setting, the CI steps that use them,
