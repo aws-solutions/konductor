@@ -341,7 +341,9 @@ pub(super) fn too_large_text(text: &str) -> Result<(), ApiError> {
 /// library entry. A file with errors gets its diagnostics first.
 pub(super) fn refuse_uses(checked: &Checked) -> Result<(), ApiError> {
     match &checked.workflow {
-        Some(workflow) if checked.is_valid() && workflow.has_uses() => {
+        Some(workflow)
+            if checked.is_valid() && workflow.stages.iter().any(|stage| stage.uses.is_some()) =>
+        {
             Err(ApiError::new("not_available").message(workflow_core::USES_NOT_RUN))
         }
         _ => Ok(()),

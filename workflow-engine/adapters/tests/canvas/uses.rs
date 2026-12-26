@@ -111,8 +111,8 @@ fn resumerun_refuses_a_run_whose_kept_copy_holds_a_uses_stage() {
     let _serial = one_at_a_time();
     let f = signed_in();
     let old = halted_at_review(&f, HELLO);
-    // The kept copy, the file in its place and the recorded hash all become the `uses` text, so the copy is the one
-    // the run kept.
+    // The kept copy and the file in its place become the `uses` text, and the recorded hash becomes its hash, so the
+    // copy is the one the run kept.
     fs::write(state_path(&f, &old, "workflow.yml"), USES).unwrap();
     write_root(&f, USES);
     let state = state_path(&f, &old, "state.json");
