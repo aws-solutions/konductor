@@ -1,0 +1,53 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A reuse case.
+stages:
+  - name: b1
+    agent: k-developer
+  - name: b2
+    agent: k-developer
+  - name: b3
+    agent: k-developer
+  - name: b4
+    agent: k-developer
+    on_fail: b1
+    max_iterations: 20
+  - name: a1
+    agent: k-developer
+  - name: a2
+    agent: k-developer
+  - name: a3
+    agent: k-developer
+  - name: a4
+    agent: k-developer
+  - name: a5
+    agent: k-developer
+  - name: a6
+    agent: k-developer
+  - name: a7
+    agent: k-developer
+  - name: a8
+    agent: k-developer
+  - name: a9
+    agent: k-developer
+  - name: a10
+    agent: k-developer
+  - name: a11
+    agent: k-developer
+  - name: a12
+    agent: k-developer
+  - name: a13
+    agent: k-developer
+  - name: a14
+    agent: k-developer
+  - name: a15
+    agent: k-developer
+  - name: a16
+    agent: k-developer
+  - name: a17
+    agent: k-developer
+  - name: check
+    uses: broken
+    on_fail: check
+    max_iterations: 3

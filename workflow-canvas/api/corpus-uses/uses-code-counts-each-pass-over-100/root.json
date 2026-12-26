@@ -1,0 +1,34 @@
+{
+  "diagnostics": [
+    {
+      "code": "USES_TARGET_INVALID",
+      "column": 11,
+      "end_column": 17,
+      "end_line": 53,
+      "file": "root.yml",
+      "line": 53,
+      "path": "stages.check.uses",
+      "severity": "error"
+    },
+    {
+      "code": "LOOP_TOO_LONG",
+      "column": 11,
+      "end_column": 17,
+      "end_line": 53,
+      "file": "root.yml",
+      "line": 53,
+      "path": "stages.check.uses",
+      "severity": "error"
+    }
+  ],
+  "errors": 2,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

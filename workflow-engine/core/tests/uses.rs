@@ -648,3 +648,52 @@ fn in_a_file_whose_params_have_an_error_a_declared_param_counts_as_a_source_and_
         ]
     );
 }
+
+/// A used workflow whose worst case is `passes` agent sessions: five agent stages in a body of `passes / 5` passes.
+fn worst_case_of(passes: usize) -> String {
+    let mut text =
+        "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Work.\nstages:\n".to_string();
+    for i in 1..=5 {
+        text.push_str(&format!("  - name: s{i}\n    agent: k-developer\n"));
+    }
+    text.push_str(&format!(
+        "    on_fail: s1\n    max_iterations: {}\n",
+        passes / 5
+    ));
+    text
+}
+
+#[test]
+fn a_uses_tail_whose_loop_has_a_diagnostic_counts_its_worst_case_once() {
+    let tail = "uses: big\non_fail: nowhere\nmax_iterations: 3";
+    let mut workflows = Workflows::default();
+    // Once, 40 and `write` make 41; three times would be 121.
+    workflows.texts.insert("big".into(), worst_case_of(40));
+    assert_eq!(
+        codes(&reached(&wf(tail), &workflows)),
+        ["LOOP_TARGET_INVALID"]
+    );
+    // Once, 100 and `write` make 101, so the child is counted. The `uses` value comes before `on_fail`.
+    workflows.texts.insert("big".into(), worst_case_of(100));
+    assert_eq!(
+        codes(&reached(&wf(tail), &workflows)),
+        ["LOOP_TOO_LONG", "LOOP_TARGET_INVALID"]
+    );
+}
+
+#[test]
+fn a_uses_tail_that_counts_its_child_loses_to_its_own_loop_as_the_place_of_loop_too_long() {
+    let mut workflows = Workflows::default();
+    // `write` 1, then `check` 30 for each of 3 passes, then 10 agent stages: 101, crossed at `a10`, in no body.
+    workflows.texts.insert("big".into(), worst_case_of(30));
+    let mut text = wf("uses: big\non_fail: check\nmax_iterations: 3");
+    for i in 1..=10 {
+        text.push_str(&format!("  - name: a{i}\n    agent: k-developer\n"));
+    }
+    let checked = reached(&text, &workflows);
+    let d = only(&checked);
+    assert_eq!(
+        (d.code.as_str(), d.path.as_str()),
+        ("LOOP_TOO_LONG", "stages.check.on_fail")
+    );
+}

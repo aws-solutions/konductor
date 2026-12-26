@@ -1,0 +1,132 @@
+{
+  "diagnostics": [],
+  "errors": 0,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 12
+    },
+    "valid": true
+  },
+  "view": {
+    "format": "konductor/1",
+    "intent": {
+      "outcome": "A reuse case."
+    },
+    "name": "root",
+    "stages": [
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "a1",
+        "range": {
+          "end_line": 7,
+          "line": 6
+        }
+      },
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "a2",
+        "range": {
+          "end_line": 9,
+          "line": 8
+        }
+      },
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "a3",
+        "range": {
+          "end_line": 11,
+          "line": 10
+        }
+      },
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "a4",
+        "range": {
+          "end_line": 13,
+          "line": 12
+        }
+      },
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "a5",
+        "range": {
+          "end_line": 15,
+          "line": 14
+        }
+      },
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "a6",
+        "range": {
+          "end_line": 17,
+          "line": 16
+        }
+      },
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "a7",
+        "range": {
+          "end_line": 19,
+          "line": 18
+        }
+      },
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "a8",
+        "range": {
+          "end_line": 21,
+          "line": 20
+        }
+      },
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "write",
+        "range": {
+          "end_line": 23,
+          "line": 22
+        }
+      },
+      {
+        "kind": "uses",
+        "name": "inside",
+        "range": {
+          "end_line": 25,
+          "line": 24
+        },
+        "uses": "plain"
+      },
+      {
+        "kind": "uses",
+        "max_iterations": 3,
+        "name": "tail",
+        "on_fail": "write",
+        "range": {
+          "end_line": 29,
+          "line": 26
+        },
+        "uses": "looped"
+      },
+      {
+        "kind": "uses",
+        "name": "after",
+        "range": {
+          "end_line": 31,
+          "line": 30
+        },
+        "uses": "looped"
+      }
+    ],
+    "version": "0.1.0"
+  },
+  "warnings": 0
+}

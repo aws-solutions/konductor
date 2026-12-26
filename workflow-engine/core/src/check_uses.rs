@@ -35,7 +35,10 @@ impl<'a> Checker<'a> {
         let mut params = None;
         if let (Some(reach), Some(uses)) = (self.reach, &uses) {
             match crate::used::target(&self.used, reach, uses) {
-                Ok(found) => params = Some(found),
+                Ok(found) => {
+                    self.uses_worst.insert(index, found.worst_case);
+                    params = Some(found.params);
+                }
                 Err((code, message)) => self.report(code, &uses_at, entry.value_span(), message),
             }
         }

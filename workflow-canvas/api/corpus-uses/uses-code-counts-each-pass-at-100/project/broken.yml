@@ -1,0 +1,8 @@
+format: konductor/1
+intent:
+  outcome: A used workflow with an error.
+stages:
+  - name: one
+    agent: k-developer
+  - name: two
+    agent: k-developer
