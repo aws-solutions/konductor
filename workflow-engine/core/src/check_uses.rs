@@ -213,7 +213,8 @@ impl<'a> Checker<'a> {
         uses_at: &[Seg],
         entry: &Entry,
     ) -> bool {
-        // A param of this file whose entry has an error counts as a source, so that error is the one reported.
+        // When this file's `params` have an error, every param it declares counts as a source, so that error is the
+        // one reported.
         let passes = |name: &str| match &self.file_params {
             Some(own) => own
                 .get(name)

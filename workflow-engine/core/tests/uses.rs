@@ -534,8 +534,7 @@ const CHILD_WITH_P: &str = "format: konductor/1\nversion: 0.1.0\nintent:\n  outc
 
 #[test]
 fn a_same_name_parent_param_with_no_with_entry_passes_its_value() {
-    let parent =
-        wf("uses: child").replace("stages:\n", "params:\n  p: { default: lib/ }\nstages:\n");
+    let parent = wf("uses: child").replace("stages:\n", "params:\n  p: {}\nstages:\n");
     let params = child_params_of(
         &parent,
         CHILD_WITH_P,
@@ -557,12 +556,31 @@ fn an_unset_optional_parent_param_leaves_the_child_default_in_force() {
 }
 
 #[test]
-fn a_with_entry_wins_over_a_same_name_parent_param() {
-    let params = "params:\n  p: { default: lib/ }\n  q: {}\nstages:\n";
-    let parent = wf("uses: child\nwith: { p: '{run.q}' }").replace("stages:\n", params);
-    let given = [("goal", "Ship it."), ("p", "lib/"), ("q", "other/")];
-    let params = child_params_of(&parent, CHILD_WITH_P, &given);
-    assert_eq!(params.get("p").map(String::as_str), Some("other/"));
+fn a_with_entry_wins_renders_as_a_prompt_does_and_an_undeclared_parent_param_is_not_passed() {
+    let parent = wf("uses: child\nwith: { p: '{run.q}', r: '{write.code}' }")
+        .replace(
+            "    agent: k-developer\n",
+            "    agent: k-developer\n    outputs: { code: src/feature.py }\n",
+        )
+        .replace("stages:\n", "params:\n  p: {}\n  q: {}\nstages:\n");
+    let child = CHILD_WITH_P.replace("p: { default: src/ }", "p: {}\n  r: {}");
+    let parent = check(&parent).workflow.expect("the parent checks clean");
+    let child = check(&child).workflow.expect("the child checks clean");
+    // `p` is given by the parent and `q` is not: `{run.q}` renders as the empty string, which `with` gives `p`.
+    let given = [("goal", "Ship it."), ("p", "lib/")].map(|(k, v)| (k.to_string(), v.to_string()));
+    let outputs = [(
+        ("write".to_string(), "code".to_string()),
+        "src/feature.py".to_string(),
+    )];
+    let params = workflow_core::model::child_params(
+        &parent.stages[1],
+        &child,
+        &given.into_iter().collect(),
+        &outputs.into_iter().collect(),
+    );
+    let expected = [("goal", "Ship it."), ("p", ""), ("r", "src/feature.py")]
+        .map(|(k, v)| (k.to_string(), v.to_string()));
+    assert_eq!(params, expected.into_iter().collect());
 }
 
 #[test]
