@@ -283,7 +283,7 @@ flowchart LR
 | 7d   | 7a13                                 | The reach of a file is what 7a2 finds, with the cycles and the depth that 7a4 and 7a13 stop.                                                                    |
 | 7d2  | 7d, 7a12                             | The summary and the confirmation read the reach that 7d hashes, beside the line of a `uses` stage that 7a12 gives.                                              |
 | 7d3  | 7a5, 7d2, 7d                         | Ordered after 7d2: both change the start of `run_workflow`. Start refusals read the reach of 7d and the child params that 7a5 computes.                        |
-| 7e   | 7a8, 7c2, 7d3, 7a7                   | The runner needs the lock and folders of a tree, refusals made before any session, the reach of gates of 7a8, so a loop over a `uses` stage that reaches a gate never runs, and the worst case of 7a7, which its tests assert. |
+| 7e   | 7a8, 7c2, 7d3, 7a7                   | The runner needs the lock and folders of a tree, refusals made before any session, the reach of gates of 7a8, so a loop that the reach of gates refuses never runs, and the worst case of 7a7, which its tests assert.         |
 | 7e2  | 7e                                   | Params, output baseline and outcome are read by the child run that 7e starts.                                                                                  |
 | 7e3  | 7e2                                  | The outputs check after a child passes reads the output baseline that 7e2 records.                                                                             |
 | 7e4  | 7e3                                  | The start failures block the `uses` stage as a child run that halts does in 7e3.                                                                               |
@@ -377,7 +377,7 @@ later parts are not in the first release. Slice 14 is cut into 14a Kiro, 14b Cla
 - **Ports and adapters.** The core talks to the world through ports (traits). Each step adds only the ports it
   needs, and the adapters that implement them live in the `adapters` crate.
 - **No sleeps in tests.** Time comes from a clock port, and tests use a fake clock. The stub's `Clock` and
-  `fake-clock.ts` are the model.
+  `fake-clock.ts` are the model. A test's own watchdog, as the ten-second bound of 7a13, is not time the code reads.
 - **The canvas shows only what the engine honors.** A control ships in the same step as the engine feature behind it
   (D13). Until then the canvas reports the key as the spec's [Keys](workflows-spec.md#keys) rule says.
 - **The subset rule.** A build at slice N validates the keys of slices 1 to N, except a slice in the list of skipped
@@ -2743,7 +2743,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Needs:** 7g2.
 - **Tests:** `workflow-canvas/src/api/parse.test.ts` cases for a `uses` stage with no `agent` and its `with`, for the
   `uses` entry of `stage_fields`, for a `used` entry with each field and a `null` one in each of the three answers,
-  and for `scope`.
+  and for `scope`. The page draws nothing of these until 7i2, so 7i has no Playwright case.
 - **Demo:** a unit test reads a `uses` stage and its `used` entry from a fixture in
   `workflow-canvas/src/test-support/fixtures.ts`.
 
