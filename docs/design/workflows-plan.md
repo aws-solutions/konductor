@@ -2017,7 +2017,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 | 7a5  | engine         | Reuse keys, the used workflow: the `with` keys and the child params                              | 30 / 50 / 600 / 0          |
 | 7a6  | server         | Reuse keys, one file: the real server's refusals of a `uses` file                                | 4 / 50 / 100 / 0           |
 | 7a7  | engine         | Reuse keys, the used workflow: the worst case                                                    | 14 / 50 / 250 / 0          |
-| 7a8  | engine         | Reuse keys, the used workflow: the reach of gates                                                | 28 / 50 / 500 / 0          |
+| 7a8  | engine         | Reuse keys, the used workflow: the reach of gates                                                | 30 / 50 / 550 / 0          |
 | 7b   | stub, contract | The stub build and the rows of the first contract version                                                    | 6 / 100 / 100 / 0          |
 | 7b2  | stub           | The rules of 7a, 7a1 and 7a6, in the stub                                                                    | 6 / 200 / 100 / 0          |
 | 7b4  | stub           | The rules of 7a2, 7a3, 7a4 and 7a13, in the stub                                                             | 4 / 200 / 100 / 0          |
@@ -2661,7 +2661,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   7h, the `used` view that 7g7
   builds, the `trusted` flag of `getWorkflow` reading the reach that 7d hashes, the `uses` entry of `stage_fields` served from `workflow-engine/core/src/view.rs` at build 7, with
   `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs` keeping the `uses` kind of the contract
-  example under `preview-slice-7`, `servedFields` in `workflow-canvas/stub-api/test-support/harness.ts` keeping the `uses` kind for the real server under `preview-slice-7`, and the place of `checkWorkflow`, with the `used` map that 7g7 puts in the check
+  example under `preview-slice-7`, `servedFields` in `workflow-canvas/stub-api/test-support/harness.ts` keeping the `uses` kind and `scope` for the real server under `preview-slice-7`, and the place of `checkWorkflow`, with the `used` map that 7g7 puts in the check
   answer.
   It adds the `POST /api/validate` and `GET /api/workflow` examples with a `uses` stage, its `used` map and `scope`, in the next patch
   version of the contract in `workflow-canvas/api/openapi.yaml`, with its `openapi.test.ts` cases for the version paragraph and `info.version`, which
@@ -2845,7 +2845,7 @@ The rule-group table gives the rule group of each step, in the subsections of
     7k adds `a_release_build_reads_the_uses_keys` to `cli/konductor-rs/tests/flow_e2e.rs`, where the release binary
     checks a file with a `uses` stage clean, as slices 4 and 5 added theirs.
   - **CHANGELOG.** A line under `### Added` in `[Unreleased]` of `CHANGELOG.md` that says reuse is supported, and the
-    design-docs line removed if it is still under `[Unreleased]`, and its `### Changed` heading with it when no other
+    design-docs line removed if it is under `[Unreleased]`, and its `### Changed` heading with it when no other
     line is under that heading.
 - **Library rows:** the planned rows in `workflow-engine/adapters/src/shipped.rs`, `workflow-canvas/api/library.json` and
   the stub's `library.ts` are re-checked. The `waits` text of a row keeps only the capabilities the build lacks, such as the
@@ -3189,7 +3189,7 @@ Each stub gives Adds, Needs and Demo. A full section is written when the slice i
 
 A step is done when all of these hold:
 
-- At the release step of a slice, such as 4f, 5n or 7k, the build slice constant moves, or, when it is already past
+- At the release step of a slice, such as 4f, 5n or 7k, the build slice constant moves, or, when the build slice is past
   that slice (slice 6 after 7k), the slice leaves the skip list; at every step the one-slice-per-key test passes.
 - Tests pass: unit, functional with the fake harness and, for canvas changes, Playwright.
 - The canvas shows nothing the engine does not honor.
