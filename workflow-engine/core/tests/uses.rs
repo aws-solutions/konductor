@@ -299,6 +299,21 @@ fn the_check_reads_no_file_for_a_uses_stage_and_its_trust_input_is_the_workflow_
 struct Workflows {
     texts: std::collections::BTreeMap<String, String>,
     asked: std::cell::Cell<usize>,
+    /// The prompt files read through the sources it gives, one for each check of a workflow that names one.
+    prompts_read: std::rc::Rc<std::cell::Cell<usize>>,
+}
+
+/// The source of a found workflow: every prompt file reads as a short text, and each read is counted.
+struct Prompts(std::rc::Rc<std::cell::Cell<usize>>);
+
+impl workflow_core::WorkflowSource for Prompts {
+    fn workflow_bytes(&self, _: &str) -> Option<Vec<u8>> {
+        None
+    }
+    fn prompt_file_bytes(&self, _: &str) -> Option<Vec<u8>> {
+        self.0.set(self.0.get() + 1);
+        Some(b"Review it.\n".to_vec())
+    }
 }
 
 impl workflow_core::Resolver for Workflows {
@@ -312,7 +327,7 @@ impl workflow_core::Resolver for Workflows {
         let found = self.texts.get(uses).map(|text| workflow_core::Resolved {
             place: workflow_core::Place::Project,
             bytes: text.clone().into_bytes(),
-            source: Box::new(MemorySource::default()),
+            source: Box::new(Prompts(self.prompts_read.clone())),
         });
         workflow_core::Resolution {
             found,
@@ -350,7 +365,8 @@ fn a_used_workflow_with_an_error_names_it_and_its_first_error_and_no_value() {
 #[test]
 fn a_used_workflow_reached_twice_is_read_and_checked_once() {
     let mut workflows = Workflows::default();
-    let clean = "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Review.\nstages:\n  - name: inner\n    agent: k-developer\n";
+    // Its check reads its prompt file, so the count of reads is the count of its checks.
+    let clean = "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Review.\nstages:\n  - name: inner\n    agent: k-developer\n    prompt_file: review.md\n";
     workflows.texts.insert("review-code".into(), clean.into());
     let text = format!(
         "{}  - name: again\n    uses: review-code\n",
@@ -359,6 +375,7 @@ fn a_used_workflow_reached_twice_is_read_and_checked_once() {
     let checked = reached(&text, &workflows);
     assert_eq!(checked.diagnostics, vec![]);
     assert_eq!(workflows.asked.get(), 1);
+    assert_eq!(workflows.prompts_read.get(), 1);
 }
 
 #[test]
@@ -384,8 +401,8 @@ fn using_twice(next: &str) -> String {
 }
 
 #[test]
-fn a_chain_of_40_workflows_that_each_use_the_next_twice_is_walked_once() {
-    // The check runs on a thread, so a walk that repeats fails the test in ten seconds instead of hanging it.
+fn a_chain_of_40_workflows_that_each_use_the_next_twice_is_walked_once_and_too_deep() {
+    // The check runs on a thread, so a walk or a depth that repeats fails the test in ten seconds instead of hanging it.
     let (done, answer) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let mut workflows = Workflows::default();
@@ -398,12 +415,17 @@ fn a_chain_of_40_workflows_that_each_use_the_next_twice_is_walked_once() {
             workflows.texts.insert(format!("w{n}"), using_twice(&next));
         }
         let checked = reached(&wf("uses: w0"), &workflows);
-        done.send((checked.diagnostics.len(), workflows.asked.get()))
-            .unwrap();
+        let codes: Vec<String> = checked
+            .diagnostics
+            .iter()
+            .map(|d| d.path.clone() + " " + d.code.as_str())
+            .collect();
+        done.send((codes, workflows.asked.get())).unwrap();
     });
     let answer = answer.recv_timeout(std::time::Duration::from_secs(10));
     // One lookup for each `uses` value: `w0` from the checked file and the next one from each workflow.
-    assert_eq!(answer.expect("the check returns"), (0, 40));
+    let expected = vec!["stages.check.uses USES_TOO_DEEP".to_string()];
+    assert_eq!(answer.expect("the check returns"), (expected, 40));
 }
 
 #[test]

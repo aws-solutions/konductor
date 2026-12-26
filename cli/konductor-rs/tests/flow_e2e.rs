@@ -532,6 +532,20 @@ fn a_user_file_does_not_reach_a_project_workflow() {
 
 #[cfg(feature = "preview-slice-7")]
 #[test]
+fn a_chain_of_five_workflows_is_too_deep_at_the_first() {
+    let project = Project::new("uses-deep");
+    for (name, next) in [("check", "b"), ("b", "c"), ("c", "d"), ("d", "e")] {
+        project.write(&format!("{name}.yml"), &uses_file(next));
+    }
+    project.write("e.yml", REUSE_FIXTURE[1].1);
+    let answer = check_codes(&project, "check");
+    assert_eq!(answer.0, 65, "{answer:?}");
+    assert_eq!(answer.1.len(), 1, "{answer:?}");
+    assert_eq!(answer.1[0][..2], ["USES_TOO_DEEP", "stages.check.uses"]);
+}
+
+#[cfg(feature = "preview-slice-7")]
+#[test]
 fn a_file_that_uses_itself_is_a_cycle() {
     let project = Project::new("uses-self");
     project.write("check.yml", &uses_file("check"));

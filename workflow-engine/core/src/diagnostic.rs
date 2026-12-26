@@ -33,11 +33,12 @@ pub enum Code {
     UsesTargetMissing,
     UsesTargetInvalid,
     UsesCycle,
+    UsesTooDeep,
 }
 
 impl Code {
     /// Every code, in the order the spec lists them.
-    pub const ALL: [Code; 22] = [
+    pub const ALL: [Code; 23] = [
         Code::YamlSyntax,
         Code::YamlUnsupported,
         Code::NotAMapping,
@@ -60,6 +61,7 @@ impl Code {
         Code::UsesTargetMissing,
         Code::UsesTargetInvalid,
         Code::UsesCycle,
+        Code::UsesTooDeep,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -86,6 +88,7 @@ impl Code {
             Code::UsesTargetMissing => "USES_TARGET_MISSING",
             Code::UsesTargetInvalid => "USES_TARGET_INVALID",
             Code::UsesCycle => "USES_CYCLE",
+            Code::UsesTooDeep => "USES_TOO_DEEP",
         }
     }
 

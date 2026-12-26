@@ -61,6 +61,7 @@ fn the_codes_are_those_of_the_spec_in_its_order() {
             "USES_TARGET_MISSING",
             "USES_TARGET_INVALID",
             "USES_CYCLE",
+            "USES_TOO_DEEP",
         ]
     );
 }
@@ -142,12 +143,13 @@ fn every_code_is_raised_by_some_case() {
     assert_eq!(raised, first_file);
 }
 
-/// A resolver that finds `broken`, a workflow with an error, and `loop`, which uses itself, and nothing else.
+/// A resolver that finds `broken`, a workflow with an error, `loop`, which uses itself, and `deep`, which has a chain
+/// of three levels below it, and nothing else.
 #[cfg(feature = "preview-slice-7")]
-struct BrokenAndLoop;
+struct Targets;
 
 #[cfg(feature = "preview-slice-7")]
-impl workflow_core::Resolver for BrokenAndLoop {
+impl workflow_core::Resolver for Targets {
     fn reads_files(&self) -> bool {
         true
     }
@@ -156,6 +158,15 @@ impl workflow_core::Resolver for BrokenAndLoop {
         let bytes = match uses {
             "broken" => b"stages: 5\n".to_vec(),
             "loop" => b"stages:\n  - name: again\n    uses: loop\n".to_vec(),
+            "deep" | "d1" | "d2" => {
+                let next = match uses {
+                    "deep" => "d1",
+                    "d1" => "d2",
+                    _ => "d3",
+                };
+                format!("stages:\n  - name: on\n    uses: {next}\n").into_bytes()
+            }
+            "d3" => b"stages: []\n".to_vec(),
             _ => Vec::new(),
         };
         let found = (!bytes.is_empty()).then(|| workflow_core::Resolved {
@@ -177,11 +188,12 @@ fn every_reuse_code_is_raised_through_a_resolver() {
         (Code::UsesTargetMissing, "nowhere"),
         (Code::UsesTargetInvalid, "broken"),
         (Code::UsesCycle, "loop"),
+        (Code::UsesTooDeep, "deep"),
     ];
     for (code, target) in cases {
         let text = edit("    agent: k-architect", &format!("    uses: {target}"));
         let reach = workflow_core::Reach {
-            resolver: &BrokenAndLoop,
+            resolver: &Targets,
             place: workflow_core::Place::Project,
         };
         let checked =
