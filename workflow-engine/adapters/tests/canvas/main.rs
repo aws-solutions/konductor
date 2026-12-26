@@ -24,5 +24,7 @@ mod start;
 mod stop;
 mod trust;
 mod typed_input;
+#[cfg(feature = "preview-slice-7")]
+mod uses;
 mod waiting;
 mod workflow;

@@ -110,6 +110,7 @@ pub(super) fn open_workflow_with(
     })?;
     refuse_while_running(shared)?;
     let checked = check_text(&name, &found.text, &found.source, None);
+    super::api::refuse_uses(&checked)?;
     {
         let mut root = shared
             .root
