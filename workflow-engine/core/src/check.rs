@@ -1064,22 +1064,29 @@ impl<'a> Checker<'a> {
             self.report(Code::LoopTooLong, &at, span, message);
             return;
         }
-        let holder = bodies
+        if let Some(body) = bodies
             .iter()
             .find(|b| b.entry <= crossing && crossing <= b.tail)
-            .or_else(|| bodies.iter().rev().find(|b| b.tail < crossing));
-        if let Some(body) = holder {
+        {
             self.report(Code::LoopTooLong, &body.at, body.span, message);
             return;
         }
-        // With no loop before it, only a `uses` stage that counts its used workflow can have taken the total this far,
-        // so the nearest earlier one is where the author changes it.
-        let earlier = self
+        // In no body, the stage is where the total grew last: the nearest earlier loop, or the nearest earlier `uses`
+        // stage whose used workflow counts more than 1, whichever is later in the file.
+        let loop_tail = bodies.iter().rev().find(|b| b.tail < crossing);
+        let uses_stage = self
             .uses_worst
             .range(..crossing)
-            .next_back()
-            .and_then(|(stage, _)| self.uses_values.get(stage).cloned());
-        if let Some((at, span)) = earlier {
+            .rev()
+            .find(|(_, worst)| **worst > 1)
+            .map(|(stage, _)| *stage);
+        let place = match (loop_tail, uses_stage) {
+            (Some(body), Some(stage)) if stage > body.tail => self.uses_values.get(&stage).cloned(),
+            (Some(body), _) => Some((body.at.clone(), body.span)),
+            (None, Some(stage)) => self.uses_values.get(&stage).cloned(),
+            (None, None) => None,
+        };
+        if let Some((at, span)) = place {
             self.report(Code::LoopTooLong, &at, span, message);
         }
     }

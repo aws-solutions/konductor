@@ -1,0 +1,11 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A reuse case.
+stages:
+  - name: big
+    uses: big
+  - name: small
+    uses: small
+  - name: after
+    agent: k-developer
