@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "USES_TOO_DEEP",
+      "column": 11,
+      "end_column": 12,
+      "end_line": 9,
+      "file": "root.yml",
+      "line": 9,
+      "path": "stages.to-b.uses",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

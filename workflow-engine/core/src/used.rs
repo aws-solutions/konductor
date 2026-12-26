@@ -15,6 +15,9 @@ use crate::source::WorkflowSource;
 use crate::source_map::SourceMap;
 use crate::yaml::{load, Node};
 
+/// The most levels of `uses` that a chain has below the checked file.
+const MAX_LEVELS_BELOW: usize = 3;
+
 /// A used workflow: its place and its name.
 type Workflow = (Place, String);
 
@@ -29,12 +32,14 @@ pub(crate) struct Used {
     cycles: BTreeMap<Workflow, Option<bool>>,
     /// The first error of each workflow's own check, by its code and line.
     errors: BTreeMap<Workflow, Option<(Code, usize)>>,
+    /// The most levels below each workflow that reaches no cycle.
+    depths: BTreeMap<Workflow, usize>,
 }
 
 pub(crate) type Shared = Rc<RefCell<Used>>;
 
 /// The target code of a `uses` value from a file at `reach.place`, and its message, in the order of the spec's One
-/// `USES_` code bullet: `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TARGET_INVALID`.
+/// `USES_` code bullet: `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else `USES_TARGET_INVALID`.
 pub(crate) fn target_problem(
     shared: &Shared,
     reach: Reach<'_>,
@@ -52,6 +57,13 @@ pub(crate) fn target_problem(
             "A path of `uses` from this stage through `{uses}` comes back to a workflow on it."
         );
         return Some((Code::UsesCycle, message));
+    }
+    let below = shared.borrow_mut().depth(reach.resolver, &workflow);
+    if below >= MAX_LEVELS_BELOW {
+        let message = format!(
+            "`{uses}` has a chain of {below} levels of `uses` below it, so this one would be more than {MAX_LEVELS_BELOW}."
+        );
+        return Some((Code::UsesTooDeep, message));
     }
     let (code, line) = first_error(shared, reach.resolver, &workflow)?;
     let message = format!(
@@ -134,6 +146,22 @@ impl Used {
         };
         self.resolved.insert(key, found.clone());
         found
+    }
+
+    /// The most levels of `uses` below a workflow that reaches no cycle: one for each step to a target that resolves.
+    /// It depends on the workflow alone, so it is found once.
+    fn depth(&mut self, resolver: &dyn Resolver, workflow: &Workflow) -> usize {
+        if let Some(known) = self.depths.get(workflow) {
+            return *known;
+        }
+        let mut most = 0;
+        for uses in uses_values(&self.texts[workflow].0) {
+            if let Ok(next) = self.resolve(resolver, workflow.0, &uses) {
+                most = most.max(1 + self.depth(resolver, &next));
+            }
+        }
+        self.depths.insert(workflow.clone(), most);
+        most
     }
 
     /// Whether a path of `uses` from `workflow` comes back to a workflow on it. A workflow on the path of the walk is

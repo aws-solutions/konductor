@@ -384,8 +384,8 @@ fn using_twice(next: &str) -> String {
 }
 
 #[test]
-fn a_chain_of_40_workflows_that_each_use_the_next_twice_is_walked_once() {
-    // The check runs on a thread, so a walk that repeats fails the test in ten seconds instead of hanging it.
+fn a_chain_of_40_workflows_that_each_use_the_next_twice_is_walked_once_and_too_deep() {
+    // The check runs on a thread, so a walk or a depth that repeats fails the test in ten seconds instead of hanging it.
     let (done, answer) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let mut workflows = Workflows::default();
@@ -398,12 +398,17 @@ fn a_chain_of_40_workflows_that_each_use_the_next_twice_is_walked_once() {
             workflows.texts.insert(format!("w{n}"), using_twice(&next));
         }
         let checked = reached(&wf("uses: w0"), &workflows);
-        done.send((checked.diagnostics.len(), workflows.asked.get()))
-            .unwrap();
+        let codes: Vec<String> = checked
+            .diagnostics
+            .iter()
+            .map(|d| d.path.clone() + " " + d.code.as_str())
+            .collect();
+        done.send((codes, workflows.asked.get())).unwrap();
     });
     let answer = answer.recv_timeout(std::time::Duration::from_secs(10));
     // One lookup for each `uses` value: `w0` from the checked file and the next one from each workflow.
-    assert_eq!(answer.expect("the check returns"), (0, 40));
+    let expected = vec!["stages.check.uses USES_TOO_DEEP".to_string()];
+    assert_eq!(answer.expect("the check returns"), (expected, 40));
 }
 
 #[test]
