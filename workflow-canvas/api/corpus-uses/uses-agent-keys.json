@@ -14,7 +14,11 @@
       "accept": [
         {
           "id": "reviewed",
-          "run": ["test", "-f", "REVIEW.md"]
+          "run": [
+            "test",
+            "-f",
+            "REVIEW.md"
+          ]
         }
       ],
       "outcome": "A reuse case."
@@ -22,7 +26,9 @@
     "name": "uses-agent-keys",
     "stages": [
       {
-        "done_when": ["reviewed"],
+        "done_when": [
+          "reviewed"
+        ],
         "kind": "uses",
         "name": "check",
         "outcome": "The review is written.",

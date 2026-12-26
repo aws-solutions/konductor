@@ -287,6 +287,7 @@ fn stage(name: &str, agent: &str) -> Stage {
         on_fail: None,
         gate: None,
         uses: None,
+        with: Vec::new(),
     }
 }
 

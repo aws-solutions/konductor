@@ -176,6 +176,36 @@ fn the_view_of_a_uses_stage_has_its_kind_and_value_and_no_agent() {
     assert!(stage.get("agent").is_none(), "{}", view.compact());
 }
 
+#[test]
+fn the_view_and_flow_show_carry_with_as_written_in_the_order_of_the_file() {
+    let text = wf("uses: review-code\nwith:\n  target: '{write.code}'\n  depth: shallow");
+    let text = text.replace(
+        "    agent: k-developer\n",
+        "    agent: k-developer\n    outputs: { code: src/feature.py }\n",
+    );
+    let workflow = check(&text).workflow.expect("valid");
+    assert_eq!(
+        workflow.stages[1].with,
+        vec![
+            ("target".to_string(), "{write.code}".to_string()),
+            ("depth".to_string(), "shallow".to_string()),
+        ]
+    );
+    let view = workflow_core::view::workflow_view(&workflow, &text);
+    let stage = &view.get("stages").and_then(|s| s.as_array()).unwrap()[1];
+    let expected = r#"{"target":"{write.code}","depth":"shallow"}"#;
+    assert_eq!(
+        stage.get("with").map(|w| w.compact()).as_deref(),
+        Some(expected)
+    );
+    let shown = workflow.to_json();
+    let stage = &shown.get("stages").and_then(|s| s.as_array()).unwrap()[1];
+    assert_eq!(
+        stage.get("with").map(|w| w.compact()).as_deref(),
+        Some(expected)
+    );
+}
+
 /// A catalog that records the agent ids it is asked for and finds an ambiguous definition for each.
 struct Asked(std::cell::RefCell<Vec<String>>);
 

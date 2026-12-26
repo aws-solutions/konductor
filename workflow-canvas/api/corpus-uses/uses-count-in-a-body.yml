@@ -1,0 +1,16 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A reuse case.
+stages:
+  - { name: a1, agent: k-developer, on_fail: a1, max_iterations: 20 }
+  - { name: a2, agent: k-developer, on_fail: a2, max_iterations: 20 }
+  - { name: a3, agent: k-developer, on_fail: a3, max_iterations: 20 }
+  - { name: a4, agent: k-developer, on_fail: a4, max_iterations: 20 }
+  - { name: a5, agent: k-developer, on_fail: a5, max_iterations: 15 }
+  - name: first
+    uses: review-code
+  - name: second
+    uses: a/b
+    on_fail: first
+    max_iterations: 3

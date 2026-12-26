@@ -2261,15 +2261,14 @@ written as its key path:
 | 4     | `stages[].on_fail`, `stages[].max_iterations`, `stages[].on_exhausted`                                                                                     |
 | 5     | the stage kinds `stages[].human_review` and `stages[].human_input`                                                                                         |
 | 6     | `stages[].parallel`                                                                                                                                        |
-| 7     | the stage kind `stages[].uses`                                                                                                                             |
+| 7     | the stage kind `stages[].uses`; `stages[].with`, `stages[].with.<name>`                                                                                    |
 | 8     | `stages[].renamed_from`, `stages[].required`                                                                                                               |
 | 11b   | `fallback_sop`                                                                                                                                             |
 | 12    | `runner_options`                                                                                                                                           |
 | 13    | `stages[].effort`, `stages[].model`, the `integer`, `boolean` and `path` param types, the string form of `intent` ([Planned keys](#planned-keys-slice-13)) |
 | 14    | `targets` ([exports](workflows-exports.md#the-targets-key))                                                                                                |
 
-A key joins this table in the step that adds it to `KEY_TABLE`, so `stages[].with` and `stages[].with.<name>` join
-row 7 in step 7a1 of the [plan](workflows-plan.md#7a1-the-with-values-and-the-loop-rules).
+A key joins this table in the step that adds it to `KEY_TABLE`.
 
 Once its slice lands, a key behaves as follows. The rules of the slice 4 keys are under [Loops](#loops-slice-4), those of slice 5 under [Human gates](#human-gates-slice-5), and those of slice 7 under [Reuse](#reuse-slice-7).
 

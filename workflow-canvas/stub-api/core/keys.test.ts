@@ -10,8 +10,10 @@ import {
   KEY_TABLES,
   SKIPPED_SLICES,
   SLICES,
+  sliceOf,
   STAGE_KEYS,
   TOP_KEYS,
+  WITH_KEYS,
 } from './keys.ts';
 
 describe('the key table', () => {
@@ -105,6 +107,13 @@ describe('what a build reads', () => {
       'max_iterations',
       'on_exhausted',
     ]);
+  });
+
+  it('tags with and each with entry with slice 7, which this build does not read', () => {
+    expect(sliceOf(STAGE_KEYS, 'with')).toBe('7');
+    expect(sliceOf(WITH_KEYS, 'target')).toBe('7');
+    expect(isBuiltIn('7')).toBe(false);
+    expect(builtInKeys(STAGE_KEYS)).not.toContain('with');
   });
 
   it('knows the keys that name the kind of a stage', () => {

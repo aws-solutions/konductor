@@ -1,0 +1,11 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A reuse case.
+stages:
+  - name: list
+    uses: review-code
+    with: [target]
+  - name: number
+    uses: review-code
+    with: { target: 5 }

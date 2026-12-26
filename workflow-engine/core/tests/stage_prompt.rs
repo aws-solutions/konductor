@@ -38,6 +38,7 @@ fn stage(name: &str, agent: &str, prompt: Option<&str>) -> Stage {
         on_fail: None,
         gate: None,
         uses: None,
+        with: Vec::new(),
     }
 }
 

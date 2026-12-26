@@ -50,7 +50,10 @@ impl<'a> Checker<'a> {
             let allowed = matches!(*found, "name" | "outcome" | "outputs")
                 || crate::keys::is_stage_kind(found)
                 || (loop_key && kind == GateKind::Review);
-            if !allowed {
+            if *found == "with" {
+                self.refuse_with(entry, at, &format!("a `{key}`"));
+                complete = false;
+            } else if !allowed {
                 let why = if loop_key {
                     "an answer is not a failure, so a `human_input` stage has no loop keys"
                 } else {
@@ -87,6 +90,7 @@ impl<'a> Checker<'a> {
             name: name.clone(),
             outputs: declared,
             references: None,
+            with: Vec::new(),
         });
         if !complete {
             return None;
@@ -107,6 +111,7 @@ impl<'a> Checker<'a> {
                 instruction: instruction?,
             }),
             uses: None,
+            with: Vec::new(),
         })
     }
 

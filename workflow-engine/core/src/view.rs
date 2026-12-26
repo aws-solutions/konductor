@@ -87,6 +87,9 @@ pub fn workflow_view(workflow: &Workflow, text: &str) -> Json {
                 (None, Some(uses)) => {
                     object.insert("kind", Json::str("uses"));
                     object.insert("uses", Json::str(uses));
+                    if !stage.with.is_empty() {
+                        object.insert("with", crate::model::with_json(&stage.with));
+                    }
                 }
                 (None, None) => {
                     object.insert("kind", Json::str("agent"));

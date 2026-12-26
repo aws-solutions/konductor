@@ -149,6 +149,8 @@ pub const KEY_TABLE: &[KeyEntry] = &[
     kind("stages[].human_input", Slice::whole(5)),
     key("stages[].parallel", Slice::whole(6)),
     kind("stages[].uses", Slice::whole(7)),
+    key("stages[].with", Slice::whole(7)),
+    key("stages[].with.<name>", Slice::whole(7)),
     key("stages[].renamed_from", Slice::whole(8)),
     key("stages[].required", Slice::whole(8)),
     key("stages[].effort", Slice::whole(13)),
@@ -189,7 +191,8 @@ pub fn status(prefix: &str, name: &str, build: Slice) -> KeyStatus {
 /// The table entry for the key `name` under `prefix`. A name is one key of the file, so one that holds a `.`, `[`, `]`
 /// or `<` is never a table path in disguise: `intent.outcome` written at the top level is an unknown key.
 fn find(prefix: &str, name: &str) -> Option<&'static KeyEntry> {
-    let is_list = prefix == "params." || prefix == "stages[].outputs.";
+    let is_list =
+        prefix == "params." || prefix == "stages[].outputs." || prefix == "stages[].with.";
     if name.contains(['.', '[', ']', '<']) && !is_list {
         return None;
     }
@@ -197,6 +200,8 @@ fn find(prefix: &str, name: &str) -> Option<&'static KeyEntry> {
         "params.<name>".to_string()
     } else if prefix == "stages[].outputs." {
         "stages[].outputs.<name>".to_string()
+    } else if prefix == "stages[].with." {
+        "stages[].with.<name>".to_string()
     } else {
         format!("{prefix}{name}")
     };

@@ -97,6 +97,7 @@ pub fn check_text(name: &str, text: &str, source: &dyn WorkflowSource) -> Checke
         stage_infos: Vec::new(),
         loops: Vec::new(),
         gates: BTreeMap::new(),
+        uses_values: BTreeMap::new(),
         output_paths: Vec::new(),
         prompt_bytes: BTreeMap::new(),
         prompt_reads: BTreeMap::new(),
@@ -214,6 +215,8 @@ pub(crate) struct Checker<'a> {
     loops: Vec<LoopInfo>,
     // The kind of each stage that is a gate, by the stage's place in the list.
     pub(crate) gates: BTreeMap<usize, GateKind>,
+    // The place of each `uses` value by stage index: a `uses` stage that takes the total over the limit reports there.
+    pub(crate) uses_values: BTreeMap<usize, (Vec<Seg>, Span)>,
     // The paths that the stages declare as outputs, for the paths of the gates.
     pub(crate) output_paths: Vec<crate::check_gate::OutputPath>,
     // The bytes of each prompt file as read, for the trust hash.
@@ -697,6 +700,7 @@ impl<'a> Checker<'a> {
                     .map(|entry| Self::well_formed_output_names(entry))
                     .unwrap_or_default(),
                 references: None,
+                with: Vec::new(),
             });
             return None;
         } else if entries.contains_key("human_review") {
@@ -716,6 +720,10 @@ impl<'a> Checker<'a> {
         let agent = entries
             .get("agent")
             .and_then(|entry| self.name_of(entry, &child(at, "agent")).map(str::to_string));
+        let with_refused = entries
+            .get("with")
+            .map(|entry| self.refuse_with(entry, at, "an agent"))
+            .is_some();
 
         // The same one-line rule and the same messages as `intent.outcome`.
         let outcome = entries
@@ -774,6 +782,7 @@ impl<'a> Checker<'a> {
             name: name.clone(),
             outputs: declared,
             references,
+            with: Vec::new(),
         });
 
         let (prompt, prompt_file, prompt_ok) = match (inline, file) {
@@ -785,6 +794,7 @@ impl<'a> Checker<'a> {
         };
 
         if !prompt_ok
+            || with_refused
             || matches!(outcome, Some(None))
             || matches!(outputs, Some(None))
             || matches!(done_when, Some(None))
@@ -805,6 +815,7 @@ impl<'a> Checker<'a> {
             on_fail: on_fail.flatten(),
             gate: None,
             uses: None,
+            with: Vec::new(),
         })
     }
 
@@ -986,14 +997,19 @@ impl<'a> Checker<'a> {
             running > MAX_LOOP_SESSIONS
         });
         let Some(crossing) = crossing else { return };
+        let message = format!(
+            "A run of this workflow can start {total} sessions, and the most is {MAX_LOOP_SESSIONS}."
+        );
+        // A `uses` stage that takes the total over the limit is where the author changes it (spec: "Load rules").
+        if let Some((at, span)) = self.uses_values.get(&crossing).cloned() {
+            self.report(Code::LoopTooLong, &at, span, message);
+            return;
+        }
         let holder = bodies
             .iter()
             .find(|b| b.entry <= crossing && crossing <= b.tail)
             .or_else(|| bodies.iter().rev().find(|b| b.tail < crossing));
         let Some(body) = holder else { return };
-        let message = format!(
-            "A run of this workflow can start {total} sessions, and the most is {MAX_LOOP_SESSIONS}."
-        );
         self.report(Code::LoopTooLong, &body.at, body.span, message);
     }
 

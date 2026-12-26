@@ -180,6 +180,7 @@ fn stages_of(text: &str) -> Vec<Stage> {
             on_fail: None,
             gate: None,
             uses: None,
+            with: Vec::new(),
             template: None,
         })
         .collect()

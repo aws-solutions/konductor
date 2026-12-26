@@ -1,0 +1,48 @@
+{
+  "diagnostics": [],
+  "errors": 0,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 2
+    },
+    "valid": true
+  },
+  "view": {
+    "format": "konductor/1",
+    "intent": {
+      "outcome": "A reuse case."
+    },
+    "name": "with-lone-reference-and-escape",
+    "stages": [
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "write",
+        "outputs": {
+          "code": "a.md"
+        },
+        "range": {
+          "end_line": 8,
+          "line": 6
+        }
+      },
+      {
+        "kind": "uses",
+        "name": "check",
+        "range": {
+          "end_line": 14,
+          "line": 9
+        },
+        "uses": "review-code",
+        "with": {
+          "target": "{write.code}",
+          "goal_text": "{run.goal}",
+          "note": "\\{write.code}"
+        }
+      }
+    ],
+    "version": "0.1.0"
+  },
+  "warnings": 0
+}

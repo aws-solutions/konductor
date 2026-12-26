@@ -1,0 +1,34 @@
+{
+  "diagnostics": [
+    {
+      "code": "WRONG_TYPE",
+      "column": 11,
+      "end_column": 19,
+      "end_line": 8,
+      "file": "with-wrong-type.yml",
+      "line": 8,
+      "path": "stages.list.with",
+      "severity": "error"
+    },
+    {
+      "code": "WRONG_TYPE",
+      "column": 21,
+      "end_column": 22,
+      "end_line": 11,
+      "file": "with-wrong-type.yml",
+      "line": 11,
+      "path": "stages.number.with.target",
+      "severity": "error"
+    }
+  ],
+  "errors": 2,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

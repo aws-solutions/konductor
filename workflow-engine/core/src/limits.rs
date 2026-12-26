@@ -27,6 +27,8 @@ pub const MAX_PROMPT_CHARS: usize = 32_768;
 pub const MAX_GOAL_CHARS: usize = 2048;
 /// A param other than `goal` has at most this many characters (code points). A longer value is a usage error.
 pub const MAX_PARAM_CHARS: usize = 65_536;
+/// A `with` value has at most this many characters (code points). A longer text is a file that the child reads.
+pub const MAX_WITH_CHARS: usize = 4096;
 /// A rendered stage prompt, as the harness is given it, has at most this many bytes (100 KiB). A longer one is a usage
 /// error.
 pub const MAX_PROMPT_BYTES: usize = 102_400;

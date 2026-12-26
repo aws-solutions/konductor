@@ -116,6 +116,18 @@ pub struct Stage {
     /// Set for a stage that runs another workflow, to the `uses` value as written. Such a stage has no agent, so
     /// `agent` is empty, and it has no prompt or typed input.
     pub uses: Option<String>,
+    /// The `with` values of a `uses` stage, as param name and value as written, in the order of the file. Empty for
+    /// every other stage.
+    pub with: Vec<(String, String)>,
+}
+
+/// The `with` values of a stage as a mapping of param name to value, as written and in the order of the file.
+pub fn with_json(with: &[(String, String)]) -> Json {
+    let mut object = Json::ordered();
+    for (name, value) in with {
+        object.insert(name, Json::str(value));
+    }
+    object
 }
 
 /// What a refusal says while no step runs a `uses` stage. Steps 7e and 7e9 of the plan lift it.
@@ -245,6 +257,9 @@ impl Workflow {
                     (Some(gate), _) => object.insert(gate.kind.key(), Json::str(&gate.instruction)),
                     (None, Some(uses)) => object.insert("uses", Json::str(uses)),
                     (None, None) => object.insert("agent", Json::str(&stage.agent)),
+                }
+                if !stage.with.is_empty() {
+                    object.insert("with", with_json(&stage.with));
                 }
                 if let Some(outcome) = &stage.outcome {
                     object.insert("outcome", Json::str(outcome));

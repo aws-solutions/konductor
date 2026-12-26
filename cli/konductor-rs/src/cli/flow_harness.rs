@@ -386,6 +386,7 @@ mod tests {
             on_fail: None,
             gate: None,
             uses: None,
+            with: Vec::new(),
         };
         let catalog = FileAgentCatalog::new(&root, None);
         let refused = check_claude_agents(&[stage("k-a")], &catalog, &root, None).unwrap_err();
