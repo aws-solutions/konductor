@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "LOOP_TOO_LONG",
+      "column": 14,
+      "end_column": 19,
+      "end_line": 12,
+      "file": "root.yml",
+      "line": 12,
+      "path": "stages.test.on_fail",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}
