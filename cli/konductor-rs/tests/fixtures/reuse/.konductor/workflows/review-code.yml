@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: Review one file and say whether it passes.
+  accept:
+    - id: verdict-pass
+      run: [grep, -q, "Verdict pass", REVIEW.md]
+params:
+  target: { description: The file to review., required: true }
+stages:
+  - name: review
+    agent: k-quality-assurance
+    prompt: Review {run.target}. Write REVIEW.md with the problems and one line, Verdict pass or Verdict fail.
+    outputs: { review: REVIEW.md }
+    done_when: [verdict-pass]

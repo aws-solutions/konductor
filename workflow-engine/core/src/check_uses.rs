@@ -3,13 +3,16 @@
 
 use std::collections::BTreeMap;
 
-use crate::check::{child, Checker};
+use crate::check::{check_text, child, Checker};
 use crate::check_data::{template_of, Pending, Place, StageInfo};
 use crate::diagnostic::Code;
 use crate::limits::MAX_WITH_CHARS;
 use crate::model::Stage;
 use crate::report::{quote, Seg};
-use crate::rules::{code_points, is_cc_or_cf, is_name, is_param_name, NAME_RULE, PARAM_NAME};
+use crate::resolve::{self, Reach};
+use crate::rules::{
+    code_points, decode_file, is_cc_or_cf, is_name, is_param_name, NAME_RULE, PARAM_NAME,
+};
 use crate::template::Segment;
 use crate::yaml::{Entry, Map, Node};
 
@@ -32,8 +35,13 @@ impl<'a> Checker<'a> {
         let uses = self.read_uses_value(entry, &uses_at);
         complete &= uses.is_some();
         if let (Some(reach), Some(uses)) = (self.reach, &uses) {
-            let found = reach.resolver.resolve(reach.place, uses);
-            self.targets.insert(index, found);
+            if !self.targets.contains_key(uses) {
+                let problem = target_problem(reach, uses);
+                self.targets.insert(uses.clone(), problem);
+            }
+            if let Some((code, message)) = self.targets[uses].clone() {
+                self.report(code, &uses_at, entry.value_span(), message);
+            }
         }
 
         // The stage starts no session of its own, so it takes no key that only a session reads.
@@ -207,5 +215,51 @@ impl<'a> Checker<'a> {
         );
         self.report(Code::InvalidName, at, entry.value_span(), message);
         None
+    }
+}
+
+/// The target code of a `uses` value, if any: `USES_TARGET_MISSING` when the stage uses no workflow, and
+/// `USES_TARGET_INVALID` when the one it uses has an error. The used workflow is checked with no reach, so none of its
+/// own targets is read (spec: "Which file a name finds" and "A used workflow checks clean").
+fn target_problem(reach: Reach<'_>, uses: &str) -> Option<(Code, String)> {
+    let name = uses.strip_prefix("library/").unwrap_or(uses);
+    let resolution = reach.resolver.resolve(reach.place, uses);
+    let Some(found) = resolution.target() else {
+        let message = match (&resolution.found, resolution.skipped.first()) {
+            (Some(_), Some(place)) => format!(
+                "The {} file `{name}.yml` is passed over by the file rules, and a built-in workflow has the same name. \
+                 Fix the file, or write `library/{name}`.",
+                place_name(*place)
+            ),
+            _ if reach.place == resolve::Place::Shipped && name == uses => format!(
+                "A built-in workflow names another one as `library/<name>`, so `{uses}` names no workflow."
+            ),
+            _ => format!("`uses` names `{uses}`, and this file reaches no workflow of that name."),
+        };
+        return Some((Code::UsesTargetMissing, message));
+    };
+    let Some(text) = decode_file(found.bytes.clone()) else {
+        let message = format!("The used workflow `{uses}` is not UTF-8 text.");
+        return Some((Code::UsesTargetMissing, message));
+    };
+    let checked = check_text(name, &text, found.source.as_ref(), None);
+    let first = checked
+        .diagnostics
+        .iter()
+        .min_by_key(|d| (d.line, d.column))?;
+    let message = format!(
+        "The used workflow `{uses}` does not check clean: its first error is {} at line {}.",
+        first.code.as_str(),
+        first.line
+    );
+    Some((Code::UsesTargetInvalid, message))
+}
+
+/// How a message names a place.
+fn place_name(place: resolve::Place) -> &'static str {
+    match place {
+        resolve::Place::Project => "project",
+        resolve::Place::User => "user",
+        resolve::Place::Shipped => "built-in",
     }
 }

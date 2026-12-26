@@ -58,6 +58,8 @@ fn the_codes_are_those_of_the_spec_in_its_order() {
             "LOOP_TARGET_INVALID",
             "LOOP_OVERLAP",
             "LOOP_TOO_LONG",
+            "USES_TARGET_MISSING",
+            "USES_TARGET_INVALID",
         ]
     );
 }
@@ -131,7 +133,60 @@ fn every_code_is_raised_by_some_case() {
         );
     }
     let raised: Vec<Code> = cases.iter().map(|(code, _)| *code).collect();
-    assert_eq!(raised, Code::ALL.to_vec());
+    // A reuse code needs a check that reads other files, so it is raised below, through a resolver.
+    let first_file: Vec<Code> = Code::ALL
+        .into_iter()
+        .filter(|code| !code.as_str().starts_with("USES_"))
+        .collect();
+    assert_eq!(raised, first_file);
+}
+
+/// A resolver that finds `broken`, a workflow with an error, and nothing else.
+#[cfg(feature = "preview-slice-7")]
+struct OneBroken;
+
+#[cfg(feature = "preview-slice-7")]
+impl workflow_core::Resolver for OneBroken {
+    fn reads_files(&self) -> bool {
+        true
+    }
+
+    fn resolve(&self, _: workflow_core::Place, uses: &str) -> workflow_core::Resolution {
+        let found = (uses == "broken").then(|| workflow_core::Resolved {
+            place: workflow_core::Place::Project,
+            bytes: b"stages: 5\n".to_vec(),
+            source: Box::new(MemorySource::default()),
+        });
+        workflow_core::Resolution {
+            found,
+            skipped: Vec::new(),
+        }
+    }
+}
+
+#[cfg(feature = "preview-slice-7")]
+#[test]
+fn every_reuse_code_is_raised_through_a_resolver() {
+    let cases = [
+        (Code::UsesTargetMissing, "nowhere"),
+        (Code::UsesTargetInvalid, "broken"),
+    ];
+    for (code, target) in cases {
+        let text = edit("    agent: k-architect", &format!("    uses: {target}"));
+        let reach = workflow_core::Reach {
+            resolver: &OneBroken,
+            place: workflow_core::Place::Project,
+        };
+        let checked =
+            workflow_core::check_text("plan", &text, &MemorySource::default(), Some(reach));
+        assert_eq!(codes(&checked), [code.as_str()], "{target}");
+    }
+    let raised: Vec<Code> = cases.iter().map(|(code, _)| *code).collect();
+    let reuse: Vec<Code> = Code::ALL
+        .into_iter()
+        .filter(|code| code.as_str().starts_with("USES_"))
+        .collect();
+    assert_eq!(raised, reuse);
 }
 
 #[test]

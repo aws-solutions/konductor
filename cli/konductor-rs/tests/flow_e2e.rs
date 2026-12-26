@@ -417,10 +417,10 @@ fn a_uses_file_checks_clean_shows_its_value_and_flow_run_refuses_it() {
     let project = Project::new("uses");
     let text = "format: konductor/1\nversion: 0.1.0\nname: parent\nintent:\n  outcome: Review.\nstages:\n  - name: check\n    uses: review-code\n";
     project.write("parent.yml", text);
-    // The used workflow does not check clean and has a stage `inner`, so reading or expanding it would show.
+    // The used workflow has a stage `inner`, so expanding it would show.
     project.write(
         "review-code.yml",
-        "format: konductor/1\nversion: 0.1.0\nname: review-code\nintent:\n  outcome: Review.\nstages:\n  - name: inner\n    agent: 5\n",
+        "format: konductor/1\nversion: 0.1.0\nname: review-code\nintent:\n  outcome: Review.\nstages:\n  - name: inner\n    agent: k-developer\n",
     );
     let output = project.flow(&["check", "parent", "--json"]);
     assert_eq!(exit(&output), 0, "{}", stdout(&output));
@@ -440,6 +440,87 @@ fn a_uses_file_checks_clean_shows_its_value_and_flow_run_refuses_it() {
         "{}",
         stderr(&output)
     );
+}
+
+/// The workflow pair of the spec's Reuse keys, which later tests and demos name.
+#[cfg(feature = "preview-slice-7")]
+const REUSE_FIXTURE: [(&str, &str); 2] = [
+    (
+        "ship-feature.yml",
+        include_str!("fixtures/reuse/.konductor/workflows/ship-feature.yml"),
+    ),
+    (
+        "review-code.yml",
+        include_str!("fixtures/reuse/.konductor/workflows/review-code.yml"),
+    ),
+];
+
+/// A file whose stage `check` uses `target`, in the project.
+#[cfg(feature = "preview-slice-7")]
+fn uses_file(target: &str) -> String {
+    format!("format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Use one.\nstages:\n  - name: check\n    uses: {target}\n")
+}
+
+/// The codes of `flow check --json` on `name`, and its exit code.
+#[cfg(feature = "preview-slice-7")]
+fn check_codes(project: &Project, name: &str) -> (i32, Vec<String>) {
+    let output = project.flow(&["check", name, "--json"]);
+    let report = workflow_core::json::parse(&stdout(&output)).expect("json");
+    let codes = report
+        .get("diagnostics")
+        .and_then(|d| d.as_array())
+        .unwrap()
+        .iter();
+    let codes = codes.map(|d| d.get("code").and_then(|c| c.as_str()).unwrap().to_string());
+    (exit(&output), codes.collect())
+}
+
+#[cfg(feature = "preview-slice-7")]
+#[test]
+fn the_reuse_fixture_checks_clean() {
+    let project = Project::new("reuse-fixture");
+    for (name, text) in REUSE_FIXTURE {
+        project.write(name, text);
+    }
+    assert_eq!(check_codes(&project, "ship-feature"), (0, vec![]));
+}
+
+#[cfg(feature = "preview-slice-7")]
+#[test]
+fn a_planned_library_row_and_a_skipped_file_before_a_built_in_one_are_missing_targets() {
+    let project = Project::new("uses-missing");
+    for (name, target) in [
+        ("planned", "k-design-doc-creation"),
+        ("library", "library/k-design-doc-creation"),
+    ] {
+        project.write(&format!("{name}.yml"), &uses_file(target));
+        let missing = vec!["USES_TARGET_MISSING".to_string()];
+        assert_eq!(check_codes(&project, name), (65, missing), "{target}");
+    }
+    // A project file of a built-in name that is not UTF-8 is passed over, and the built-in one is not used for it.
+    std::fs::write(
+        project.root.join(".konductor/workflows/k-plan.yml"),
+        [0xff, 0xfe],
+    )
+    .unwrap();
+    project.write("skipped.yml", &uses_file("k-plan"));
+    let output = project.flow(&["check", "skipped"]);
+    assert_eq!(exit(&output), 65, "{}", stderr(&output));
+    let shown = format!("{}{}", stdout(&output), stderr(&output));
+    assert!(
+        shown.contains("USES_TARGET_MISSING") && shown.contains("`library/k-plan`"),
+        "{shown}"
+    );
+}
+
+#[cfg(feature = "preview-slice-7")]
+#[test]
+fn a_user_file_does_not_reach_a_project_workflow() {
+    let project = Project::new("uses-user");
+    project.write("child.yml", REUSE_FIXTURE[1].1);
+    project.write_user("parent.yml", &uses_file("child"));
+    let missing = vec!["USES_TARGET_MISSING".to_string()];
+    assert_eq!(check_codes(&project, "parent"), (65, missing));
 }
 
 #[test]

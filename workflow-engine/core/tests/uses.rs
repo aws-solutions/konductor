@@ -293,3 +293,79 @@ fn the_check_reads_no_file_for_a_uses_stage_and_its_trust_input_is_the_workflow_
         workflow_core::trust::TrustInputs::new(text.into_bytes(), Default::default())
     );
 }
+
+/// A resolver over workflows held in memory, by `uses` value, from any place. It counts the times it is asked.
+#[derive(Default)]
+struct Workflows {
+    texts: std::collections::BTreeMap<String, String>,
+    asked: std::cell::Cell<usize>,
+}
+
+impl workflow_core::Resolver for Workflows {
+    fn reads_files(&self) -> bool {
+        true
+    }
+
+    fn resolve(&self, _: workflow_core::Place, uses: &str) -> workflow_core::Resolution {
+        self.asked.set(self.asked.get() + 1);
+        let found = self.texts.get(uses).map(|text| workflow_core::Resolved {
+            place: workflow_core::Place::Project,
+            bytes: text.clone().into_bytes(),
+            source: Box::new(MemorySource::default()),
+        });
+        workflow_core::Resolution {
+            found,
+            skipped: Vec::new(),
+        }
+    }
+}
+
+fn reached(text: &str, workflows: &Workflows) -> workflow_core::Checked {
+    let reach = workflow_core::Reach {
+        resolver: workflows,
+        place: workflow_core::Place::Project,
+    };
+    workflow_core::check_text("t", text, &MemorySource::default(), Some(reach))
+}
+
+#[test]
+fn a_used_workflow_with_an_error_names_it_and_its_first_error_and_no_value() {
+    let mut workflows = Workflows::default();
+    let broken = "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Review.\nstages:\n  - name: inner\n    agent: SECRET-VALUE\n    prompt: 5\n";
+    workflows.texts.insert("review-code".into(), broken.into());
+    let checked = reached(&wf("uses: review-code"), &workflows);
+    let d = only(&checked);
+    assert_eq!(
+        (d.code.as_str(), d.path.as_str()),
+        ("USES_TARGET_INVALID", "stages.check.uses")
+    );
+    assert_eq!(
+        d.message,
+        "The used workflow `review-code` does not check clean: its first error is INVALID_NAME at line 7."
+    );
+    assert!(!d.message.contains("SECRET"), "{}", d.message);
+}
+
+#[test]
+fn a_used_workflow_reached_twice_is_read_and_checked_once() {
+    let mut workflows = Workflows::default();
+    let clean = "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Review.\nstages:\n  - name: inner\n    agent: k-developer\n";
+    workflows.texts.insert("review-code".into(), clean.into());
+    let text = format!(
+        "{}  - name: again\n    uses: review-code\n",
+        wf("uses: review-code")
+    );
+    let checked = reached(&text, &workflows);
+    assert_eq!(checked.diagnostics, vec![]);
+    assert_eq!(workflows.asked.get(), 1);
+}
+
+#[test]
+fn a_name_that_no_workflow_has_is_a_missing_target() {
+    let checked = reached(&wf("uses: review-code"), &Workflows::default());
+    let d = only(&checked);
+    assert_eq!(
+        (d.code.as_str(), place(d)),
+        ("USES_TARGET_MISSING", (12, 11, 12, 22))
+    );
+}
