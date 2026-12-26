@@ -1824,7 +1824,7 @@ the stub's `checkWorkflowText`, each by its function, and the step from which it
   finds nothing, because the probes run while the Library is built and no shipped text holds a `uses` stage in slice 7.
 - Each caller that passes one resolves from the place of the text it checks, in the engine and the stub: the shipped place for the
   Library get route, a Library run of `startRun` and the engine's shipped-store probes, the destination for Library copy and
-  `createWorkflow` (the stub's Library copy checks only the shipped text, from the shipped place), and the root's place (the place rule of `checkWorkflow`) for the rest. `startRun` and `resumeRun` go through the stub's
+  `createWorkflow` (the stub's Library copy checks only the shipped text, from the shipped place), the run's recorded `scope` for `resumeRun` and `flow verify`, which check a run's kept copy, and the root's place (the place rule of `checkWorkflow`) for the rest. `startRun` and `resumeRun` go through the stub's
   `check`, so 7g4 wires them; their refusals are in Run guards.
 - A test passes one when it tests the reach. Until 7k, the corpus loaders of both the engine and the stub pass none
   for a one-file case and one over the case's place folders for a folder case, so a one-file case keeps the answer it
@@ -2198,20 +2198,26 @@ The rule-group table gives the rule group of each step, in the subsections of
 ### 7a4: Cycles
 
 - **Adds:** the code `USES_CYCLE`, and its place in the order of one `USES_` code for a stage, with the check of a used
-  workflow passing the resolver on, so the check walks each chain and stops at a workflow already on its path. A cycle back to the
+  workflow passing the resolver on, so the check walks each chain and stops at a workflow already on its path. The check keeps each used workflow's
+  cycle result by its place and name, so it walks each `uses` stage of the reach once. A cycle back to the
   root of a folder case is `USES_CYCLE` in the engine loader. `workflow-engine/core/tests/codes.rs` lists `USES_CYCLE`
   after the codes of 7a3, in spec order, raised through a resolver-backed check. 7a4 adds the folder cases whose `Holds` in the Corpus cases table is 7a4.
 - **Needs:** 7a3.
-- **Tests:** the test files that Adds names (`codes.rs`); its rows of [Corpus cases](#slice-7-reuse); and the corpus suite, with the cases that Adds names.
+- **Tests:** the test files that Adds names (`codes.rs`); its rows of [Corpus cases](#slice-7-reuse); the corpus suite, with the cases that Adds names; and
+  unit: a chain of 20 workflows, each using the next by two stages, on a resolver that counts its lookups, which looks
+  each name up once from each place.
 - **Demo:** `flow check` on a file that uses itself prints `USES_CYCLE`.
 
 ### 7a13: Depth
 
-- **Adds:** the code `USES_TOO_DEEP`, and its place in the order of one `USES_` code for a stage.
+- **Adds:** the code `USES_TOO_DEEP`, and its place in the order of one `USES_` code for a stage. The depth below each
+  used workflow is kept with its cycle result, by its place and name.
   `workflow-engine/core/tests/codes.rs` lists `USES_TOO_DEEP` after `USES_CYCLE`, raised through a resolver-backed
   check. 7a13 adds the folder cases whose `Holds` in the Corpus cases table is 7a13.
 - **Needs:** 7a4.
-- **Tests:** the test files that Adds names (`codes.rs`); its rows of [Corpus cases](#slice-7-reuse); and the corpus suite, with the cases that Adds names.
+- **Tests:** the test files that Adds names (`codes.rs`); its rows of [Corpus cases](#slice-7-reuse); the corpus suite, with the cases that Adds names; and
+  unit: the chain of 20 workflows of 7a4, which is `USES_TOO_DEEP` at both stages of the checked file and looks each
+  name up once from each place.
 - **Demo:** `flow check` on a chain A to B to C to D to E prints `USES_TOO_DEEP` at A's stage.
 
 ### 7a5: The used workflow's `with` keys and params

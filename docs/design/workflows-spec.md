@@ -1410,8 +1410,9 @@ stages:
   canvas](#reuse-canvas).
 - **A used workflow checks clean.** `flow check` checks each used workflow, as the build checks any file. If it has an
   error diagnostic, the parent has `USES_TARGET_INVALID` at the `uses` value, and the message names the used workflow, the
-  code of its first error by position and the line, and no value from it. Each distinct used workflow is read and its own diagnostics checked once; cycles and depth are found for each
-  chain that reaches it.
+  code of its first error by position and the line, and no value from it. Each distinct used workflow is read and its own diagnostics checked once; cycles and depth are found once for
+  each used workflow, by its place and name, because whether it reaches a cycle and how many levels lie below it
+  depend on that workflow alone.
 - **One `USES_` code for a stage.** A stage reports `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else
   `USES_TARGET_INVALID`. A stage with a `USES_` code counts 1 for each pass in the worst case (`max_iterations` in a
   body). So does a stage whose `uses` value is not a valid name (`WRONG_TYPE` or `INVALID_NAME`), or whose target the
