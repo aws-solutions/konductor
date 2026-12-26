@@ -164,6 +164,7 @@ fn stage(name: &str, done_when: &[&str]) -> Stage {
         on_fail: None,
         gate: None,
         uses: None,
+        with: Vec::new(),
     }
 }
 

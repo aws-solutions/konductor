@@ -52,6 +52,8 @@ const SPEC_KEYS: &[(&str, &str)] = &[
     ("stages[].human_input", "5"),
     ("stages[].parallel", "6"),
     ("stages[].uses", "7"),
+    ("stages[].with", "7"),
+    ("stages[].with.<name>", "7"),
     ("stages[].renamed_from", "8"),
     ("stages[].required", "8"),
     ("fallback_sop", "11b"),
@@ -199,6 +201,11 @@ fn with_key(path: &str) -> String {
             "    agent: k-architect",
             "    agent: k-architect\n    outputs:\n      design: DESIGN.md",
         ),
+        // On an agent stage, so that a build that does not read `uses` reports `with` alone.
+        "stages[].with" | "stages[].with.<name>" => edit(
+            "    agent: k-architect",
+            "    agent: k-architect\n    with:\n      target: plan.md",
+        ),
         "intent.accept[].run" => edit(
             "  outcome: Do it.",
             "  outcome: Do it.\n  accept:\n    - id: a\n      run: [make, test]",
@@ -253,8 +260,14 @@ fn a_key_of_a_later_slice_is_not_supported_and_the_diagnostic_carries_its_slice(
         );
         let message = &reported[0].message;
         assert_eq!(reported[0].slice, Some(entry.slice), "{}", entry.path);
+        // A later key is not read into, so a key under one is reported as the key that holds it.
+        let shown = entry
+            .path
+            .strip_suffix(".<name>")
+            .filter(|parent| KEY_TABLE.iter().any(|e| e.path == *parent))
+            .unwrap_or(entry.path);
         assert!(
-            message.contains(&format!("`{}`", entry.path)),
+            message.contains(&format!("`{shown}`")),
             "{}: {message}",
             entry.path
         );
@@ -454,6 +467,10 @@ fn with_effective_key(path: &str) -> String {
             "    human_input: What should the plan cover?\n    outputs: { scope: SCOPE.md }",
         ),
         "stages[].uses" => edit("    agent: k-architect", "    uses: review-code"),
+        "stages[].with" | "stages[].with.<name>" => edit(
+            "    agent: k-architect",
+            "    uses: review-code\n    with: { target: plan.md }",
+        ),
         "stages[].outputs" | "stages[].outputs.<name>" => {
             stage("    outputs:\n      design: DESIGN.md\n")
         }
@@ -494,6 +511,12 @@ fn every_key_this_build_honors_changes_the_resolved_workflow() {
             ))
             .workflow
             .expect("a base with a loop"),
+            // `with` is a key of a `uses` stage.
+            "stages[].with" | "stages[].with.<name>" => {
+                check(&VALID.replacen("    agent: k-architect", "    uses: review-code", 1))
+                    .workflow
+                    .expect("a base with a uses stage")
+            }
             _ => base.clone(),
         };
         assert_ne!(

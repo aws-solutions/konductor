@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "INVALID_VALUE",
+      "column": 21,
+      "end_column": 37,
+      "end_line": 8,
+      "file": "with-text-around-reference.yml",
+      "line": 8,
+      "path": "stages.check.with.target",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

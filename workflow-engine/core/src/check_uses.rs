@@ -4,12 +4,14 @@
 use std::collections::BTreeMap;
 
 use crate::check::{child, Checker};
-use crate::check_data::StageInfo;
+use crate::check_data::{template_of, Pending, Place, StageInfo};
 use crate::diagnostic::Code;
+use crate::limits::MAX_WITH_CHARS;
 use crate::model::Stage;
-use crate::report::Seg;
-use crate::rules::{is_name, NAME_RULE};
-use crate::yaml::{Entry, Map};
+use crate::report::{quote, Seg};
+use crate::rules::{code_points, is_cc_or_cf, is_name, is_param_name, NAME_RULE, PARAM_NAME};
+use crate::template::Segment;
+use crate::yaml::{Entry, Map, Node};
 
 impl<'a> Checker<'a> {
     /// Reads a stage that has `uses`. The workflow it names is not read here. `None` after a report.
@@ -23,7 +25,10 @@ impl<'a> Checker<'a> {
         name: Option<String>,
     ) -> Option<Stage> {
         let mut complete = true;
-        let uses = self.read_uses_value(entry, &child(at, "uses"));
+        let uses_at = child(at, "uses");
+        self.uses_values
+            .insert(index, (uses_at.clone(), entry.value_span()));
+        let uses = self.read_uses_value(entry, &uses_at);
         complete &= uses.is_some();
 
         // The stage starts no session of its own, so it takes no key that only a session reads.
@@ -31,6 +36,7 @@ impl<'a> Checker<'a> {
             let allowed = matches!(
                 *found,
                 "name"
+                    | "with"
                     | "outcome"
                     | "outputs"
                     | "done_when"
@@ -64,6 +70,11 @@ impl<'a> Checker<'a> {
             .get("done_when")
             .map(|entry| self.read_done_when(entry, at));
         complete &= !matches!(done_when, Some(None));
+        let mut with_values = Vec::new();
+        let with = entries
+            .get("with")
+            .map(|entry| self.read_with(entry, &child(at, "with"), &mut with_values));
+        complete &= !matches!(with, Some(None));
         let on_fail = self.read_loop(entries, map, at, index, false);
         complete &= !matches!(on_fail, Some(None));
         self.note_outputs(entries.get("outputs").copied(), at, index, false);
@@ -75,6 +86,7 @@ impl<'a> Checker<'a> {
             name: name.clone(),
             outputs: declared,
             references: None,
+            with: with_values,
         });
         if !complete {
             return None;
@@ -92,7 +104,91 @@ impl<'a> Checker<'a> {
             on_fail: on_fail.flatten(),
             gate: None,
             uses,
+            with: with.flatten().unwrap_or_default(),
         })
+    }
+
+    /// Reads `with` in file order. An entry reports the first rule it fails: shape, key pattern, value. A value with a
+    /// reference adds its template to `pending`. The params that the used workflow declares are not checked here.
+    fn read_with(
+        &mut self,
+        entry: &Entry,
+        at: &[Seg],
+        pending: &mut Vec<Pending>,
+    ) -> Option<Vec<(String, String)>> {
+        let Node::Map(map) = &entry.value else {
+            let message = "`with` must be a mapping of param names to strings.";
+            self.report(Code::WrongType, at, entry.value_span(), message);
+            return None;
+        };
+        let mut values = Vec::new();
+        let mut complete = true;
+        for found in map.entries.iter().filter(|e| !e.duplicate) {
+            let key = found.key.text.as_str();
+            let key_at = child(at, key);
+            let text = match &found.value {
+                Node::Scalar(scalar) if scalar.is_string() => scalar.text.as_str(),
+                _ => {
+                    let message = format!("The `with` value of {} must be a string.", quote(key));
+                    self.report(Code::WrongType, &key_at, found.value_span(), message);
+                    complete = false;
+                    continue;
+                }
+            };
+            if !is_param_name(key) {
+                let message = format!("The param name {} {}.", quote(key), PARAM_NAME.rule);
+                self.report(Code::InvalidName, &key_at, found.key.span, message);
+                complete = false;
+                continue;
+            }
+            match Self::with_value_problem(text) {
+                Some(message) => {
+                    self.report(Code::InvalidValue, &key_at, found.value_span(), message);
+                    complete = false;
+                }
+                None => {
+                    if let Some(template) = template_of(text) {
+                        pending.push(Pending {
+                            template,
+                            at: key_at,
+                            place: Place::Inline(found.value_span()),
+                        });
+                    }
+                    values.push((key.to_string(), text.to_string()));
+                }
+            }
+        }
+        complete.then_some(values)
+    }
+
+    /// What is wrong with a `with` value as a whole: a character of Cc or Cf, more than the limit, or text around a
+    /// reference. A value is text, or one reference that renders as a param's value or an output's path.
+    fn with_value_problem(text: &str) -> Option<String> {
+        if text.chars().any(is_cc_or_cf) {
+            return Some(
+                "A `with` value must be one line with no control or format character.".to_string(),
+            );
+        }
+        if code_points(text) > MAX_WITH_CHARS {
+            return Some(format!(
+                "A `with` value must have at most {MAX_WITH_CHARS} characters. A longer text is a file that the \
+                 child reads."
+            ));
+        }
+        let template = template_of(text)?;
+        let lone = matches!(template.segments.as_slice(), [Segment::Reference(_)]);
+        let referenced = template.references().next().is_some();
+        (referenced && !lone).then(|| {
+            "A `with` value is text with no reference or exactly one reference, with no text around it.".to_string()
+        })
+    }
+
+    /// Reports `with` on a stage that has no `uses`: it sets params of a used workflow, and the stage names none.
+    pub(crate) fn refuse_with(&mut self, entry: &Entry, at: &[Seg], kind: &str) {
+        let message =
+            format!("`with` cannot be used in {kind} stage: it sets the params of a `uses` stage.");
+        let at = child(at, "with");
+        self.report(Code::InvalidValue, &at, entry.value_span(), message);
     }
 
     /// The `uses` value: a workflow name, or `library/` and a workflow name, as written.

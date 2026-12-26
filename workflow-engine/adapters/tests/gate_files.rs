@@ -57,6 +57,7 @@ fn gate(name: &str, kind: GateKind, outputs: &[(&str, &str)]) -> Stage {
             instruction: "Tell me.".to_string(),
         }),
         uses: None,
+        with: Vec::new(),
     }
 }
 
@@ -66,6 +67,7 @@ fn agent(name: &str) -> Stage {
         prompt: Some(format!("Do {name}.")),
         gate: None,
         uses: None,
+        with: Vec::new(),
         ..gate(name, GateKind::Review, &[])
     }
 }

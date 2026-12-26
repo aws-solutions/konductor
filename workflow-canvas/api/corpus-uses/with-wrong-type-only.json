@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "WRONG_TYPE",
+      "column": 18,
+      "end_column": 19,
+      "end_line": 8,
+      "file": "with-wrong-type-only.yml",
+      "line": 8,
+      "path": "stages.check.with.Bad",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

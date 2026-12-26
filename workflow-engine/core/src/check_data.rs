@@ -30,6 +30,8 @@ pub(crate) struct StageInfo {
     pub name: Option<String>,
     pub outputs: BTreeSet<String>,
     pub references: Option<Pending>,
+    /// The template of each `with` value of a `uses` stage that holds a reference or an escape.
+    pub with: Vec<Pending>,
 }
 
 /// The template of one prompt and where its text lies in the file.
@@ -412,6 +414,25 @@ impl Checker<'_> {
         let mut ahead: BTreeSet<&str> = infos.iter().filter_map(|i| i.name.as_deref()).collect();
         let mut earlier: BTreeMap<&str, &BTreeSet<String>> = BTreeMap::new();
         for info in &infos {
+            // A `with` value names an earlier stage or the run: its own stage has not run when the child starts.
+            for value in &info.with {
+                for reference in value.template.references() {
+                    let scope = reference.scope.as_str();
+                    let message = if info.name.as_deref() == Some(scope) || ahead.contains(scope) {
+                        Some(format!(
+                            "{} names this stage or a later one. A `with` value can name only the outputs of an \
+                             earlier stage.",
+                            Self::shown(reference)
+                        ))
+                    } else {
+                        self.reference_problem(reference, &earlier, &ahead)
+                    };
+                    if let (Some(message), Place::Inline(span)) = (message, &value.place) {
+                        let span = self.reference_span(*span, reference.ordinal, 1);
+                        self.report(Code::InvalidValue, &value.at, span, message);
+                    }
+                }
+            }
             if let Some(name) = info.name.as_deref() {
                 earlier.insert(name, &info.outputs);
                 ahead.remove(name);
@@ -463,12 +484,7 @@ impl Checker<'_> {
         ahead: &BTreeSet<&str>,
     ) -> Option<String> {
         let (scope, name) = (reference.scope.as_str(), reference.name.as_str());
-        let plain = is_shown(scope) && is_shown(name);
-        let shown = if plain {
-            format!("`{{{scope}.{name}}}`")
-        } else {
-            "The reference (not shown)".to_string()
-        };
+        let shown = Self::shown(reference);
         if reference.is_param() {
             let declared = name == "goal" || self.declared_params.contains(name);
             return (!declared)
@@ -493,6 +509,16 @@ impl Checker<'_> {
                 quote(scope)
             )
         })
+    }
+
+    /// How a message names a reference: as written, or as not shown when a part of it might be a credential.
+    fn shown(reference: &Reference) -> String {
+        let (scope, name) = (reference.scope.as_str(), reference.name.as_str());
+        if is_shown(scope) && is_shown(name) {
+            format!("`{{{scope}.{name}}}`")
+        } else {
+            "The reference (not shown)".to_string()
+        }
     }
 
     /// Where the reference with this place among all reference-shaped matches lies in the source of the value. When the

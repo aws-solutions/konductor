@@ -1,0 +1,14 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A reuse case.
+stages:
+  - name: write
+    agent: k-developer
+    outputs: { code: a.md }
+  - name: check
+    uses: review-code
+    with:
+      target: '{write.code}'
+      goal_text: '{run.goal}'
+      note: '\{write.code}'

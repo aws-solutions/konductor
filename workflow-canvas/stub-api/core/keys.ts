@@ -136,11 +136,18 @@ export const STAGE_KEYS: KeyTable = {
     rule('human_input', '5', true),
     rule('parallel', '6'),
     rule('uses', '7', true),
+    rule('with', '7'),
     rule('renamed_from', '8'),
     rule('required', '8'),
     rule('effort', '13'),
     rule('model', '13'),
   ],
+};
+
+export const WITH_KEYS: KeyTable = {
+  prefix: 'stages[].with.',
+  keys: [],
+  otherKeys: '7',
 };
 
 export const KEY_TABLES: readonly KeyTable[] = [
@@ -152,6 +159,7 @@ export const KEY_TABLES: readonly KeyTable[] = [
   PARAM_KEYS,
   STAGE_KEYS,
   OUTPUT_KEYS,
+  WITH_KEYS,
 ];
 
 /** The slice of a key in a mapping, or `undefined` if no slice plans it. */

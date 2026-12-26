@@ -244,6 +244,12 @@ pub fn is_refused_char(c: char) -> bool {
     )
 }
 
+/// Whether `c` is of Unicode category Cc or Cf, which a `with` value cannot hold (spec: "Reuse keys"). Unlike typed
+/// text, a tab, a line feed, U+200C and U+200D are refused too.
+pub fn is_cc_or_cf(c: char) -> bool {
+    c.is_control() || matches!(c, '\u{200c}' | '\u{200d}') || is_refused_char(c)
+}
+
 /// Whether a text may be typed at a gate: at most [`crate::limits::MAX_GATE_TEXT_CHARS`] characters, and none that typed
 /// text refuses. A source of answers asks this where the text is typed, and the runner asks it again before it writes.
 pub fn is_good_typed_text(text: &str) -> bool {

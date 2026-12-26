@@ -1,0 +1,44 @@
+{
+  "diagnostics": [
+    {
+      "code": "INVALID_VALUE",
+      "column": 11,
+      "end_column": 24,
+      "end_line": 8,
+      "file": "with-on-other-stages.yml",
+      "line": 8,
+      "path": "stages.write.with",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 11,
+      "end_column": 24,
+      "end_line": 11,
+      "file": "with-on-other-stages.yml",
+      "line": 11,
+      "path": "stages.approve.with",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 11,
+      "end_column": 24,
+      "end_line": 15,
+      "file": "with-on-other-stages.yml",
+      "line": 15,
+      "path": "stages.ask.with",
+      "severity": "error"
+    }
+  ],
+  "errors": 3,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

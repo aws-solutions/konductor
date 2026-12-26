@@ -1,0 +1,13 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A reuse case.
+stages:
+  - name: check
+    uses: review-code
+  - name: ask
+    human_input: What?
+    outputs: { a: a.md }
+  - name: again
+    uses: review-code
+    on_fail: check

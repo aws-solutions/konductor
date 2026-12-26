@@ -1,0 +1,18 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A reuse case.
+stages:
+  - name: unknown
+    uses: review-code
+    with: { target: '{run.nope}' }
+  - name: early
+    uses: review-code
+    with: { target: '{late.code}' }
+  - name: own
+    uses: review-code
+    outputs: { code: a.md }
+    with: { target: '{own.code}' }
+  - name: late
+    agent: k-developer
+    outputs: { code: b.md }

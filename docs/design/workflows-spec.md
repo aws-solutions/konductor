@@ -2069,7 +2069,7 @@ needs the changes below.
   `project_root` to the session. They are not a step of the plan: the server and the page ship them on the integration
   branch (#622, #623). `openWorkflow` makes a bare name from the project or user folder the session root and writes
   nothing; a shipped workflow is not found by it, and a Library copy opens it.
-- **Later versions.** The contract is at 1.41.1. Contract 1.28.0 (#296) adds `kiro-cli-acp` and `claude-acp` to
+- **Later versions.** The contract is at 1.42.0. Contract 1.28.0 (#296) adds `kiro-cli-acp` and `claude-acp` to
   `Harness`, the names `flow run` records for a run through an ACP adapter. No request takes them, because `flow view`
   takes no ACP harness. Contract 1.29.0 (#640) adds the wait of `POST /api/run` while a person answers in the terminal
   of `flow view` (up to 12 seconds, and a client allows at least 15) and the codes `trust_pending` and `trust_declined`.
@@ -2100,6 +2100,7 @@ needs the changes below.
   Contract 1.40.0 adds the loops of slice 4, as [Loop canvas](#loop-canvas) lists them. Contract 1.40.1 changes
   descriptions only: every build of it reads the loop keys. Contract 1.41.0 adds the human gates of slice 5, as
   [Human gates](#gate-canvas) lists them. Contract 1.41.1 changes descriptions only: every build of it reads the gate keys.
+  Contract 1.42.0 adds the `with` rows of slice 7.
 - **Stub and tests.** The stub validator, its fixtures and the example texts in the contract change in the same change
   as the contract, so the stub never accepts or refuses a file that the contract does not.
 - **Unchanged.** The base contract matches this design on these points:
@@ -2261,15 +2262,14 @@ written as its key path:
 | 4     | `stages[].on_fail`, `stages[].max_iterations`, `stages[].on_exhausted`                                                                                     |
 | 5     | the stage kinds `stages[].human_review` and `stages[].human_input`                                                                                         |
 | 6     | `stages[].parallel`                                                                                                                                        |
-| 7     | the stage kind `stages[].uses`                                                                                                                             |
+| 7     | the stage kind `stages[].uses`; `stages[].with`, `stages[].with.<name>`                                                                                    |
 | 8     | `stages[].renamed_from`, `stages[].required`                                                                                                               |
 | 11b   | `fallback_sop`                                                                                                                                             |
 | 12    | `runner_options`                                                                                                                                           |
 | 13    | `stages[].effort`, `stages[].model`, the `integer`, `boolean` and `path` param types, the string form of `intent` ([Planned keys](#planned-keys-slice-13)) |
 | 14    | `targets` ([exports](workflows-exports.md#the-targets-key))                                                                                                |
 
-A key joins this table in the step that adds it to `KEY_TABLE`, so `stages[].with` and `stages[].with.<name>` join
-row 7 in step 7a1 of the [plan](workflows-plan.md#7a1-the-with-values-and-the-loop-rules).
+A key joins this table in the step that adds it to `KEY_TABLE`.
 
 Once its slice lands, a key behaves as follows. The rules of the slice 4 keys are under [Loops](#loops-slice-4), those of slice 5 under [Human gates](#human-gates-slice-5), and those of slice 7 under [Reuse](#reuse-slice-7).
 

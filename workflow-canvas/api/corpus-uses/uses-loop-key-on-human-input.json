@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "INVALID_VALUE",
+      "column": 14,
+      "end_column": 17,
+      "end_line": 9,
+      "file": "uses-loop-key-on-human-input.yml",
+      "line": 9,
+      "path": "stages.ask.on_fail",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

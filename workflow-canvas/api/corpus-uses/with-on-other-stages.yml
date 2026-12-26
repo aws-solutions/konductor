@@ -1,0 +1,15 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A reuse case.
+stages:
+  - name: write
+    agent: k-developer
+    with: { target: a }
+  - name: approve
+    human_review: Look.
+    with: { target: a }
+  - name: ask
+    human_input: What?
+    outputs: { a: a.md }
+    with: { target: a }

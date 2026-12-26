@@ -77,6 +77,7 @@ fn workflow(accept: Vec<Check>, done_when: &[&str]) -> Workflow {
             on_fail: None,
             gate: None,
             uses: None,
+            with: Vec::new(),
         }],
     }
 }

@@ -1,0 +1,62 @@
+{
+  "diagnostics": [],
+  "errors": 0,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 4
+    },
+    "valid": true
+  },
+  "view": {
+    "format": "konductor/1",
+    "intent": {
+      "outcome": "A reuse case."
+    },
+    "name": "uses-loops",
+    "stages": [
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "write",
+        "range": {
+          "end_line": 7,
+          "line": 6
+        }
+      },
+      {
+        "kind": "uses",
+        "max_iterations": 3,
+        "name": "check",
+        "on_exhausted": "continue",
+        "on_fail": "write",
+        "range": {
+          "end_line": 12,
+          "line": 8
+        },
+        "uses": "review-code"
+      },
+      {
+        "kind": "uses",
+        "name": "inner",
+        "range": {
+          "end_line": 14,
+          "line": 13
+        },
+        "uses": "review-code"
+      },
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "last",
+        "on_fail": "inner",
+        "range": {
+          "end_line": 17,
+          "line": 15
+        }
+      }
+    ],
+    "version": "0.1.0"
+  },
+  "warnings": 0
+}

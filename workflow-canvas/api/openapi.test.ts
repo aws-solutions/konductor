@@ -2334,7 +2334,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.41.1');
+      expect(info.version).toBe('1.42.0');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };
@@ -3110,6 +3110,13 @@ describe('workflow canvas API contract', () => {
       );
       expect(description).toMatch(
         /Version 1\.41\.1 changes descriptions only: the server of this version reads the gate keys of slice 5/,
+      );
+    });
+
+    it('says that version 1.42.0 only adds the with rows of slice 7', () => {
+      const description = words(spec.info.description);
+      expect(description).toMatch(
+        /Version 1\.41\.1 changes descriptions only[^]*Version 1\.42\.0 only adds the key-table rows `stages\[\]\.with` and `stages\[\]\.with\.<name>` of slice 7, which a build reads only at slice 7/,
       );
     });
 

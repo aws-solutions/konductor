@@ -74,6 +74,25 @@ fn uses_beside_agent_is_only_stage_kind_ambiguous() {
 }
 
 #[test]
+fn with_beside_uses_and_another_kind_key_is_only_stage_kind_ambiguous() {
+    for kind in ["agent: k-developer", "human_review: Look."] {
+        let checked = check(&wf(&format!(
+            "uses: review-code\n{kind}\nwith: {{ target: a }}"
+        )));
+        assert_eq!(codes(&checked), ["STAGE_KIND_AMBIGUOUS"], "{kind}");
+    }
+}
+
+#[test]
+fn cc_or_cf_refuses_a_tab_and_the_joiners_that_typed_text_takes() {
+    use workflow_core::rules::is_cc_or_cf;
+    assert!(['\t', '\n', '\u{200b}', '\u{200c}', '\u{200d}']
+        .into_iter()
+        .all(is_cc_or_cf));
+    assert!(!is_cc_or_cf('a'));
+}
+
+#[test]
 fn a_uses_value_that_is_not_a_string_is_wrong_type() {
     assert_eq!(
         one("uses: 5"),
@@ -174,6 +193,22 @@ fn the_view_of_a_uses_stage_has_its_kind_and_value_and_no_agent() {
         Some("library/review-code")
     );
     assert!(stage.get("agent").is_none(), "{}", view.compact());
+}
+
+#[test]
+fn the_view_and_flow_show_carry_with_as_written_in_the_order_of_the_file() {
+    // `target` comes before `depth`, so a map in name order would differ.
+    let text = wf("uses: review-code\nwith:\n  target: '{run.goal}'\n  depth: shallow");
+    let workflow = check(&text).workflow.expect("valid");
+    let view = workflow_core::view::workflow_view(&workflow, &text);
+    for json in [view, workflow.to_json()] {
+        let stage = &json.get("stages").and_then(|s| s.as_array()).unwrap()[1];
+        let with = stage.get("with").map(|w| w.compact());
+        assert_eq!(
+            with.as_deref(),
+            Some(r#"{"target":"{run.goal}","depth":"shallow"}"#)
+        );
+    }
 }
 
 /// A catalog that records the agent ids it is asked for and finds an ambiguous definition for each.

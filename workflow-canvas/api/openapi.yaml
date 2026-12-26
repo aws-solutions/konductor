@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.41.1
+  version: 1.42.0
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -260,6 +260,9 @@ info:
     Version 1.41.1 changes descriptions only: the server of this version
     reads the gate keys of slice 5, so the gate parts of 1.41.0 hold in every
     build of it. A client that sends no gate key gets the same answers.
+    Version 1.42.0 only adds the key-table rows `stages[].with` and
+    `stages[].with.<name>` of slice 7, which a build reads only at slice 7.
+    A client that sends neither gets the same answers.
 
     **Conventions**
 
@@ -757,6 +760,8 @@ info:
     | `stages[].on_exhausted`   | no, needs `on_fail`     | `halt` or `continue`, what the run does when the last pass fails. It defaults to `halt`.      | 4     |
     | `stages[].human_review`   | one stage-kind key      | A string of 1 to 2048 characters: a gate that waits for `approve` or `reject` and an optional note. | 5     |
     | `stages[].human_input`    | one stage-kind key      | A string of 1 to 2048 characters: a gate that waits for one text for each of its `outputs`.  | 5     |
+    | `stages[].with`           | no                      | A mapping of param names to strings, on a `uses` stage only: the params it gives the workflow it runs. | 7     |
+    | `stages[].with.<name>`    | no                      | One line of at most 4096 characters with no control or format character: text with no reference, or one reference alone. | 7     |
 
     A later slice reserves more keys. A key in the table above with a later
     slice, or in the table below, is not an unknown key but a known one that
