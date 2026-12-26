@@ -758,7 +758,7 @@ describe('workflow canvas API contract', () => {
       expect(invalid).toMatch(
         /A `uses` stage has a stage key that this build reads other than `name`,[^.]*, except a second key that names a kind, which is only `STAGE_KIND_AMBIGUOUS`/,
       );
-      expect(invalid).toMatch(/a stage of another kind has `with`/);
+      expect(invalid).toMatch(/a stage with no `uses` has `with`/);
       expect(invalid).toMatch(
         /or has text around a reference, reported at the value, or its reference is unknown, names a later stage or names an output of this stage, reported at the reference/,
       );
