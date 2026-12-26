@@ -613,7 +613,7 @@ fn a_hung_claude_session_blocks_its_stage_with_timeout_and_leaves_no_process() {
 fn two_stage_workflow() -> workflow_core::runner::Prepared {
     let text = "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Do it.\nstages:\n  - name: one\n    agent: k-one\n  - name: two\n    agent: k-two\n";
     let project = TempDir::new("unused");
-    let workflow = check_text("t", text, &FileSource::under(project.path()))
+    let workflow = check_text("t", text, &FileSource::under(project.path()), None)
         .workflow
         .expect("valid");
     prepare(workflow, Some("Goal."), &BTreeMap::new()).expect("prepared")
@@ -818,7 +818,7 @@ fn the_second_session_never_starts_when_a_tool_configuration_file_changes_betwee
     ));
     let project = claude.project.path().to_path_buf();
     let text = "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Do it.\nstages:\n  - name: one\n    agent: k-one\n  - name: two\n    agent: k-two\n";
-    let checked = check_text("t", text, &FileSource::under(&project));
+    let checked = check_text("t", text, &FileSource::under(&project), None);
     let prepared = prepare(
         checked.workflow.clone().unwrap(),
         Some("Goal."),

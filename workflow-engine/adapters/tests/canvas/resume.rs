@@ -575,7 +575,7 @@ fn resumerun_of_a_library_run_with_a_run_check_asks_trust_under_its_library_name
     let text = text_with_run_check();
     let library = Library::from_rows(vec![row("checked", Some(text.clone()))]).unwrap();
     let f = signed_in_library(Placement::Project, library);
-    let hash = workflow_core::check_text("checked", &text, &FileSource::empty())
+    let hash = workflow_core::check_text("checked", &text, &FileSource::empty(), None)
         .trust_inputs
         .hash(&[]);
     let mut trusts = FileTrustStore::new(Some(f.home.path()));

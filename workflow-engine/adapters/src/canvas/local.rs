@@ -109,7 +109,7 @@ pub(super) fn open_workflow_with(
         ApiError::new("not_found").message("There is no workflow with this name in your folders.")
     })?;
     refuse_while_running(shared)?;
-    let checked = check_text(&name, &found.text, &found.source);
+    let checked = check_text(&name, &found.text, &found.source, None);
     {
         let mut root = shared
             .root

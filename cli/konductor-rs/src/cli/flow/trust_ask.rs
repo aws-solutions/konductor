@@ -1484,7 +1484,7 @@ mod tests {
             std::fs::write(top.join(".konductor/workflows").join(path), contents).unwrap();
         }
         let source = workflow_adapters::FileSource::under(&top);
-        let checked = workflow_core::check_text("plan", text, &source);
+        let checked = workflow_core::check_text("plan", text, &source, None);
         assert!(checked.is_valid(), "{:?}", checked.errors());
         let prepared = workflow_core::runner::prepare(
             checked.workflow.clone().unwrap(),

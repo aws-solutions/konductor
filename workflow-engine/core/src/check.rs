@@ -22,6 +22,7 @@ use crate::model::{
     DEFAULT_MAX_ITERATIONS,
 };
 use crate::report::{quote, to_diagnostics, Problem, Seg, Span};
+use crate::resolve::{Reach, Resolution};
 use crate::rules::{
     code_points, decode_file, is_name, is_reserved_stage_name, is_semver, path_problem, NAME_RULE,
 };
@@ -76,11 +77,17 @@ impl Checked {
 }
 
 /// Checks the text of workflow `name` as a build at [`BUILD_SLICE`]. `name` is the file name without `.yml`, and must
-/// follow the name pattern. Prompt files are read through `source`.
+/// follow the name pattern. Prompt files are read through `source`, and the workflows that its `uses` stages name
+/// through `reach`. With no reach, or one whose resolver reads no files, no target is read.
 ///
 /// A build checks only the slice it is: a key beyond [`BUILD_SLICE`] is not read, so a build that took it would accept
 /// a key it ignores. How a build at another slice treats each key is [`crate::keys::status`].
-pub fn check_text(name: &str, text: &str, source: &dyn WorkflowSource) -> Checked {
+pub fn check_text(
+    name: &str,
+    text: &str,
+    source: &dyn WorkflowSource,
+    reach: Option<Reach<'_>>,
+) -> Checked {
     let build = BUILD_SLICE;
     let map = SourceMap::new(text);
     let loaded = load(text, &map);
@@ -98,6 +105,8 @@ pub fn check_text(name: &str, text: &str, source: &dyn WorkflowSource) -> Checke
         loops: Vec::new(),
         gates: BTreeMap::new(),
         uses_values: BTreeMap::new(),
+        reach: reach.filter(|reach| reach.resolver.reads_files()),
+        targets: BTreeMap::new(),
         output_paths: Vec::new(),
         prompt_bytes: BTreeMap::new(),
         prompt_reads: BTreeMap::new(),
@@ -217,6 +226,10 @@ pub(crate) struct Checker<'a> {
     pub(crate) gates: BTreeMap<usize, GateKind>,
     // The place of each `uses` value by stage index: a `uses` stage that takes the total over the limit reports there.
     pub(crate) uses_values: BTreeMap<usize, (Vec<Seg>, Span)>,
+    // How the targets of the `uses` stages are reached, when they are read at all.
+    pub(crate) reach: Option<Reach<'a>>,
+    // shortcut: what each `uses` stage reached, by stage index, which no rule reads until the target codes do.
+    pub(crate) targets: BTreeMap<usize, Resolution>,
     // The paths that the stages declare as outputs, for the paths of the gates.
     pub(crate) output_paths: Vec<crate::check_gate::OutputPath>,
     // The bytes of each prompt file as read, for the trust hash.

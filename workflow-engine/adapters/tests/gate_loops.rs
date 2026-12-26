@@ -634,7 +634,7 @@ fn the_example_file_runs_two_passes_of_write_and_approve() {
     let _serial = one_at_a_time();
     let project = TempDir::new("loops-example");
     fs::create_dir(project.path().join("src")).unwrap();
-    let checked = workflow_core::check_text("t", EXAMPLE, &NoFiles);
+    let checked = workflow_core::check_text("t", EXAMPLE, &NoFiles, None);
     assert!(checked.is_valid(), "{:?}", checked.diagnostics);
     let flow = checked.workflow.expect("a workflow");
     let mut script = Script::default();

@@ -14,7 +14,8 @@ use crate::template::Segment;
 use crate::yaml::{Entry, Map, Node};
 
 impl<'a> Checker<'a> {
-    /// Reads a stage that has `uses`. The workflow it names is not read here. `None` after a report.
+    /// Reads a stage that has `uses`. The workflow it names is resolved through the reach, when there is one, and is not
+    /// checked here. `None` after a report.
     pub(crate) fn read_uses(
         &mut self,
         entry: &Entry,
@@ -30,6 +31,10 @@ impl<'a> Checker<'a> {
             .insert(index, (uses_at.clone(), entry.value_span()));
         let uses = self.read_uses_value(entry, &uses_at);
         complete &= uses.is_some();
+        if let (Some(reach), Some(uses)) = (self.reach, &uses) {
+            let found = reach.resolver.resolve(reach.place, uses);
+            self.targets.insert(index, found);
+        }
 
         // The stage starts no session of its own, so it takes no key that only a session reads.
         for (found, entry) in entries {

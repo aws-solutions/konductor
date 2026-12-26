@@ -187,7 +187,7 @@ const CASES: &[Case] = &[
 fn argv_of(recipe: &str, check: &str) -> Vec<String> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../library/{recipe}.yml"));
     let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
-    let checked = check_text(recipe, &text, &FileSource::empty());
+    let checked = check_text(recipe, &text, &FileSource::empty(), None);
     let workflow = checked
         .workflow
         .unwrap_or_else(|| panic!("{recipe} checks clean: {:#?}", checked.diagnostics));

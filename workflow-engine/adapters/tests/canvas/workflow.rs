@@ -425,7 +425,8 @@ fn getworkflow_gives_the_same_diagnostics_as_the_checker() {
     let json = call(&f, "GET", "/api/workflow", None).json();
     assert_eq!(json.get("view"), Some(&Json::Null));
     let found = json.get("diagnostics").and_then(Json::as_array).unwrap();
-    let checked = workflow_core::check_text("hello", &broken, &FileSource::under(f.project.path()));
+    let checked =
+        workflow_core::check_text("hello", &broken, &FileSource::under(f.project.path()), None);
     assert_eq!(found.len(), checked.diagnostics.len());
     assert_eq!(found[0], checked.diagnostics[0].to_json());
 }

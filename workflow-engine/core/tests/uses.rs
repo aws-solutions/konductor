@@ -285,7 +285,7 @@ fn the_check_reads_no_file_for_a_uses_stage_and_its_trust_input_is_the_workflow_
     // file for it and the input has no frame of its own for it.
     let text = wf("uses: review-code");
     let source = Counting::default();
-    let checked = workflow_core::check_text("t", &text, &source);
+    let checked = workflow_core::check_text("t", &text, &source, None);
     assert_eq!(checked.diagnostics, vec![]);
     assert_eq!(source.0.get(), 0);
     assert_eq!(

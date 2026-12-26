@@ -63,7 +63,7 @@ use workflow_core::trust::{
     ambiguous_agents, decide, needs_trust, render_summary, trust_reasons, AmbiguousAgent,
     ConfigFile, SummaryInput, TrustInputs, UnreadableConfig, Verdict,
 };
-use workflow_core::{check_text, parse_reference, Checked, Reference, ReferenceError};
+use workflow_core::{check_text, parse_reference, Checked, Reach, Reference, ReferenceError};
 
 use crate::cli::flow_harness::{
     check_claude_acp_agents, check_claude_agents, check_kiro_agents, installed_runners,
@@ -492,7 +492,7 @@ fn find(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> Result<(String, workflow_adapters::Found, Vec<Skipped>), u8> {
-    let lookup = Lookup::new(context.project_root, context.home).with_shipped(context.library);
+    let lookup = workflow_lookup(context);
     let name = match parse_reference(name) {
         Ok(Reference::Local(name)) => name,
         Ok(Reference::Shipped(stem)) => {
@@ -561,6 +561,20 @@ fn note_built_in_errors(context: &Context, found: &Found, checked: &Checked, err
     }
 }
 
+/// The lookup of a name for `flow check` and `flow show`, which also finds the workflows that their `uses` stages name.
+fn workflow_lookup(context: &Context) -> Lookup {
+    Lookup::new(context.project_root, context.home).with_shipped(context.library)
+}
+
+/// How `flow check` and `flow show` reach the workflows that a found file uses: through `lookup`, from the place the
+/// file was found.
+fn reach_of<'a>(lookup: &'a Lookup, found: &Found) -> Reach<'a> {
+    Reach {
+        resolver: lookup,
+        place: found.scope.into(),
+    }
+}
+
 /// Runs `flow check` or `flow show`.
 fn run(
     command: Command,
@@ -573,7 +587,13 @@ fn run(
         Ok(found) => found,
         Err(code) => return code,
     };
-    let checked = check_text(&name, &found.text, &found.source);
+    let lookup = workflow_lookup(context);
+    let checked = check_text(
+        &name,
+        &found.text,
+        &found.source,
+        Some(reach_of(&lookup, &found)),
+    );
     note_built_in_errors(context, &found, &checked, err);
     let code = if checked.is_valid() {
         0
@@ -651,7 +671,7 @@ fn run_workflow(
         Ok(found) => found,
         Err(code) => return code,
     };
-    let checked = check_text(&name, &found.text, &found.source);
+    let checked = check_text(&name, &found.text, &found.source, None);
     note_built_in_errors(context, &found, &checked, err);
     // What the user types and the trust record is keyed by. It is the name of a project or user file, and
     // `library/<name>` for a shipped one, so the two never share a record.
@@ -2230,7 +2250,7 @@ fn trust_workflow(
         Ok(found) => found,
         Err(code) => return code,
     };
-    let checked = check_text(&name, &found.text, &found.source);
+    let checked = check_text(&name, &found.text, &found.source, None);
     note_built_in_errors(context, &found, &checked, err);
     // The record is keyed by `library/<name>` for a shipped workflow, so a project file of the same stem keeps its own.
     let reference = found.reference(&name);
@@ -2397,7 +2417,7 @@ mod tests {
     fn the_gate_asks_for_a_user_workflow_with_a_run_check_and_not_for_one_without() {
         let scratch = Scratch::new("assess-run-check");
         let source = workflow_adapters::FileSource::under(&scratch.0);
-        let mut checked = workflow_core::check_text("plan", VALID, &source);
+        let mut checked = workflow_core::check_text("plan", VALID, &source, None);
         let context = Context {
             cwd: &scratch.0,
             project_root: &scratch.0,
@@ -4649,7 +4669,7 @@ mod tests {
                                     Ok((_, found, _)) => found,
                                     Err(code) => panic!("{row}: {code}"),
                                 };
-                            let checked = check_text("plan", &found.text, &found.source);
+                            let checked = check_text("plan", &found.text, &found.source, None);
                             let assessment = run_assessment(&context, &checked, &found, &choice);
                             let subject = Subject {
                                 name: "plan",
@@ -4861,7 +4881,7 @@ mod tests {
                             Ok((_, found, _)) => found,
                             Err(code) => panic!("{label}: {code}"),
                         };
-                        let checked = check_text("plan", &found.text, &found.source);
+                        let checked = check_text("plan", &found.text, &found.source, None);
                         let assessment = run_assessment(&context, &checked, &found, &choice);
                         let subject = Subject {
                             name: "plan",
@@ -5187,7 +5207,7 @@ mod tests {
                             Ok((_, found, _)) => found,
                             Err(code) => panic!("{label}: {code}"),
                         };
-                        let checked = check_text("plan", &found.text, &found.source);
+                        let checked = check_text("plan", &found.text, &found.source, None);
                         let assessment = run_assessment(&context, &checked, &found, &choice);
                         let subject = Subject {
                             name: "plan",
@@ -5286,7 +5306,7 @@ mod tests {
                     Ok((_, found, _)) => found,
                     Err(code) => panic!("{label}: {code}"),
                 };
-                let checked = check_text("plan", &found.text, &found.source);
+                let checked = check_text("plan", &found.text, &found.source, None);
                 let mut verdicts = Vec::new();
                 for choice in [&cli, &acp] {
                     let assessment = run_assessment(&context, &checked, &found, choice);
@@ -5344,7 +5364,7 @@ mod tests {
             Ok((_, found, _)) => found,
             Err(code) => panic!("{code}"),
         };
-        let checked = check_text("plan", &found.text, &found.source);
+        let checked = check_text("plan", &found.text, &found.source, None);
         let assessment = run_assessment(&context, &checked, &found, &HarnessChoice::Claude);
         // The Kiro file is unreadable on its own, so the catalog names it, but the comparison with the Kiro search adds
         // nothing for it.
@@ -5970,6 +5990,7 @@ mod tests {
             "plan",
             VALID,
             &workflow_adapters::FileSource::under(&scratch.0),
+            None,
         );
         let inputs = &checked.trust_inputs;
         let installed_files = |root: &Path, home: Option<&Path>| {
@@ -6203,7 +6224,9 @@ mod tests {
     /// repository would be if the entry the scan cannot read were simply left out.
     fn hash_without_config(scratch: &Scratch) -> String {
         let source = workflow_adapters::FileSource::under(&scratch.0);
-        check_text("plan", VALID, &source).trust_inputs.hash(&[])
+        check_text("plan", VALID, &source, None)
+            .trust_inputs
+            .hash(&[])
     }
 
     /// One case the scan cannot read in full: a label, how to set it up, and the file behind it.
@@ -6606,6 +6629,7 @@ mod tests {
             "plan",
             VALID,
             &workflow_adapters::FileSource::under(&project),
+            None,
         );
         let context = Context {
             cwd: &project,
@@ -6691,6 +6715,7 @@ mod tests {
             "plan",
             VALID,
             &workflow_adapters::FileSource::under(&project),
+            None,
         );
         let context = Context {
             cwd: &project,
@@ -6742,6 +6767,7 @@ mod tests {
             "plan",
             VALID,
             &workflow_adapters::FileSource::under(&project),
+            None,
         );
         let context = Context {
             cwd: &project,
@@ -6988,6 +7014,39 @@ mod tests {
     impl Drop for ScratchTree {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// `flow check` and `flow show` take the working folder as the project root, so a file found there outside a
+    /// project reaches a workflow beside it as a project file does. Each found file reaches from its own place.
+    #[test]
+    fn the_reach_of_flow_check_starts_at_the_place_where_the_file_was_found() {
+        use workflow_core::{Place, Resolver};
+        let tree = ScratchTree::new("uses-outside");
+        let folder = tree.mkdir(".konductor/workflows");
+        fs::write(folder.join("parent.yml"), "stages: []\n").unwrap();
+        fs::write(folder.join("child.yml"), "stages: []\n").unwrap();
+        let context = Context {
+            cwd: &tree.0,
+            project_root: &tree.0,
+            home: None,
+            json: true,
+            color: ColorMode::disabled(),
+            library: Library::builtin(),
+        };
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let (_, found, _) = find(&context, "parent", &mut out, &mut err).expect("found");
+        let lookup = workflow_lookup(&context);
+        let reach = reach_of(&lookup, &found);
+        let reached = reach.resolver.resolve(reach.place, "child");
+        assert_eq!(reached.target().map(|f| f.place), Some(Place::Project));
+        for (scope, place) in [(Scope::User, Place::User), (Scope::Shipped, Place::Shipped)] {
+            let found = Found {
+                scope,
+                text: String::new(),
+                source: workflow_adapters::FileSource::empty(),
+            };
+            assert_eq!(reach_of(&lookup, &found).place, place);
         }
     }
 

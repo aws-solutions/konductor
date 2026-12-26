@@ -52,11 +52,11 @@ stages:
 ";
 
 pub fn check(text: &str) -> Checked {
-    check_text("t", text, &MemorySource::default())
+    check_text("t", text, &MemorySource::default(), None)
 }
 
 pub fn check_with(text: &str, source: &MemorySource) -> Checked {
-    check_text("t", text, source)
+    check_text("t", text, source, None)
 }
 
 pub fn codes(checked: &Checked) -> Vec<&'static str> {

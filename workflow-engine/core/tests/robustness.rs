@@ -154,7 +154,7 @@ fn random_edits_of_a_workflow_never_panic_and_always_report_real_positions() {
             // The generator state before this text, which rebuilds it: `mutate(base, &mut Rng(seed))`.
             let seed = rng.0;
             let text = mutate(base, &mut rng);
-            let checked = check_text("hello-plan", &text, &source);
+            let checked = check_text("hello-plan", &text, &source, None);
             assert_positions_are_real(&text, &checked, seed);
         }
     }
@@ -177,7 +177,7 @@ fn random_bytes_that_are_text_never_panic() {
                 }
             })
             .collect();
-        let checked = check_text("t", &text, &source);
+        let checked = check_text("t", &text, &source, None);
         assert_positions_are_real(&text, &checked, seed);
     }
 }

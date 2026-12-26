@@ -33,7 +33,12 @@ fn port_text() -> String {
 
 fn prepared(project: &Path) -> Prepared {
     let source = FileSource::under(project);
-    let checked = check_text("k-adversarial-pull-request-review", &port_text(), &source);
+    let checked = check_text(
+        "k-adversarial-pull-request-review",
+        &port_text(),
+        &source,
+        None,
+    );
     assert_eq!(checked.diagnostics, vec![], "{:#?}", checked.diagnostics);
     let workflow = checked.workflow.expect("the port checks clean");
     let params = BTreeMap::from([("diff_input".to_string(), "origin/main...HEAD".to_string())]);

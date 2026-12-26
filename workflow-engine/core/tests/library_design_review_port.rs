@@ -93,7 +93,7 @@ fn sop_text() -> String {
 }
 
 fn workflow() -> Workflow {
-    let checked = check_text(NAME, &port_text(), &MemorySource::default());
+    let checked = check_text(NAME, &port_text(), &MemorySource::default(), None);
     assert_eq!(checked.diagnostics, vec![], "{:#?}", checked.diagnostics);
     checked.workflow.expect("the port checks clean")
 }

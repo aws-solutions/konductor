@@ -608,7 +608,7 @@ fn hello_plan() -> workflow_core::runner::Prepared {
     let text = fs::read_to_string(path).expect("read hello-plan.yml");
     let project = TempDir::new("events-unused");
     let source = workflow_adapters::FileSource::under(project.path());
-    let workflow = check_text("hello-plan", &text, &source)
+    let workflow = check_text("hello-plan", &text, &source, None)
         .workflow
         .expect("valid");
     prepare(workflow, None, &BTreeMap::new()).expect("prepared")

@@ -439,7 +439,7 @@ fn named_root(
         let message = shipped_is_not_a_root(context.library, &name);
         return Err(usage_error(&message, context, out, err));
     }
-    let checked = workflow_core::check_text(&name, &found.text, &found.source);
+    let checked = workflow_core::check_text(&name, &found.text, &found.source, None);
     if !checked.is_valid() && !context.json {
         let _ = writeln!(
             err,
@@ -2248,7 +2248,7 @@ mod ask_tests {
                 text,
                 source,
             };
-            let checked = workflow_core::check_text("x", &found.text, &found.source);
+            let checked = workflow_core::check_text("x", &found.text, &found.source, None);
             assert!(checked.is_valid());
             let prepared = workflow_core::runner::prepare(
                 checked.workflow.clone().unwrap(),
@@ -2275,7 +2275,7 @@ mod ask_tests {
                 text: X.to_string(),
                 source: FileSource::under(&self.repo),
             };
-            let checked = workflow_core::check_text("x", X, &found.source);
+            let checked = workflow_core::check_text("x", X, &found.source, None);
             let context = entry.context(&self.repo);
             assess_for(&context, &entry.choice, &checked, &found)
                 .hash
@@ -2331,7 +2331,7 @@ mod ask_tests {
             text: text.to_string(),
             source: FileSource::under(&bench.repo),
         };
-        let mut checked = workflow_core::check_text(name, text, &found.source);
+        let mut checked = workflow_core::check_text(name, text, &found.source, None);
         if run_check {
             checked
                 .workflow
@@ -2385,7 +2385,7 @@ mod ask_tests {
             text: X.to_string(),
             source: FileSource::under(&bench.repo),
         };
-        let checked = workflow_core::check_text("x", X, &found.source);
+        let checked = workflow_core::check_text("x", X, &found.source, None);
         let prepared = workflow_core::runner::prepare(
             checked.workflow.clone().unwrap(),
             Some("Say hello"),
@@ -2433,7 +2433,7 @@ mod ask_tests {
                 text: X.to_string(),
                 source: FileSource::under(&bench.repo),
             };
-            let mut checked = workflow_core::check_text("x", X, &found.source);
+            let mut checked = workflow_core::check_text("x", X, &found.source, None);
             if run_check {
                 checked.workflow.as_mut().unwrap().intent.accept.push(
                     workflow_core::model::Check {
@@ -2500,7 +2500,7 @@ mod ask_tests {
             text: X.to_string(),
             source: FileSource::under(&bench.repo),
         };
-        let mut checked = workflow_core::check_text("x", X, &found.source);
+        let mut checked = workflow_core::check_text("x", X, &found.source, None);
         checked
             .workflow
             .as_mut()
@@ -2535,7 +2535,7 @@ mod ask_tests {
             text: "format: konductor/1\n".to_string(),
             source: FileSource::under(&bench.repo),
         };
-        let checked = workflow_core::check_text("x", &found.text, &found.source);
+        let checked = workflow_core::check_text("x", &found.text, &found.source, None);
         assert!(!checked.is_valid());
         assert_eq!(entry.trust_state("x", &checked, &found), none);
         // An asker that does not implement `can_ask` says false.
@@ -2565,7 +2565,7 @@ mod ask_tests {
             text: X.to_string(),
             source: FileSource::under(&bench.repo),
         };
-        let checked = workflow_core::check_text("x", X, &found.source);
+        let checked = workflow_core::check_text("x", X, &found.source, None);
         let prepared = workflow_core::runner::prepare(
             checked.workflow.clone().unwrap(),
             Some("Say hello"),

@@ -113,7 +113,10 @@ fn stems(suffix: &str, not_suffix: Option<&str>) -> std::collections::BTreeSet<S
 }
 
 fn rust_answer(name: &str, text: &str) -> Json {
-    comparable(&check_response(&check_text(name, text, &NoFiles), text))
+    comparable(&check_response(
+        &check_text(name, text, &NoFiles, None),
+        text,
+    ))
 }
 
 #[test]
