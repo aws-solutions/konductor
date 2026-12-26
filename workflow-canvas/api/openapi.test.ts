@@ -750,7 +750,7 @@ describe('workflow canvas API contract', () => {
       );
       expect(invalid).toMatch(/a stage of another kind has `with`/);
       expect(invalid).toMatch(
-        /its reference is unknown, names a later stage or names an output of this stage, reported at the reference/,
+        /or has text around a reference, reported at the value, or its reference is unknown, names a later stage or names an output of this stage, reported at the reference/,
       );
       expect(invalid).toMatch(
         /a `with` key is `goal` or names no param of the used workflow, reported at the key/,
@@ -3200,7 +3200,7 @@ describe('workflow canvas API contract', () => {
     it('says that version 1.42.0 only adds the with rows, the four USES_ codes and the uses cases of slice 7', () => {
       const description = words(spec.info.description);
       expect(description).toMatch(
-        /Version 1\.41\.1 changes descriptions only[^]*Version 1\.42\.0 only adds the key-table rows `stages\[\]\.with` and `stages\[\]\.with\.<name>` of slice 7, which a build reads only at slice 7, the diagnostic codes `USES_TARGET_MISSING`, `USES_TARGET_INVALID`, `USES_CYCLE` and `USES_TOO_DEEP`, and the cases of a `uses` stage and of `with` in the rows of `WRONG_TYPE`, `INVALID_NAME`, `INVALID_VALUE` and `LOOP_TOO_LONG`, and says that a gate counts 0 in the sum of `LOOP_TOO_LONG`, as it did since 1\.41\.0\. A client that sends no `uses` or `with` key gets the same answers\./,
+        /Version 1\.41\.1 changes descriptions only[^]*Version 1\.42\.0 only adds the key-table rows `stages\[\]\.with` and `stages\[\]\.with\.<name>` of slice 7, which a build reads only at slice 7, the diagnostic codes `USES_TARGET_MISSING`, `USES_TARGET_INVALID`, `USES_CYCLE` and `USES_TOO_DEEP`, and the cases of a `uses` stage and of `with` in the rows of `WRONG_TYPE`, `INVALID_NAME`, `INVALID_VALUE` and `LOOP_TOO_LONG`, and says that a gate counts 0 in the sum of `LOOP_TOO_LONG`, as it has since 1\.41\.0\. A client that sends no `uses` or `with` key gets the same answers\./,
       );
     });
 

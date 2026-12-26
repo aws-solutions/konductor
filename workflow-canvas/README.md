@@ -612,7 +612,7 @@ for an answer, and the stub keeps the wait of 60 minutes on its own clock. To se
 `STUB_BUILD=7` makes the stub a build at slice 7, as a binary built with the engine's `preview-slice-7` feature is: it
 takes the keys of slice 7, `uses` and `with`, and skips those of slices 3b and 6. It has no rules of its own for those
 keys: it leaves a `uses` stage out of the view and checks nothing of `uses`, or of `with` on an agent stage.
-`npm run stub` and the stub's vitest suite read it, and Playwright always starts its stub with `STUB_BUILD=7`. A stub of
+`npm run stub` and the stub's HTTP tests read it, and Playwright always starts its stub with `STUB_BUILD=7`. A stub of
 a release names those keys and does not read them. A value other than `7` stops the command with a one-line error, and
 an empty one counts as unset.
 
