@@ -730,7 +730,7 @@ before the trust question, so a taken port costs no answer.
 `flow verify`, the run's workflow), and it permits that command only. A mismatch exits 77 and prints both hashes. The refusal for a run with no terminal does not carry the hash, in text or
 under `--json`, so a script cannot feed it back to `--trust` (D68).
 `flow check` prints the trust hash of the file it checked, in a `trust_hash` field of `--json`. Its `--json` also
-carries the `used` map of [Reuse canvas](#reuse-canvas). When the repo tool
+carries the `used` map, present or left out as [Reuse canvas](#reuse-canvas) says. When the repo tool
 configuration cannot be read in full, `flow check` prints "trust hash: none" with the reason, leaves `trust_hash` out of
 its `--json` output and keeps its normal exit code, because it is not a trust command, while `flow run` and `flow trust`
 still exit 77 with `tool_config_unreadable` (D26). The scan exists for `flow run` and `flow trust`, which need a project
@@ -1363,7 +1363,7 @@ stages:
   stage: the evidence rule of [Stage result](#stage-result) holds for the declared outputs, and the `done_when` checks of
   this file run after the child run passes. `flow show` prints `uses` and `with` as written and does not expand the
   used workflow. The stage names no agent, so the ambiguity check skips it, and it adds no agent and no file of
-  its own to the trust hash, which reads the agent folders whole, whatever the stages. The trust summary lists no
+  its own to the trust hash, which covers the repo tool configuration files whole, whatever the stages. The trust summary lists no
   agent for it. The trust question names its `uses` value in place of an agent and shows no prompt.
 - **`with`.** `with` sets params of the used workflow. Its rules, in the order they are checked. An entry
   reports the first rule it fails and no other, so `with: { Bad: 5 }` is `WRONG_TYPE` only:

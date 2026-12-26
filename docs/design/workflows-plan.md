@@ -1865,7 +1865,8 @@ steps name it and do not restate it.
   | Field                                                         | Stub | Real server | In between                     |
   | ------------------------------------------------------------- | ---- | ----------- | ------------------------------ |
   | the stage kind `uses` and `with` in a view, in the contract's shape | 7g4 | 7h      | skips of 7g4 naming 7h         |
-  | the `USES_` codes in a check answer                           | 7g7  | 7h          | skips of 7g7 naming 7h         |
+  | the `USES_` codes in a workflow document                      | 7g4  | 7h          | skips of 7g4 naming 7h         |
+  | the `USES_` codes in the answer of `checkWorkflow` and `saveWorkflow` | 7g7 | 7h  | skips of 7g7 naming 7h         |
   | the `stage_fields` entry of `uses`                            | 7g4  | 7h          | `servedFields` of 7g           |
   | the `used` map                                                | 7g4  | 7h          | skips of 7g4 naming 7h         |
   | `scope` on a workflow document                                | 7g4  | 7h          | `servedFields` of 7g4          |
@@ -2573,7 +2574,7 @@ The rule-group table gives the rule group of each step, in the subsections of
   compares with the contract, and the `REASONS` list of `workflow-canvas/api/openapi.test.ts`, which pins the
   `StageReason` enum and a description of each reason.
   `workflow-canvas/stub-api/test-support/real-server-skips.ts` gains an entry for `/^a run blocked for CHILD_FAILED > /`, which stays, as the `STOPPED` entry does,
-  because a fake reply cannot end a child run on the real server, as for `STOPPED`; 7j2 covers `CHILD_FAILED` there.
+  because a fake reply cannot end a child run on the real server; 7j2 covers `CHILD_FAILED` there.
 - **Needs:** 7g2, 7c.
 - **Tests:** `npm run api:lint`, the `openapi.test.ts` cases for the version paragraph and `info.version`, the drift
   test with the
@@ -2625,7 +2626,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Tests:** the stub suite, with a case for each lift of [Run guards](#slice-7-reuse) that names 7g6, and cases
   for a child that fails (`CHILD_FAILED` and its `detail` on the `uses` stage), a `startRun` of a trusted root whose
   used workflow was edited, which answers 409 `trust_required`, a waiting child whose gate's
-  `wait_ends_at` is on the `uses` stage, for a resume of a halted parent that starts a child run from its first stage, a run that starts a child run, a repeat that starts another child run, a
+  `wait_ends_at` is on the `uses` stage, a resume of a halted parent that starts a child run from its first stage, a run that starts a child run, a repeat that starts another child run, a
   waiting child answered by its id, typed input sent to a running child stage by its id, a stop by a child run's id and by a passed child's id (409 `not_running`), the 409 `gate_unverified` and `answer_open` false for a
   waiting `uses` stage, and the `child_run` reason of `cannot_resume` for a running child run's id, ahead of
   `not_halted`. The cases for the real server are skipped against it, each skip naming 7h3 for the start, resume,
