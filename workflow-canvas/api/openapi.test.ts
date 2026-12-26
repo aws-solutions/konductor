@@ -3116,10 +3116,7 @@ describe('workflow canvas API contract', () => {
     it('says that version 1.42.0 only adds the with rows of slice 7', () => {
       const description = words(spec.info.description);
       expect(description).toMatch(
-        /Version 1\.42\.0 only adds the key-table rows `stages\[\]\.with` and `stages\[\]\.with\.<name>` of slice 7, which a build reads only at slice 7/,
-      );
-      expect(description.indexOf('Version 1.42.0')).toBeGreaterThan(
-        description.indexOf('Version 1.41.1'),
+        /Version 1\.41\.1 changes descriptions only[^]*Version 1\.42\.0 only adds the key-table rows `stages\[\]\.with` and `stages\[\]\.with\.<name>` of slice 7, which a build reads only at slice 7/,
       );
     });
 

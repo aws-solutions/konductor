@@ -84,11 +84,11 @@ fn with_beside_uses_and_another_kind_key_is_only_stage_kind_ambiguous() {
 }
 
 #[test]
-fn a_with_value_refuses_a_tab_and_the_joiners_that_typed_text_takes() {
+fn cc_or_cf_refuses_a_tab_and_the_joiners_that_typed_text_takes() {
     use workflow_core::rules::is_cc_or_cf;
-    for c in ['\t', '\n', '\u{200b}', '\u{200c}', '\u{200d}'] {
-        assert!(is_cc_or_cf(c), "{c:?}");
-    }
+    assert!(['\t', '\n', '\u{200b}', '\u{200c}', '\u{200d}']
+        .into_iter()
+        .all(is_cc_or_cf));
     assert!(!is_cc_or_cf('a'));
 }
 

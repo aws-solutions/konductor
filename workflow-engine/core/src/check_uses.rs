@@ -187,12 +187,8 @@ impl<'a> Checker<'a> {
     pub(crate) fn refuse_with(&mut self, entry: &Entry, at: &[Seg], kind: &str) {
         let message =
             format!("`with` cannot be used in {kind} stage: it sets the params of a `uses` stage.");
-        self.report(
-            Code::InvalidValue,
-            &child(at, "with"),
-            entry.value_span(),
-            message,
-        );
+        let at = child(at, "with");
+        self.report(Code::InvalidValue, &at, entry.value_span(), message);
     }
 
     /// The `uses` value: a workflow name, or `library/` and a workflow name, as written.

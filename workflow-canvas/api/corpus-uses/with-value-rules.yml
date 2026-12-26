@@ -12,4 +12,4 @@ stages:
     with: { target: "a\nb" }
   - name: hidden
     uses: review-code
-    with: { target: "a\u200bb" }
+    with: { target: "a\u200db" }
