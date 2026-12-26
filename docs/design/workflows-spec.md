@@ -1609,7 +1609,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   the `cannot_resume` reason, `no_output` and the run and action passages). It also takes two patch versions, one for the
   examples with a `uses` stage and one for the release that reads the keys. It carries:
   - in the first version, the `with` key rows, the four diagnostic codes, the `LOOP_TOO_LONG` row of the diagnostics table (the used workflow's worst case in the sum,
-    the position at the `uses` value) and the `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses` and
+    the position at the `uses` value, and the 0 of a gate) and the `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses` and
     `with` cases;
   - in the second version, the properties `Stage.uses` and `Stage.with` (a map of param name to one-line string of at
     most 4096 characters), the stage kind `uses` in `StageKind`, a `kind: uses` branch of `Stage` that requires `uses`
