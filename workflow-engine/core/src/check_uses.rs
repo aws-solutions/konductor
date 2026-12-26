@@ -213,13 +213,12 @@ impl<'a> Checker<'a> {
         uses_at: &[Seg],
         entry: &Entry,
     ) -> bool {
-        // A file whose own params have an error has no params to pass, and that error is the one to report.
-        let Some(own) = &self.file_params else {
-            return true;
-        };
-        let passes = |name: &str| {
-            own.get(name)
-                .is_some_and(|own| own.required == Some(true) || own.default.is_some())
+        // A param of this file whose entry has an error counts as a source, so that error is the one reported.
+        let passes = |name: &str| match &self.file_params {
+            Some(own) => own
+                .get(name)
+                .is_some_and(|own| own.required == Some(true) || own.default.is_some()),
+            None => self.declared_params.contains(name),
         };
         let unmet: Vec<String> = params
             .iter()
