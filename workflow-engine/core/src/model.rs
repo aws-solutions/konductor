@@ -125,7 +125,7 @@ pub struct Stage {
 /// value renders as a prompt does, from the parent's params and the declared paths of the earlier stages' outputs, and
 /// wins. Each other param of the child that the parent also has takes the parent's value, given or by its default. A
 /// param with neither is left out, so the child's own default applies. `parent` holds the parent's params that have a
-/// value, the goal included.
+/// value, the goal included, with each default already applied, as [`crate::runner::Prepared::params`] holds them.
 pub fn child_params(
     stage: &Stage,
     child: &Workflow,

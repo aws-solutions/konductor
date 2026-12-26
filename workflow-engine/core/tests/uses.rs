@@ -546,6 +546,26 @@ fn a_same_name_parent_param_with_no_with_entry_passes_its_value() {
 }
 
 #[test]
+fn a_parent_param_left_to_its_default_passes_that_default() {
+    let parent =
+        wf("uses: child").replace("stages:\n", "params:\n  p: { default: lib/ }\nstages:\n");
+    let parent = check(&parent).workflow.expect("the parent checks clean");
+    let child = check(CHILD_WITH_P)
+        .workflow
+        .expect("the child checks clean");
+    let stage = parent.stages[1].clone();
+    let prepared = workflow_core::runner::prepare(parent, Some("Ship it."), &Default::default())
+        .expect("the parent run prepares");
+    let params =
+        workflow_core::model::child_params(&stage, &child, &prepared.params, &Default::default());
+    assert_eq!(
+        params.get("p").map(String::as_str),
+        Some("lib/"),
+        "{params:?}"
+    );
+}
+
+#[test]
 fn an_unset_optional_parent_param_leaves_the_child_default_in_force() {
     let parent = wf("uses: child").replace(
         "stages:\n",
