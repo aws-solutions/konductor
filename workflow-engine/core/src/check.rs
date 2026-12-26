@@ -18,7 +18,7 @@ use crate::limits::{
     MIN_ITERATIONS, MIN_STAGES,
 };
 use crate::model::{
-    Check, CheckKind, GateKind, Intent, LoopRule, OnExhausted, Stage, Workflow,
+    Check, CheckKind, GateKind, Intent, LoopRule, OnExhausted, Param, Stage, Workflow,
     DEFAULT_MAX_ITERATIONS,
 };
 use crate::report::{quote, to_diagnostics, Problem, Seg, Span};
@@ -135,6 +135,7 @@ fn check_with(
         uses_values: BTreeMap::new(),
         reach,
         used,
+        file_params: None,
         output_paths: Vec::new(),
         prompt_bytes: BTreeMap::new(),
         prompt_reads: BTreeMap::new(),
@@ -258,6 +259,8 @@ pub(crate) struct Checker<'a> {
     pub(crate) reach: Option<Reach<'a>>,
     // The workflows that the check reaches, shared with the checks of the used workflows under it.
     pub(crate) used: Shared,
+    // The params this file declares, which pass their values to a used workflow's params of the same name.
+    pub(crate) file_params: Option<BTreeMap<String, Param>>,
     // The paths that the stages declare as outputs, for the paths of the gates.
     pub(crate) output_paths: Vec<crate::check_gate::OutputPath>,
     // The bytes of each prompt file as read, for the trust hash.
@@ -426,6 +429,7 @@ impl<'a> Checker<'a> {
         let version = self.read_version(top.get("version").copied(), root);
         let intent = self.read_intent(top.get("intent").copied(), root);
         let params = self.read_all_params(top.get("params").copied());
+        self.file_params = params.clone();
         let stages = self.read_stages(top.get("stages").copied(), root);
         if !self.problems.is_empty() {
             return None;

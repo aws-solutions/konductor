@@ -1,0 +1,11 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A used workflow.
+params:
+  p: { required: true, default: x }
+  q: { required: true }
+  r: { required: true }
+stages:
+  - name: work
+    agent: k-developer

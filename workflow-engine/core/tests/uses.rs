@@ -511,3 +511,140 @@ fn a_uses_value_beside_another_kind_key_is_no_step_of_the_walk() {
     );
     assert!(d.message.contains("STAGE_KIND_AMBIGUOUS"), "{}", d.message);
 }
+
+/// The params of the child run of the stage `check` of `parent_text`, which uses `child_text`, for a parent run with
+/// `given`.
+fn child_params_of(
+    parent_text: &str,
+    child_text: &str,
+    given: &[(&str, &str)],
+) -> std::collections::BTreeMap<String, String> {
+    let parent = check(parent_text)
+        .workflow
+        .expect("the parent checks clean");
+    let child = check(child_text).workflow.expect("the child checks clean");
+    let given = given
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+    workflow_core::model::child_params(&parent.stages[1], &child, &given, &Default::default())
+}
+
+const CHILD_WITH_P: &str = "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Take p.\nparams:\n  p: { default: src/ }\nstages:\n  - name: work\n    agent: k-developer\n";
+
+#[test]
+fn a_same_name_parent_param_with_no_with_entry_passes_its_value() {
+    let parent = wf("uses: child").replace("stages:\n", "params:\n  p: {}\nstages:\n");
+    let params = child_params_of(
+        &parent,
+        CHILD_WITH_P,
+        &[("goal", "Ship it."), ("p", "given/")],
+    );
+    let expected =
+        [("goal", "Ship it."), ("p", "given/")].map(|(k, v)| (k.to_string(), v.to_string()));
+    assert_eq!(params, expected.into_iter().collect());
+}
+
+#[test]
+fn a_parent_param_left_to_its_default_passes_that_default() {
+    let parent =
+        wf("uses: child").replace("stages:\n", "params:\n  p: { default: lib/ }\nstages:\n");
+    let parent = check(&parent).workflow.expect("the parent checks clean");
+    let child = check(CHILD_WITH_P)
+        .workflow
+        .expect("the child checks clean");
+    let stage = parent.stages[1].clone();
+    let prepared = workflow_core::runner::prepare(parent, Some("Ship it."), &Default::default())
+        .expect("the parent run prepares");
+    let params =
+        workflow_core::model::child_params(&stage, &child, &prepared.params, &Default::default());
+    assert_eq!(
+        params.get("p").map(String::as_str),
+        Some("lib/"),
+        "{params:?}"
+    );
+}
+
+#[test]
+fn an_unset_optional_parent_param_leaves_the_child_default_in_force() {
+    let parent = wf("uses: child").replace(
+        "stages:\n",
+        "params:\n  p: { description: Optional. }\nstages:\n",
+    );
+    let params = child_params_of(&parent, CHILD_WITH_P, &[("goal", "Ship it.")]);
+    assert_eq!(params.get("p"), None, "{params:?}");
+}
+
+#[test]
+fn a_with_entry_wins_renders_as_a_prompt_does_and_an_undeclared_parent_param_is_not_passed() {
+    let parent = wf("uses: child\nwith: { p: '{run.q}', r: '{write.code}' }")
+        .replace(
+            "    agent: k-developer\n",
+            "    agent: k-developer\n    outputs: { code: src/feature.py }\n",
+        )
+        .replace("stages:\n", "params:\n  p: {}\n  q: {}\n  s: {}\nstages:\n");
+    let child = CHILD_WITH_P.replace("p: { default: src/ }", "p: {}\n  r: {}");
+    let parent = check(&parent).workflow.expect("the parent checks clean");
+    let child = check(&child).workflow.expect("the child checks clean");
+    // `p` is given by the parent and `q` is not: `{run.q}` renders as the empty string, which `with` gives `p`. `s`
+    // is given but the child does not declare it, so it is not passed.
+    let given = [("goal", "Ship it."), ("p", "lib/"), ("s", "v")]
+        .map(|(k, v)| (k.to_string(), v.to_string()));
+    let outputs = [(
+        ("write".to_string(), "code".to_string()),
+        "src/feature.py".to_string(),
+    )];
+    let params = workflow_core::model::child_params(
+        &parent.stages[1],
+        &child,
+        &given.into_iter().collect(),
+        &outputs.into_iter().collect(),
+    );
+    let expected = [("goal", "Ship it."), ("p", ""), ("r", "src/feature.py")]
+        .map(|(k, v)| (k.to_string(), v.to_string()));
+    assert_eq!(params, expected.into_iter().collect());
+}
+
+#[test]
+fn a_required_child_param_with_no_source_is_named_in_the_message() {
+    let mut workflows = Workflows::default();
+    let child = CHILD_WITH_P.replace("p: { default: src/ }", "target: { required: true }");
+    workflows.texts.insert("child".into(), child);
+    let checked = reached(&wf("uses: child"), &workflows);
+    let d = only(&checked);
+    assert_eq!(
+        (d.code.as_str(), d.path.as_str()),
+        ("INVALID_VALUE", "stages.check.uses")
+    );
+    assert!(d.message.contains("`target`"), "{}", d.message);
+}
+
+#[test]
+fn in_a_file_whose_params_have_an_error_a_declared_param_counts_as_a_source_and_an_undeclared_one_does_not(
+) {
+    let mut workflows = Workflows::default();
+    let requires = |name: &str| {
+        CHILD_WITH_P.replace(
+            "p: { default: src/ }",
+            &format!("{name}: {{ required: true }}"),
+        )
+    };
+    workflows.texts.insert("child".into(), requires("p"));
+    workflows.texts.insert("other".into(), requires("q"));
+    let params = "params:\n  p: { required: 5 }\nstages:\n";
+    let text = format!("{}  - name: again\n    uses: other\n", wf("uses: child"))
+        .replace("stages:\n", params);
+    let checked = reached(&text, &workflows);
+    let found: Vec<(&str, &str)> = checked
+        .diagnostics
+        .iter()
+        .map(|d| (d.code.as_str(), d.path.as_str()))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("WRONG_TYPE", "params.p.required"),
+            ("INVALID_VALUE", "stages.again.uses")
+        ]
+    );
+}

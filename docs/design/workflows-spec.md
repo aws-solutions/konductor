@@ -1393,6 +1393,8 @@ stages:
 
   A param of the used workflow that is `required`, has no default, has no `with` entry and has no same-name
   parent param that is `required` or has a default is `INVALID_VALUE` at the `uses` value, and the message names it.
+  In a file whose `params` have an error, a same-name param that the file declares counts as such a param, so that
+  error is the one reported.
 - **Where a name resolves.** A bare name resolves as in [Where workflows live](#where-workflows-live), from the place of
   the file that holds the stage and then farther from the project. A project file reaches project, user and shipped
   workflows. A user file reaches user and shipped workflows. A file that `flow check` or `flow show` finds from the working folder
