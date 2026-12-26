@@ -37,6 +37,7 @@ fn stage(name: &str, agent: &str, prompt: Option<&str>) -> Stage {
         typed_input: false,
         on_fail: None,
         gate: None,
+        uses: None,
     }
 }
 

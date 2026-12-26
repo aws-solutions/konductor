@@ -1,0 +1,11 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A reuse case.
+stages:
+  - name: one
+    uses: a/b
+  - name: two
+    uses: Library/x
+  - name: three
+    uses: review-code.yml

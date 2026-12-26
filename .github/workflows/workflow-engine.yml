@@ -58,8 +58,14 @@ jobs:
       - name: Lint
         run: cargo clippy --all-targets --locked -- -D warnings
 
+      - name: Lint with the reuse keys
+        run: cargo clippy --all-targets --locked --all-features -- -D warnings
+
       - name: Test
         run: cargo test --locked
+
+      - name: Test with the reuse keys
+        run: cargo test --locked --all-features
 
   minimum-rust-version:
     name: Test (Rust 1.89)
@@ -103,10 +109,21 @@ jobs:
       - name: Lint
         run: make lint
 
+      - name: Lint with the reuse keys
+        # The code that `make lint` lints, and `tests/flow_e2e.rs`, the one test file the feature gates.
+        working-directory: cli/konductor-rs
+        run: cargo clippy --locked --features preview-slice-7 --bins --test flow_e2e -- -D warnings
+
       - name: Test
         # Skips the same intermittent test as validate-pr.yml, for the same reason: it
         # fails now and then on a 4-vCPU runner. Drop the --skip once it is fixed.
         working-directory: cli/konductor-rs
         run: >-
           cargo test -- --exact
+          --skip cli::update::tests::update_finalize_index_reflects_a_concurrently_installed_other_strategy
+
+      - name: Test with the reuse keys
+        working-directory: cli/konductor-rs
+        run: >-
+          cargo test --features preview-slice-7 -- --exact
           --skip cli::update::tests::update_finalize_index_reflects_a_concurrently_installed_other_strategy

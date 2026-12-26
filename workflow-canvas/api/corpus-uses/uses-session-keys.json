@@ -1,0 +1,44 @@
+{
+  "diagnostics": [
+    {
+      "code": "INVALID_VALUE",
+      "column": 13,
+      "end_column": 23,
+      "end_line": 8,
+      "file": "uses-session-keys.yml",
+      "line": 8,
+      "path": "stages.check.prompt",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 18,
+      "end_column": 35,
+      "end_line": 9,
+      "file": "uses-session-keys.yml",
+      "line": 9,
+      "path": "stages.check.prompt_file",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 18,
+      "end_column": 22,
+      "end_line": 10,
+      "file": "uses-session-keys.yml",
+      "line": 10,
+      "path": "stages.check.typed_input",
+      "severity": "error"
+    }
+  ],
+  "errors": 3,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

@@ -1,0 +1,13 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A reuse case.
+  accept:
+    - id: reviewed
+      run: [test, -f, REVIEW.md]
+stages:
+  - name: check
+    uses: review-code
+    outcome: The review is written.
+    outputs: { review: REVIEW.md }
+    done_when: [reviewed]

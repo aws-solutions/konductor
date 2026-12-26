@@ -203,6 +203,7 @@ fn stage(name: &str, done_when: &[&str]) -> Stage {
         typed_input: false,
         on_fail: None,
         gate: None,
+        uses: None,
     }
 }
 

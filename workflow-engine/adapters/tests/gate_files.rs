@@ -56,6 +56,7 @@ fn gate(name: &str, kind: GateKind, outputs: &[(&str, &str)]) -> Stage {
             kind,
             instruction: "Tell me.".to_string(),
         }),
+        uses: None,
     }
 }
 
@@ -64,6 +65,7 @@ fn agent(name: &str) -> Stage {
         agent: "k-developer".to_string(),
         prompt: Some(format!("Do {name}.")),
         gate: None,
+        uses: None,
         ..gate(name, GateKind::Review, &[])
     }
 }
