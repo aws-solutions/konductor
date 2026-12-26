@@ -1859,11 +1859,12 @@ steps name it and do not restate it.
   server under test serves it (the stub from 7g4, the real server from 7h), through `servedFields`, which 7g4 widens
   to `scope`. A route that no step refuses
   answers without the field until its in-full step. Each field that the stub serves before the real server, and how
-  the shared tests meet it in between:
+  the shared tests meet it in between (the view of a `uses` stage is a preview-only shape outside the contract on the
+  real server from 7a and in the stub from 7b2, which no shared test reads before 7g4):
 
   | Field                                                         | Stub | Real server | In between                     |
   | ------------------------------------------------------------- | ---- | ----------- | ------------------------------ |
-  | the stage kind `uses` and `with` in a view                    | 7g4  | 7h          | skips of 7g4 naming 7h         |
+  | the stage kind `uses` and `with` in a view, in the contract's shape | 7g4 | 7h      | skips of 7g4 naming 7h         |
   | the `USES_` codes in a check answer                           | 7g7  | 7h          | skips of 7g7 naming 7h         |
   | the `stage_fields` entry of `uses`                            | 7g4  | 7h          | `servedFields` of 7g           |
   | the `used` map                                                | 7g4  | 7h          | skips of 7g4 naming 7h         |
