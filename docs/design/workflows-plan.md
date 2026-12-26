@@ -2502,7 +2502,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 ### 7f: Resume and verify
 
 - **Adds:** the callers of 7f in [Resolver callers](#slice-7-reuse), the resume rule (a `uses` stage before the start is kept with its `child_run`, and one from the start on
-  starts a child run from its first stage, reading the used workflows again), the engine refusal that a child run is not resumed, and the verify rule.
+  starts a child run from its first stage), the engine refusal that a child run is not resumed, and the verify rule.
 - **Needs:** 7e8, 7d2.
 - **Tests:** a resume that keeps a `uses` stage and one that runs it again, with the old child run untouched; a resume
   of a child run's id refused with the reason `child_run`; `flow verify` of the parent runs its own checks only, and
@@ -2651,11 +2651,13 @@ The rule-group table gives the rule group of each step, in the subsections of
 - **Adds:** the `used` map in `workflow-engine/core/src/view.rs`, one entry for each `uses` stage, built from the
   reach of 7a8, in the check answer of the core, and with it in
   `flow check --json`, the stub's check answer in `workflow-canvas/stub-api/core/workflow-api.ts` (which serves there the map that 7g4
-  builds for the workflow routes, and adds no stub rule), with the lifts of [Run guards](#slice-7-reuse) that name 7g7, and the `.json` files of the folder cases of `corpus-uses`, which both
+  builds for the workflow routes, and adds no stub rule), with the lifts of [Run guards](#slice-7-reuse) that name 7g7 and their route cases in
+  `workflow-canvas/stub-api/http/validate.test.ts` and `workflow-canvas/stub-api/http/workflow.test.ts`, and the `.json` files of the folder cases of `corpus-uses`, which both
   loaders compare, so both corpus readers compare `used`, the stub's in `workflow-canvas/stub-api/core/corpus.test.ts`. 7g7 adds about 15 lines of
   `used` map to each folder case of Corpus cases. Its real-server skips are entries of `workflow-canvas/stub-api/test-support/real-server-skips.ts`.
 - **Needs:** 7a8, 7g4.
-- **Tests:** the lifts of [Run guards](#slice-7-reuse) that name 7g7, on the stub, with each place rule of
+- **Tests:** the test files that Adds names (`corpus.test.ts`, `real-server-skips.ts`, `validate.test.ts` and `workflow.test.ts`); the lifts of
+  [Run guards](#slice-7-reuse) that name 7g7, on the stub, with each place rule of
   `checkWorkflow` through the route; and unit, on the core:
   - the cases of the [`used` map](workflows-spec.md#reuse-canvas): each field for a used workflow with a gate at
     depth 3; `params` in the order of the used workflow's file, with two params declared out of name order; a file
@@ -2669,7 +2671,8 @@ The rule-group table gives the rule group of each step, in the subsections of
 
 ### 7h: The real server's workflow routes
 
-- **Adds:** the callers of 7h in [Resolver callers](#slice-7-reuse), `scope` on a workflow document, the lifts of [Run guards](#slice-7-reuse) that name
+- **Adds:** the callers of 7h in [Resolver callers](#slice-7-reuse), `named_root` in
+  `cli/konductor-rs/src/cli/flow/view.rs` among them, `scope` on a workflow document, the lifts of [Run guards](#slice-7-reuse) that name
   7h, the `used` view that 7g7
   builds, the `trusted` flag of `getWorkflow` reading the reach that 7d hashes, the `uses` entry of `stage_fields` served from `workflow-engine/core/src/view.rs` at build 7, with
   `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs` keeping the `uses` kind of the contract
@@ -2710,6 +2713,7 @@ The rule-group table gives the rule group of each step, in the subsections of
 ### 7h3: The real server starts and resumes reuse runs
 
 - **Adds:** the callers of 7h3 in [Resolver callers](#slice-7-reuse), so the check of `startRun` and `resumeRun` and their trust state read the reach,
+  and `resume_run` reads and checks the used workflows again,
   the lifts of [Run guards](#slice-7-reuse) that name 7h3, and the 409 `cannot_resume` reason
   `child_run`. It removes the entries of `workflow-canvas/stub-api/test-support/real-server-skips.ts` that its Tests lift.
 - **Needs:** 7h2, 7g6.
