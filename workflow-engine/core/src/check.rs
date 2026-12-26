@@ -1027,8 +1027,8 @@ impl<'a> Checker<'a> {
                 self.report(Code::LoopOverlap, &body.at, body.span, message);
                 continue;
             }
-            // A repeat would ask the same questions again, so a body holds reviews and agent stages only, and no `uses`
-            // stage whose used workflow reaches a `human_input` stage.
+            // A repeat would ask the same questions again, so a body holds no `human_input` stage and no `uses` stage
+            // whose used workflow reaches one.
             if let Some(input) = (body.entry..=body.tail).find(|i| {
                 self.gates.get(i) == Some(&GateKind::Input) || self.uses_input.contains(i)
             }) {
