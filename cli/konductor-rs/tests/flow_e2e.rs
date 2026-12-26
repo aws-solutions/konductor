@@ -546,6 +546,22 @@ fn a_chain_of_five_workflows_is_too_deep_at_the_first() {
 
 #[cfg(feature = "preview-slice-7")]
 #[test]
+fn a_with_key_that_the_used_workflow_does_not_declare_is_invalid_at_the_key() {
+    let project = Project::new("uses-with-key");
+    project.write("review-code.yml", REUSE_FIXTURE[1].1);
+    let text = uses_file("review-code") + "    with: { target: a.py, depth: deep }\n";
+    project.write("check.yml", &text);
+    let answer = check_codes(&project, "check");
+    assert_eq!(answer.0, 65, "{answer:?}");
+    assert_eq!(answer.1.len(), 1, "{answer:?}");
+    assert_eq!(
+        answer.1[0][..2],
+        ["INVALID_VALUE", "stages.check.with.depth"]
+    );
+}
+
+#[cfg(feature = "preview-slice-7")]
+#[test]
 fn a_file_that_uses_itself_is_a_cycle() {
     let project = Project::new("uses-self");
     project.write("check.yml", &uses_file("check"));

@@ -121,6 +121,32 @@ pub struct Stage {
     pub with: Vec<(String, String)>,
 }
 
+/// The params of the child run of a `uses` stage (spec: "The child's params"). The goal is the parent's. Each `with`
+/// value renders as a prompt does, from the parent's params and the declared paths of the earlier stages' outputs, and
+/// wins. Each other param of the child that the parent also has takes the parent's value, given or by its default. A
+/// param with neither is left out, so the child's own default applies. `parent` holds the parent's params that have a
+/// value, the goal included.
+pub fn child_params(
+    stage: &Stage,
+    child: &Workflow,
+    parent: &BTreeMap<String, String>,
+    outputs: &BTreeMap<(String, String), String>,
+) -> BTreeMap<String, String> {
+    let values = crate::template::Values {
+        params: parent,
+        outputs,
+    };
+    let mut params: BTreeMap<String, String> = child
+        .params
+        .keys()
+        .filter_map(|name| Some((name.clone(), parent.get(name)?.clone())))
+        .collect();
+    for (name, value) in &stage.with {
+        params.insert(name.clone(), crate::template::parse(value).render(&values));
+    }
+    params
+}
+
 /// The `with` values of a stage as a mapping of param name to value, as written and in the order of the file.
 pub fn with_json(with: &[(String, String)]) -> Json {
     let mut object = Json::ordered();

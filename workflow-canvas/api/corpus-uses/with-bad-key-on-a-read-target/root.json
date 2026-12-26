@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "INVALID_NAME",
+      "column": 13,
+      "end_column": 19,
+      "end_line": 8,
+      "file": "root.yml",
+      "line": 8,
+      "path": "stages.check.with.Target",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

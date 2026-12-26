@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The checks of a `uses` stage: a stage that runs another workflow (spec: "Reuse keys").
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::check::{child, Checker};
 use crate::check_data::{template_of, Pending, Place, StageInfo};
 use crate::diagnostic::Code;
 use crate::limits::MAX_WITH_CHARS;
-use crate::model::Stage;
+use crate::model::{Param, Stage};
 use crate::report::{quote, Seg};
 use crate::rules::{code_points, is_cc_or_cf, is_name, is_param_name, NAME_RULE, PARAM_NAME};
 use crate::template::Segment;
@@ -31,9 +31,12 @@ impl<'a> Checker<'a> {
             .insert(index, (uses_at.clone(), entry.value_span()));
         let uses = self.read_uses_value(entry, &uses_at);
         complete &= uses.is_some();
+        // The params of a target that checks clean. Beside a `USES_` code, or a target that is not read, none.
+        let mut params = None;
         if let (Some(reach), Some(uses)) = (self.reach, &uses) {
-            if let Some((code, message)) = crate::used::target_problem(&self.used, reach, uses) {
-                self.report(code, &uses_at, entry.value_span(), message);
+            match crate::used::target(&self.used, reach, uses) {
+                Ok(found) => params = Some(found),
+                Err((code, message)) => self.report(code, &uses_at, entry.value_span(), message),
             }
         }
 
@@ -77,10 +80,18 @@ impl<'a> Checker<'a> {
             .map(|entry| self.read_done_when(entry, at));
         complete &= !matches!(done_when, Some(None));
         let mut with_values = Vec::new();
-        let with = entries
-            .get("with")
-            .map(|entry| self.read_with(entry, &child(at, "with"), &mut with_values));
+        let with = entries.get("with").map(|entry| {
+            self.read_with(entry, &child(at, "with"), &mut with_values, params.as_ref())
+        });
         complete &= !matches!(with, Some(None));
+        if let (Some(params), Some(uses)) = (&params, &uses) {
+            let given = entries
+                .get("with")
+                .map(|entry| Self::with_keys(entry))
+                .unwrap_or_default();
+            complete &=
+                self.every_required_param_has_a_source(params, &given, uses, &uses_at, entry);
+        }
         let on_fail = self.read_loop(entries, map, at, index, false);
         complete &= !matches!(on_fail, Some(None));
         self.note_outputs(entries.get("outputs").copied(), at, index, false);
@@ -114,13 +125,15 @@ impl<'a> Checker<'a> {
         })
     }
 
-    /// Reads `with` in file order. An entry reports the first rule it fails: shape, key pattern, value. A value with a
-    /// reference adds its template to `pending`. The params that the used workflow declares are not checked here.
+    /// Reads `with` in file order. An entry reports the first rule it fails: shape, key pattern, a param that `params`
+    /// declares and that is not `goal`, then value. A value with a reference adds its template to `pending`. With no
+    /// `params`, as beside a `USES_` code, the declared params are not checked.
     fn read_with(
         &mut self,
         entry: &Entry,
         at: &[Seg],
         pending: &mut Vec<Pending>,
+        params: Option<&BTreeMap<String, Param>>,
     ) -> Option<Vec<(String, String)>> {
         let Node::Map(map) = &entry.value else {
             let message = "`with` must be a mapping of param names to strings.";
@@ -147,6 +160,17 @@ impl<'a> Checker<'a> {
                 complete = false;
                 continue;
             }
+            // The child's goal is always this run's goal.
+            if params.is_some_and(|params| key == "goal" || !params.contains_key(key)) {
+                let message = format!(
+                    "{} is not a param that the used workflow declares, so `with` cannot set it. The goal of a \
+                     child is always the goal of its parent.",
+                    quote(key)
+                );
+                self.report(Code::InvalidValue, &key_at, found.key.span, message);
+                complete = false;
+                continue;
+            }
             match Self::with_value_problem(text) {
                 Some(message) => {
                     self.report(Code::InvalidValue, &key_at, found.value_span(), message);
@@ -165,6 +189,49 @@ impl<'a> Checker<'a> {
             }
         }
         complete.then_some(values)
+    }
+
+    /// The keys of `with`, whatever their values.
+    fn with_keys(entry: &Entry) -> BTreeSet<String> {
+        match &entry.value {
+            Node::Map(map) => map.entries.iter().map(|e| e.key.text.clone()).collect(),
+            _ => BTreeSet::new(),
+        }
+    }
+
+    /// Whether each param that the used workflow requires, with no default, gets a value: from a `with` entry, or from
+    /// a same-name param of this file that is required or has a default. Each one that does not is `INVALID_VALUE` at
+    /// the `uses` value (spec: "The child's params").
+    fn every_required_param_has_a_source(
+        &mut self,
+        params: &BTreeMap<String, Param>,
+        given: &BTreeSet<String>,
+        uses: &str,
+        uses_at: &[Seg],
+        entry: &Entry,
+    ) -> bool {
+        let passes = |name: &str| {
+            self.file_params
+                .get(name)
+                .is_some_and(|own| own.required == Some(true) || own.default.is_some())
+        };
+        let unmet: Vec<String> = params
+            .iter()
+            .filter(|(name, param)| {
+                *name != "goal" && param.required == Some(true) && param.default.is_none()
+            })
+            .filter(|(name, _)| !given.contains(*name) && !passes(name))
+            .map(|(name, _)| name.clone())
+            .collect();
+        for name in &unmet {
+            let message = format!(
+                "The used workflow `{uses}` requires the param {}, and this stage gives it no value: set it in `with`, \
+                 or declare it in this file as required or with a default.",
+                quote(name)
+            );
+            self.report(Code::InvalidValue, uses_at, entry.value_span(), message);
+        }
+        unmet.is_empty()
     }
 
     /// What is wrong with a `with` value as a whole: a character of Cc or Cf, more than the limit, or text around a

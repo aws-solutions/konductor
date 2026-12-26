@@ -1,0 +1,57 @@
+{
+  "diagnostics": [],
+  "errors": 0,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 3
+    },
+    "valid": true
+  },
+  "view": {
+    "format": "konductor/1",
+    "intent": {
+      "outcome": "A reuse case."
+    },
+    "name": "root",
+    "params": {
+      "q": {
+        "required": true
+      },
+      "r": {
+        "default": "x"
+      }
+    },
+    "stages": [
+      {
+        "kind": "uses",
+        "name": "own-default",
+        "range": {
+          "end_line": 10,
+          "line": 9
+        },
+        "uses": "a"
+      },
+      {
+        "kind": "uses",
+        "name": "from-required",
+        "range": {
+          "end_line": 12,
+          "line": 11
+        },
+        "uses": "b"
+      },
+      {
+        "kind": "uses",
+        "name": "from-default",
+        "range": {
+          "end_line": 14,
+          "line": 13
+        },
+        "uses": "c"
+      }
+    ],
+    "version": "0.1.0"
+  },
+  "warnings": 0
+}

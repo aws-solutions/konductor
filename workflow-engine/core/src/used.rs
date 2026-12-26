@@ -9,6 +9,7 @@ use std::rc::Rc;
 
 use crate::check::check_reached;
 use crate::diagnostic::Code;
+use crate::model::Param;
 use crate::resolve::{Place, Reach, Resolver};
 use crate::rules::{decode_file, is_name};
 use crate::source::WorkflowSource;
@@ -34,29 +35,32 @@ pub(crate) struct Used {
     errors: BTreeMap<Workflow, Option<(Code, usize)>>,
     /// The most levels below each workflow that reaches no cycle.
     depths: BTreeMap<Workflow, usize>,
+    /// The params of each workflow that checks clean.
+    params: BTreeMap<Workflow, BTreeMap<String, Param>>,
 }
 
 pub(crate) type Shared = Rc<RefCell<Used>>;
 
-/// The target code of a `uses` value from a file at `reach.place`, and its message, in the order of the spec's One
-/// `USES_` code bullet: `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else `USES_TARGET_INVALID`.
-pub(crate) fn target_problem(
+/// The params of the workflow that a `uses` value names from a file at `reach.place`, when it checks clean, or else its
+/// target code and message, in the order of the spec's One `USES_` code bullet: `USES_CYCLE`, else
+/// `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else `USES_TARGET_INVALID`.
+pub(crate) fn target(
     shared: &Shared,
     reach: Reach<'_>,
     uses: &str,
-) -> Option<(Code, String)> {
+) -> Result<BTreeMap<String, Param>, (Code, String)> {
     let found = shared
         .borrow_mut()
         .resolve(reach.resolver, reach.place, uses);
     let workflow = match found {
         Ok(workflow) => workflow,
-        Err(message) => return Some((Code::UsesTargetMissing, message)),
+        Err(message) => return Err((Code::UsesTargetMissing, message)),
     };
     if shared.borrow_mut().reaches_cycle(reach.resolver, &workflow) {
         let message = format!(
             "A path of `uses` from this stage through `{uses}` comes back to a workflow on it."
         );
-        return Some((Code::UsesCycle, message));
+        return Err((Code::UsesCycle, message));
     }
     let below = shared.borrow_mut().depth(reach.resolver, &workflow);
     if below >= MAX_LEVELS_BELOW {
@@ -65,14 +69,21 @@ pub(crate) fn target_problem(
              {MAX_LEVELS_BELOW}.",
             below + 1
         );
-        return Some((Code::UsesTooDeep, message));
+        return Err((Code::UsesTooDeep, message));
     }
-    let (code, line) = first_error(shared, reach.resolver, &workflow)?;
+    let Some((code, line)) = first_error(shared, reach.resolver, &workflow) else {
+        return Ok(shared
+            .borrow()
+            .params
+            .get(&workflow)
+            .cloned()
+            .unwrap_or_default());
+    };
     let message = format!(
         "The used workflow `{uses}` does not check clean: its first error is {} at line {line}.",
         code.as_str()
     );
-    Some((Code::UsesTargetInvalid, message))
+    Err((Code::UsesTargetInvalid, message))
 }
 
 /// The first error by position of a used workflow's own check, which reads its own targets through the same walk. It
@@ -93,6 +104,10 @@ fn first_error(
         place: workflow.0,
     };
     let checked = check_reached(&workflow.1, &text, source.as_ref(), reach, shared.clone());
+    if let Some(clean) = &checked.workflow {
+        let params = clean.params.clone();
+        shared.borrow_mut().params.insert(workflow.clone(), params);
+    }
     let first = checked
         .diagnostics
         .iter()

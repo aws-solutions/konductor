@@ -1,0 +1,14 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A reuse case.
+params:
+  q: { required: true }
+  r: { default: x }
+stages:
+  - name: own-default
+    uses: a
+  - name: from-required
+    uses: b
+  - name: from-default
+    uses: c
