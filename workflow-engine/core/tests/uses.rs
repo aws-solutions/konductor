@@ -648,3 +648,35 @@ fn in_a_file_whose_params_have_an_error_a_declared_param_counts_as_a_source_and_
         ]
     );
 }
+
+/// A used workflow whose worst case is `passes` agent sessions: five agent stages in a body of `passes / 5` passes.
+fn worst_case_of(passes: usize) -> String {
+    let mut text =
+        "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Work.\nstages:\n".to_string();
+    for i in 1..=5 {
+        text.push_str(&format!("  - name: s{i}\n    agent: k-developer\n"));
+    }
+    text.push_str(&format!(
+        "    on_fail: s1\n    max_iterations: {}\n",
+        passes / 5
+    ));
+    text
+}
+
+#[test]
+fn a_uses_tail_whose_loop_has_a_diagnostic_counts_its_worst_case_once() {
+    let tail = "uses: big\non_fail: nowhere\nmax_iterations: 3";
+    let mut workflows = Workflows::default();
+    // Once, 40 and `write` make 41; three times would be 121.
+    workflows.texts.insert("big".into(), worst_case_of(40));
+    assert_eq!(
+        codes(&reached(&wf(tail), &workflows)),
+        ["LOOP_TARGET_INVALID"]
+    );
+    // Once, 100 and `write` make 101, so the child is counted. The `uses` value comes before `on_fail`.
+    workflows.texts.insert("big".into(), worst_case_of(100));
+    assert_eq!(
+        codes(&reached(&wf(tail), &workflows)),
+        ["LOOP_TOO_LONG", "LOOP_TARGET_INVALID"]
+    );
+}
