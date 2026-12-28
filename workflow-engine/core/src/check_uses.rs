@@ -33,10 +33,16 @@ impl<'a> Checker<'a> {
         complete &= uses.is_some();
         // The params of a target that checks clean. Beside a `USES_` code, or a target that is not read, none.
         let mut params = None;
+        let mut reaches_review = false;
         if let (Some(reach), Some(uses)) = (self.reach, &uses) {
             match crate::used::target(&self.used, reach, uses) {
                 Ok(found) => {
                     self.uses_worst.insert(index, found.worst_case);
+                    if found.reaches_input {
+                        self.uses_input.insert(index);
+                    }
+                    reaches_review = found.reaches_review;
+                    self.reaches_review |= reaches_review;
                     params = Some(found.params);
                 }
                 Err((code, message)) => self.report(code, &uses_at, entry.value_span(), message),
@@ -95,7 +101,8 @@ impl<'a> Checker<'a> {
             complete &=
                 self.every_required_param_has_a_source(params, &given, uses, &uses_at, entry);
         }
-        let on_fail = self.read_loop(entries, map, at, index, false);
+        let review = "`on_exhausted` of a `uses` stage whose used workflow reaches a `human_review` stage must be `halt`.";
+        let on_fail = self.read_loop(entries, map, at, index, reaches_review.then_some(review));
         complete &= !matches!(on_fail, Some(None));
         self.note_outputs(entries.get("outputs").copied(), at, index, false);
         let declared = entries

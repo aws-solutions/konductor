@@ -79,7 +79,13 @@ impl<'a> Checker<'a> {
         }
 
         let on_fail = if kind == GateKind::Review {
-            self.read_loop(entries, map, at, index, true)
+            self.read_loop(
+                entries,
+                map,
+                at,
+                index,
+                Some("`on_exhausted` of a `human_review` stage must be `halt`."),
+            )
         } else {
             None
         };

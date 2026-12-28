@@ -29,7 +29,7 @@ use crate::rules::{
 use crate::source::WorkflowSource;
 use crate::source_map::SourceMap;
 use crate::trust::TrustInputs;
-use crate::used::Shared;
+use crate::used::{Clean, Shared};
 use crate::yaml::{load, Entry, Map, Node, ScalarKind};
 
 /// The result of checking one workflow.
@@ -98,15 +98,15 @@ pub fn check_text(
     check_with(name, text, source, reach, used).0
 }
 
-/// The check of a used workflow, which reads its own targets through the walk of the file that reaches it, and its
-/// worst case.
+/// The check of a used workflow, which reads its own targets through the walk of the file that reaches it, and what
+/// the walk keeps of it when it checks clean.
 pub(crate) fn check_reached(
     name: &str,
     text: &str,
     source: &dyn WorkflowSource,
     reach: Reach<'_>,
     used: Shared,
-) -> (Checked, usize) {
+) -> (Checked, Clean) {
     check_with(name, text, source, Some(reach), used)
 }
 
@@ -116,7 +116,7 @@ fn check_with(
     source: &dyn WorkflowSource,
     reach: Option<Reach<'_>>,
     used: Shared,
-) -> (Checked, usize) {
+) -> (Checked, Clean) {
     let build = BUILD_SLICE;
     let map = SourceMap::new(text);
     let loaded = load(text, &map);
@@ -135,6 +135,8 @@ fn check_with(
         gates: BTreeMap::new(),
         uses_values: BTreeMap::new(),
         uses_worst: BTreeMap::new(),
+        uses_input: BTreeSet::new(),
+        reaches_review: false,
         worst_case: 0,
         reach,
         used,
@@ -178,7 +180,18 @@ fn check_with(
         stage_count,
         trust_inputs: TrustInputs::new(text.as_bytes().to_vec(), checker.prompt_bytes),
     };
-    (checked, checker.worst_case)
+    let has = |kind: GateKind| checker.gates.values().any(|gate| *gate == kind);
+    let clean = Clean {
+        params: checked
+            .workflow
+            .as_ref()
+            .map(|workflow| workflow.params.clone())
+            .unwrap_or_default(),
+        worst_case: checker.worst_case,
+        reaches_input: has(GateKind::Input) || !checker.uses_input.is_empty(),
+        reaches_review: has(GateKind::Review) || checker.reaches_review,
+    };
+    (checked, clean)
 }
 
 /// The name that addresses each stage in a path: usable (a name that is not reserved) and not used before.
@@ -261,6 +274,10 @@ pub(crate) struct Checker<'a> {
     pub(crate) uses_values: BTreeMap<usize, (Vec<Seg>, Span)>,
     // The worst case of the used workflow of each `uses` stage whose target checks clean, by stage index.
     pub(crate) uses_worst: BTreeMap<usize, usize>,
+    // The `uses` stages whose used workflow checks clean and reaches a `human_input` stage, at any depth.
+    pub(crate) uses_input: BTreeSet<usize>,
+    // Whether a `uses` stage's used workflow checks clean and reaches a `human_review` stage, at any depth.
+    pub(crate) reaches_review: bool,
     // The most sessions a run of this file can start, once its loops are checked.
     worst_case: usize,
     // How the targets of the `uses` stages are reached, when they are read at all.
@@ -826,7 +843,7 @@ impl<'a> Checker<'a> {
         let typed_input = entries
             .get("typed_input")
             .map(|entry| self.read_typed_input(entry, &child(at, "typed_input")));
-        let on_fail = self.read_loop(&entries, map, at, index, false);
+        let on_fail = self.read_loop(&entries, map, at, index, None);
         self.note_outputs(entries.get("outputs").copied(), at, index, false);
         let declared: BTreeSet<String> = entries
             .get("outputs")
@@ -882,7 +899,7 @@ impl<'a> Checker<'a> {
         map: &Map,
         at: &[Seg],
         index: usize,
-        review: bool,
+        review: Option<&str>,
     ) -> Option<Option<LoopRule>> {
         let Some(on_fail) = entries.get("on_fail") else {
             if entries.contains_key("max_iterations") || entries.contains_key("on_exhausted") {
@@ -901,10 +918,9 @@ impl<'a> Checker<'a> {
         let target = target?;
         let max = max.unwrap_or(Some(DEFAULT_MAX_ITERATIONS));
         let mut exhausted = exhausted.unwrap_or(Some(OnExhausted::Halt));
-        // No limit lets a run go on after a person said no.
-        if review && exhausted == Some(OnExhausted::Continue) {
+        // No limit lets a run go on after a person said no. `review` is the message for a stage where one can.
+        if let (Some(message), Some(OnExhausted::Continue)) = (review, exhausted) {
             if let Some(entry) = entries.get("on_exhausted") {
-                let message = "`on_exhausted` of a `human_review` stage must be `halt`.";
                 let place = child(at, "on_exhausted");
                 self.report(Code::InvalidValue, &place, entry.value_span(), message);
             }
@@ -1011,15 +1027,25 @@ impl<'a> Checker<'a> {
                 self.report(Code::LoopOverlap, &body.at, body.span, message);
                 continue;
             }
-            // A repeat would ask the same questions again, so a body holds reviews and agent stages only.
-            if let Some(input) =
-                (body.entry..=body.tail).find(|i| self.gates.get(i) == Some(&GateKind::Input))
-            {
-                let message = format!(
-                    "The loop of `{}` holds the `human_input` stage `{}`, and a loop body cannot hold one.",
-                    stage_label(&names, body.tail),
-                    stage_label(&names, input)
-                );
+            // A repeat would ask the same questions again, so a body holds no `human_input` stage and no `uses` stage
+            // whose used workflow reaches one.
+            if let Some(input) = (body.entry..=body.tail).find(|i| {
+                self.gates.get(i) == Some(&GateKind::Input) || self.uses_input.contains(i)
+            }) {
+                let message = if self.uses_input.contains(&input) {
+                    format!(
+                        "The loop of `{}` holds the `uses` stage `{}`, whose used workflow reaches a `human_input` \
+                         stage, and a loop body cannot hold one.",
+                        stage_label(&names, body.tail),
+                        stage_label(&names, input)
+                    )
+                } else {
+                    format!(
+                        "The loop of `{}` holds the `human_input` stage `{}`, and a loop body cannot hold one.",
+                        stage_label(&names, body.tail),
+                        stage_label(&names, input)
+                    )
+                };
                 self.report(Code::InvalidValue, &body.at, body.span, message);
                 continue;
             }

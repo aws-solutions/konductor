@@ -1,0 +1,50 @@
+{
+  "diagnostics": [],
+  "errors": 0,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 3
+    },
+    "valid": true
+  },
+  "view": {
+    "format": "konductor/1",
+    "intent": {
+      "outcome": "A reuse case."
+    },
+    "name": "uses-reach-of-an-unread-target",
+    "stages": [
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "write",
+        "range": {
+          "end_line": 7,
+          "line": 6
+        }
+      },
+      {
+        "kind": "uses",
+        "name": "check",
+        "range": {
+          "end_line": 9,
+          "line": 8
+        },
+        "uses": "asks"
+      },
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "test",
+        "on_fail": "write",
+        "range": {
+          "end_line": 12,
+          "line": 10
+        }
+      }
+    ],
+    "version": "0.1.0"
+  },
+  "warnings": 0
+}

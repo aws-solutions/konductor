@@ -1,0 +1,25 @@
+{
+  "diagnostics": [
+    {
+      "code": "MISSING_KEY",
+      "column": 5,
+      "end_column": 1,
+      "end_line": 11,
+      "file": "root.yml",
+      "line": 8,
+      "path": "stages.check",
+      "severity": "error",
+      "suggestion": "on_fail: <stage>"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

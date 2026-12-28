@@ -1,0 +1,34 @@
+{
+  "diagnostics": [
+    {
+      "code": "USES_TARGET_INVALID",
+      "column": 11,
+      "end_column": 15,
+      "end_line": 9,
+      "file": "root.yml",
+      "line": 9,
+      "path": "stages.inside.uses",
+      "severity": "error"
+    },
+    {
+      "code": "USES_TARGET_INVALID",
+      "column": 11,
+      "end_column": 18,
+      "end_line": 14,
+      "file": "root.yml",
+      "line": 14,
+      "path": "stages.check.uses",
+      "severity": "error"
+    }
+  ],
+  "errors": 2,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

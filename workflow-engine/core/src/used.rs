@@ -35,7 +35,7 @@ pub(crate) struct Used {
     errors: BTreeMap<Workflow, Option<(Code, usize)>>,
     /// The most levels below each workflow that reaches no cycle.
     depths: BTreeMap<Workflow, usize>,
-    /// The params and the worst case of each workflow that checks clean.
+    /// What the walk keeps of each workflow that checks clean.
     clean: BTreeMap<Workflow, Clean>,
 }
 
@@ -46,6 +46,10 @@ pub(crate) struct Clean {
     pub(crate) params: BTreeMap<String, Param>,
     /// The most sessions a run of it can start, its own `uses` stages included.
     pub(crate) worst_case: usize,
+    /// Whether it, or a workflow it uses at any depth, has a `human_input` stage.
+    pub(crate) reaches_input: bool,
+    /// Whether it, or a workflow it uses at any depth, has a `human_review` stage.
+    pub(crate) reaches_review: bool,
 }
 
 pub(crate) type Shared = Rc<RefCell<Used>>;
@@ -112,13 +116,9 @@ fn first_error(
         resolver,
         place: workflow.0,
     };
-    let (checked, worst_case) =
+    let (checked, clean) =
         check_reached(&workflow.1, &text, source.as_ref(), reach, shared.clone());
-    if let Some(found) = &checked.workflow {
-        let clean = Clean {
-            params: found.params.clone(),
-            worst_case,
-        };
+    if checked.workflow.is_some() {
         shared.borrow_mut().clean.insert(workflow.clone(), clean);
     }
     let first = checked
