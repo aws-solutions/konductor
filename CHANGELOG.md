@@ -12,6 +12,10 @@ reference.
 
 ## [Unreleased]
 
+### Changed
+
+- Design docs specify workflow loops (`on_fail`, `max_iterations`, `on_exhausted`). This build does not run them.
+
 ## [2.2.1] - 2026-12-17
 
 ### Changed
